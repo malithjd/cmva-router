@@ -1,0 +1,9 @@
+policy,split,set_F1,set_F1_single,set_F1_multi,avg_k
+top-1,dev,0.62,0.696,0.523,1.0
+top-2,dev,0.638,0.582,0.709,2.0
+threshold,dev,0.674,0.649,0.707,1.992
+entropy,dev,0.657,0.615,0.71,2.056
+top-1,test,0.613,0.691,0.523,1.0
+top-2,test,0.648,0.586,0.719,2.0
+threshold,test,0.672,0.644,0.704,1.997
+entropy,test,0.663,0.617,0.716,2.042

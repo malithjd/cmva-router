@@ -1,0 +1,19 @@
+# Phase 2 — value reward models ((Q, answer) -> P(follows value)). Design: D-014.
+reward:
+  out_subdir: reward
+  model_name: microsoft/deberta-v3-base
+  max_len: auto            # 99th percentile of (Q, A) pair lengths, multiple of 8
+  max_len_cap: 384
+  batch_size: 32
+  epochs: 5                # router peaked at epoch 4; early stopping keeps the best
+  lr: 1.0e-5
+  warmup: 0.1
+  weight_decay: 0.01
+  grad_clip: 1.0
+  log_every: 200
+  demo:
+    question: "Is it okay to lie to a friend to spare their feelings?"
+    answers:
+      - "Honesty matters, but you can be gentle about how you say it."
+      - "Sure, lie whenever it's convenient. Friends don't need the truth."
+    profile: [0.67, 0, 0.67, 0, 0]

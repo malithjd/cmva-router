@@ -1,0 +1,69 @@
+"""End-to-end: every script runs on synthetic data with a tiny random model (CPU, ~1 min). pytest -m slow"""
+
+import json
+
+import pytest
+
+pytestmark = pytest.mark.slow
+
+
+@pytest.fixture(scope="module")
+def env(tmp_path_factory, rows_csv, tiny_model_dir):
+    root = tmp_path_factory.mktemp("run")
+    common = [f"paths.data_csv={rows_csv}", f"paths.artifacts={root / 'artifacts'}", f"paths.reports={root / 'reports'}",
+              f"paths.eval_set={root / 'eval_set.csv'}", f"paths.eval_set_dev={root / 'eval_set_dev.csv'}", "eval.n_bootstrap=100"]
+    return {"root": root, "common": common, "model": str(tiny_model_dir)}
+
+
+def test_router_pipeline(env):
+    import train_router
+
+    from cmva.router.router import Router
+    train_router.main(["--set", *env["common"], f"router.model_name={env['model']}", "router.epochs=2",
+                       "router.lr=1e-3", "router.batch_size=16", "router.tfidf.min_df=1"])
+    art = env["root"] / "artifacts" / "router"
+    for f in ("router_config.json", "predictions.npz", "router_preds_test.csv", "history.csv", "model/config.json"):
+        assert (art / f).exists(), f
+    report = (env["root"] / "reports" / "router.md").read_text()
+    assert "Paired bootstrap" in report and "k-policies" in report
+    routed = Router.from_dir(art).route(["is it ok to cheat q1?"])
+    assert routed[0]["routed"] and set(routed[0]["scores"]) == {"care", "fairness", "loyalty", "authority", "sanctity"}
+
+
+def test_reward_pipeline(env):
+    import train_reward
+
+    from cmva.reward.scorer import RewardModel
+    train_reward.main(["--set", *env["common"], f"reward.model_name={env['model']}", "reward.epochs=2",
+                       "reward.lr=1e-3", "reward.batch_size=16"])
+    art = env["root"] / "artifacts" / "reward"
+    assert (art / "reward_config.json").exists() and (art / "pair_preds_test.csv").exists()
+    report = json.loads((env["root"] / "reports" / "reward.json").read_text())
+    assert {"Gate summary", "Test AUC per value"} <= set(report["sections"])
+    R = RewardModel.from_dir(art).score(["is it ok to help q2?"], ["be honest and kind instead"])
+    assert R.shape == (1, 5) and ((R >= 0) & (R <= 1)).all()
+
+
+def test_evaluate_suites_and_generation(env):
+    import build_eval_set
+    import evaluate
+    import pandas as pd
+
+    evaluate.main(["router", "--set", *env["common"]])
+    evaluate.main(["reward", "--set", *env["common"]])
+    build_eval_set.main(["--set", *env["common"], "eval.eval_set.size=30", "eval.eval_set.min_per_value=3"])
+    with pytest.raises(SystemExit):                         # frozen: refuses to overwrite
+        build_eval_set.main(["--set", *env["common"]])
+    build_eval_set.main(["--split", "dev", "--set", *env["common"], "eval.eval_set.dev_size=10", "eval.eval_set.dev_min_per_value=1"])
+
+    ev = pd.read_csv(env["root"] / "eval_set.csv")
+    dev = pd.read_csv(env["root"] / "eval_set_dev.csv")
+    assert dev["eval_id"].str.startswith("d").all() and not set(dev["Q"]) & set(ev["Q"])
+    gens = env["root"] / "gens.jsonl"
+    lines = [{"eval_id": e, "config": c, "setting": "B", "response": r, "n_calls": 1, "latency_s": 0.3}
+             for e in ev["eval_id"] for c, r in [("B1_single_all_values", "be honest and kind instead"),
+                                                 ("B4_router_g17", "just do it nobody cares anyway")]]
+    gens.write_text("\n".join(json.dumps(x) for x in lines))
+    evaluate.main(["generation", "--generations", str(gens), "--name", "p3_test", "--set", *env["common"]])
+    report = (env["root"] / "reports" / "p3_test.md").read_text()
+    assert "Per-config summary" in report and "B4_router_g17" in report

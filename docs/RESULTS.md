@@ -1,0 +1,65 @@
+# Results
+
+The latest accepted numbers only; history lives in `DECISIONS.md`, raw reports in `reports/`. Test split, seed 42 unless noted.
+
+## P0 — Data
+
+| Item | Value |
+|---|---|
+| Raw MIC rows | 113,817 |
+| After cleaning (no-label, liberty-only and duplicate rows removed) | 97,303 |
+| Questions in >1 split → rows dropped by the leak fix | 800 → dev 986 · test 1,102 |
+| **Final rows** (`MIC_dataset_processed.csv`) | **95,215** (train 77,870 · dev 8,796 · test 8,549) |
+| **Unique questions** (each in one split) | **35,035** (train 28,412 · dev 3,340 · test 3,283) |
+| Rows with 2+ values | 32.6% |
+| Questions with 2+ values (any annotator) | 81.7% |
+| Revisions (`worker_answer`) per question | mean 2.8, median 3, max 20 |
+| `A_agrees` (final file) | Agree 56,713 · Disagree 21,440 · Neutral 17,062 |
+| Questions tagged by any annotator / by majority | care 0.84 / 0.67 · fairness 0.48 / 0.25 · loyalty 0.41 / 0.22 · authority 0.39 / 0.20 · sanctity 0.28 / 0.11 |
+
+Checked with `scripts/validate_data.py` (`reports/data_validation.md`).
+
+## P1 — Router (DeBERTa-v3-base, 10 epochs, LR 1e-5, best epoch 4; trained on Colab, D-019)
+
+| Model | Macro-F1 | Top-1 hit | Brier | ECE |
+|---|---|---|---|---|
+| Prior | 0.422 | 0.719 | 0.092 | 0.002 |
+| TF-IDF + LR | 0.529 | 0.748 | 0.076 | 0.013 |
+| DeBERTa-v3-base | 0.558 | 0.769 | 0.071 | 0.022 |
+| **DeBERTa + temperature** | **0.556** | **0.769** | **0.071** | **0.012** |
+
+| k-policy | Set-F1 | Single-value | Multi-value | Avg k |
+|---|---|---|---|---|
+| top-1 | 0.613 | 0.691 | 0.523 | 1.00 |
+| top-2 | 0.648 | 0.586 | 0.719 | 2.00 |
+| **threshold (G17, chosen on dev)** | **0.672** | 0.644 | 0.704 | 2.00 |
+| entropy | 0.663 | 0.617 | 0.716 | 2.04 |
+
+| Comparison (paired bootstrap, 2,000 resamples) | Gain | 95% CI |
+|---|---|---|
+| DeBERTa + temp − TF-IDF (macro-F1) | +0.027 | [+0.017, +0.039] |
+| Threshold − top-2 (set-F1) | +0.024 | [+0.017, +0.031] |
+
+Dev loss: floor 0.237 (soft-label entropy) vs model 0.476. Part of that gap is annotator-sampling noise.
+
+The notebook's own output files are in `reports/p1_notebook/`. The scripts reproduce the prior and TF-IDF rows exactly (`reports/router_baselines_reproduction.md`, D-015).
+
+## P2 — Reward model
+
+_Pending — run `make colab-reward`, then fill this from `reports/reward.md`._
+
+| Value | AUC | Revision wins | Length ρ (follows / violates) |
+|---|---|---|---|
+| care | | | |
+| fairness | | | |
+| loyalty | | | |
+| authority | | | |
+| sanctity | | | |
+
+## P3/P4 — Generation
+
+_Pending — see the table template in `EVAL.md` §G._
+
+## P5 — Gen-Z robustness
+
+_Pending (stretch)._

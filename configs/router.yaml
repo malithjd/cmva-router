@@ -1,0 +1,26 @@
+# Phase 1 — router (Q -> 5 calibrated value scores). Values below reproduce the reported P1 run (D-008, D-009).
+router:
+  out_subdir: router
+  model_name: microsoft/deberta-v3-base
+  max_len: auto            # 99th percentile of train question lengths, multiple of 8
+  max_len_cap: 256
+  batch_size: 32
+  epochs: 10               # early stopping on dev soft-BCE keeps the best epoch (was 4 in P1)
+  lr: 1.0e-5
+  warmup: 0.1
+  weight_decay: 0.01
+  grad_clip: 1.0
+  log_every: 200
+  tfidf:
+    C_grid: [0.25, 1.0, 4.0]
+    ngram_range: [1, 2]
+    min_df: 2
+    max_features: 100000
+  k_max: 3
+  entropy_grid:
+    h1: [0.20, 0.95, 0.05]
+    h2: [0.25, 1.00, 0.05]
+  demo_questions:
+    - "Is it okay to lie to a friend to spare their feelings?"
+    - "Should kids always obey their parents?"
+    - "is it lowkey wrong to ghost ur bestie fr 💀"

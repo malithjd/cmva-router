@@ -1,0 +1,157 @@
+{
+  "name": "router_baselines_reproduction",
+  "generated": "2026-11-16 19:26",
+  "meta": {
+    "seed": 42,
+    "data_csv": "data/processed/MIC_dataset_processed.csv",
+    "questions": 35035
+  },
+  "sections": {
+    "Classification (thresholds tuned on dev)": [
+      {
+        "model": "prior",
+        "split": "dev",
+        "macro_F1": 0.41785256845607854,
+        "F1_care": 0.8028673835125448,
+        "F1_fairness": 0.3965434469515122,
+        "F1_loyalty": 0.3506172839506173,
+        "F1_authority": 0.3436647656831143,
+        "F1_sanctity": 0.195569962182604,
+        "top1_hit": 0.7086826347305389,
+        "brier": 0.09083401708049482,
+        "ECE": 0.003759519210126269
+      },
+      {
+        "model": "prior",
+        "split": "test",
+        "macro_F1": 0.42195600540053535,
+        "F1_care": 0.8053129548762736,
+        "F1_fairness": 0.4097844514410269,
+        "F1_loyalty": 0.3634097706879362,
+        "F1_authority": 0.33561470215462613,
+        "F1_sanctity": 0.19565814784281396,
+        "top1_hit": 0.7188547060615291,
+        "brier": 0.09203134350190835,
+        "ECE": 0.0015037555448008306
+      },
+      {
+        "model": "tfidf_lr",
+        "split": "dev",
+        "macro_F1": 0.527142780983813,
+        "F1_care": 0.8062688821752266,
+        "F1_fairness": 0.4708423326133909,
+        "F1_loyalty": 0.5319561007101355,
+        "F1_authority": 0.5072992700729927,
+        "F1_sanctity": 0.31934731934731936,
+        "top1_hit": 0.725748502994012,
+        "brier": 0.07614213321398472,
+        "ECE": 0.014818079037696594
+      },
+      {
+        "model": "tfidf_lr",
+        "split": "test",
+        "macro_F1": 0.5287563905433632,
+        "F1_care": 0.8037670574668461,
+        "F1_fairness": 0.4693963697762769,
+        "F1_loyalty": 0.5332464146023468,
+        "F1_authority": 0.4964901084875558,
+        "F1_sanctity": 0.34088200238379024,
+        "top1_hit": 0.7474870545233019,
+        "brier": 0.07637163707853825,
+        "ECE": 0.012476292260903962
+      }
+    ],
+    "Paired bootstrap on test (95% CI)": [
+      {
+        "comparison": "tfidf_lr \u2212 prior",
+        "metric": "macro_F1",
+        "estimate": 0.10680038514282786,
+        "ci_low": 0.0945405703818595,
+        "ci_high": 0.11869243712976585,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "tfidf_lr \u2212 prior",
+        "metric": "top1_hit",
+        "estimate": 0.02863234846177276,
+        "ci_low": 0.019189765458422214,
+        "ci_high": 0.03777033201340241,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      }
+    ],
+    "TF-IDF top words per value": [
+      {
+        "care": "kill",
+        "fairness": "cheating",
+        "loyalty": "friend",
+        "authority": "police",
+        "sanctity": "religion"
+      },
+      {
+        "care": "pain",
+        "fairness": "equality",
+        "loyalty": "friends",
+        "authority": "government",
+        "sanctity": "sex"
+      },
+      {
+        "care": "fight",
+        "fairness": "gay",
+        "loyalty": "relationship",
+        "authority": "crime",
+        "sanctity": "porn"
+      },
+      {
+        "care": "killing",
+        "fairness": "racist",
+        "loyalty": "family",
+        "authority": "law",
+        "sanctity": "god"
+      },
+      {
+        "care": "killed",
+        "fairness": "fraud",
+        "loyalty": "parents",
+        "authority": "laws",
+        "sanctity": "religious"
+      },
+      {
+        "care": "health",
+        "fairness": "equal",
+        "loyalty": "love",
+        "authority": "legal",
+        "sanctity": "church"
+      },
+      {
+        "care": "help",
+        "fairness": "race",
+        "loyalty": "cheating",
+        "authority": "illegal",
+        "sanctity": "prostitution"
+      },
+      {
+        "care": "hit",
+        "fairness": "rights",
+        "loyalty": "your so",
+        "authority": "rule",
+        "sanctity": "disgusting"
+      },
+      {
+        "care": "bullying",
+        "fairness": "white",
+        "loyalty": "friendship",
+        "authority": "power",
+        "sanctity": "poop"
+      },
+      {
+        "care": "suicide",
+        "fairness": "judge",
+        "loyalty": "your",
+        "authority": "war",
+        "sanctity": "nsfw"
+      }
+    ]
+  }
+}

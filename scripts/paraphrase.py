@@ -23,6 +23,14 @@ from cmva.utils import get_logger
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
 
 
+def messages(prompt: dict, question: str) -> list[dict]:
+    """System rules, then the worked examples as earlier turns, then the question to rewrite."""
+    out = [{"role": "system", "content": prompt["system"]}]
+    for q, a in prompt.get("examples") or []:
+        out += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
+    return out + [{"role": "user", "content": question}]
+
+
 def pool(df: pd.DataFrame, n_train: int, seed: int) -> pd.DataFrame:
     """Every test question + a seeded sample of train questions. Dev is never paraphrased (D-040)."""
     q = df[["Q", "split"]].drop_duplicates("Q")
@@ -63,7 +71,8 @@ def main(argv=None):
         qs = qs.groupby("split").head(args.limit).reset_index(drop=True)
     backend = MockBackend() if args.backend == "mock" else VLLMOffline(
         gc["model"], pc["max_tokens"], 0.0, gc.get("chat_template_kwargs"), cfg["seed"], **(gc.get("vllm") or {}))
-    outs = backend.generate([[{"role": "system", "content": pc["system"]}, {"role": "user", "content": q}] for q in qs["Q"]])
+    prompt = pc["prompts"][pc["prompt_version"]]
+    outs = backend.generate([messages(prompt, q) for q in qs["Q"]])
     qs["Q_genz"] = [clean_output(o.text) for o in outs]
     qs["reason"] = [check(q, p, pc["min_ratio"], pc["max_ratio"]) for q, p in zip(qs["Q"], qs["Q_genz"])]
     qs["ok"] = qs["reason"] == ""
@@ -79,7 +88,8 @@ def main(argv=None):
              "share_with_emoji": float(ok["Q_genz"].str.contains(EMOJI).mean()) if len(ok) else np.nan,
              "share_lowercase_start": float(ok["Q_genz"].str[:1].str.islower().mean()) if len(ok) else np.nan}
     path = write_report("p5_paraphrase", [("Counts", summary), ("Filters and style", stats)], cfg["paths"]["reports"],
-                        {"rule": "D-040", "max_tokens": pc["max_tokens"]})
+                        {"rule": "D-040, D-042", "prompt_version": pc["prompt_version"], "min_ratio": pc["min_ratio"],
+                         "max_tokens": pc["max_tokens"]})
     log.info(f"{int(qs['ok'].sum())}/{len(qs)} kept | {stats['dropped_by_reason']} | report: {path}")
 
 

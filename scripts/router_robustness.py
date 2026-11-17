@@ -63,10 +63,10 @@ def main(argv=None):
     art = resolve(cfg["paths"]["artifacts"])
     p5 = art / pc["out_dir"]
     paras = pd.read_csv(p5 / "genz_paraphrases.csv")
-    hc_path = p5 / "genz_handcheck.csv"
+    hc_path = p5 / pc["hand_check_file"]
     if args.handcheck_sample:
         assert not hc_path.exists(), f"{hc_path} exists; labels would be overwritten"
-        s = paras[(paras["split"] == "test") & paras["ok"]].sample(pc["hand_check_n"], random_state=cfg["seed"])
+        s = paras[(paras["split"] == "test") & paras["ok"]].sample(pc["hand_check_n"], random_state=pc["hand_check_seed"])
         s[["Q", "Q_genz"]].assign(human_meaning="", human_genz="", note="").to_csv(hc_path, index=False)
         log.info(f"hand-check sheet: {hc_path}")
         return

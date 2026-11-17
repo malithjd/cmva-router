@@ -128,12 +128,12 @@ def test_p5_paraphrase_robustness_and_augmentation(env):
     import router_robustness
     import train_router
 
-    common = [*env["common"], "p5.n_train=20", "p5.hand_check_n=5", "p5.hand_check_min_ok=4"]
+    common = [*env["common"], "p5.n_train=20", "p5.hand_check_n=5", "p5.hand_check_min_ok=4", "p5.min_ratio=0.4"]
     paraphrase.main(["--backend", "mock", "--set", *common])
     paras = pd.read_csv(env["root"] / "artifacts" / "p5" / "genz_paraphrases.csv")
     assert set(paras["split"]) == {"test", "train"} and (paras["split"] == "train").sum() == 20 and paras["ok"].any()
     router_robustness.main(["--handcheck-sample", "--set", *common])
-    hc_path = env["root"] / "artifacts" / "p5" / "genz_handcheck.csv"
+    hc_path = env["root"] / "artifacts" / "p5" / "genz_handcheck_v2.csv"
     hc = pd.read_csv(hc_path)
     hc["human_meaning"], hc["human_genz"] = [1, 1, 1, 1, 0], 1
     hc.to_csv(hc_path, index=False)

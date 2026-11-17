@@ -29,6 +29,16 @@ from cmva.training import EncoderConfig, auto_max_len, make_loader, predict_logi
 from cmva.utils import get_logger, get_runtime, save_json, set_seed, sigmoid
 
 
+def augment_rows(qt, path) -> tuple[list[str], np.ndarray]:
+    """Paraphrases (columns Q, Q_genz, ok) of TRAIN questions, each labelled with its original's soft label."""
+    aug = pd.read_csv(path)
+    aug = aug[aug["ok"].astype(bool) & (aug["split"] == "train")]
+    pos = {q: i for i, q in enumerate(qt.qdf["Q"])}
+    rows = [pos[q] for q in aug["Q"]]
+    assert all(qt.qdf["split"].iloc[i] == "train" for i in rows), "augmentation must use train questions only"
+    return aug["Q_genz"].tolist(), qt.Y_soft[rows]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--baselines-only", action="store_true")
@@ -64,6 +74,12 @@ def main(argv=None):
         log.info(f"max_len = {max_len}")
         dl = {s: make_loader(tok, [texts[i] for i in qt.idx[s]], qt.Y_soft[qt.idx[s]], None, max_len,
                              ec.batch_size, shuffle=(s == "train"), seed=seed) for s in ("train", "dev", "test")}
+        if rc.get("augment_csv"):                     # P5: extra training texts with their originals' labels (D-040)
+            aug_q, aug_y = augment_rows(qt, resolve(rc["augment_csv"]))
+            dl["train"] = make_loader(tok, train_q + aug_q, np.concatenate([qt.Y_soft[qt.idx["train"]], aug_y]), None, max_len,
+                                      ec.batch_size, shuffle=True, seed=seed)
+            log.info(f"augmented training: {len(train_q):,} + {len(aug_q):,} paraphrases")
+            meta["augmented_with"] = f"{len(aug_q)} paraphrases ({rc['augment_csv']})"
         model, hist, best_epoch = train_encoder(ec, len(values), dl["train"], dl["dev"], qt.Y_soft[qt.idx["dev"]],
                                                 None, rt, log.info)
         L = np.full_like(qt.Y_soft, np.nan)
@@ -108,9 +124,10 @@ def main(argv=None):
         meta.update({"model": ec.model_name, "best_epoch": best_epoch, "max_len": max_len, "runtime": rt.describe()})
 
     np.savez_compressed(out / "predictions.npz", questions=np.array(texts, dtype=str), **preds)
-    sections, summary = router_suite(qt, preds, values, router_config, resolve(cfg["paths"]["reports"]) / "router_calibration.png",
+    name = rc.get("report_name", "router")
+    sections, summary = router_suite(qt, preds, values, router_config, resolve(cfg["paths"]["reports"]) / f"{name}_calibration.png",
                                      cfg["eval"]["n_bootstrap"], seed)
-    path = write_report("router", sections + extra, cfg["paths"]["reports"], meta)
+    path = write_report(name, sections + extra, cfg["paths"]["reports"], meta)
     log.info(f"report: {path} | artifacts: {out}")
     log.info("If this run changes the pipeline or its numbers, add an entry to docs/DECISIONS.md.")
 

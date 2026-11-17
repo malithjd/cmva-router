@@ -1,6 +1,8 @@
 # Phase 1 — router (Q -> 5 calibrated value scores). Values below reproduce the reported P1 run (D-008, D-009).
 router:
   out_subdir: router
+  report_name: router      # reports/<report_name>.md
+  augment_csv: null        # P5: extra train texts (Q, Q_genz, ok, split) with their originals' labels (D-040)
   model_name: microsoft/deberta-v3-base
   max_len: auto            # 99th percentile of train question lengths, multiple of 8
   max_len_cap: 256

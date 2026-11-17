@@ -159,6 +159,13 @@ The required table of `docs/EVAL.md` §G. Run a of two identical test runs (`rep
 
 Efficiency: A1 = 6 calls, 5.9× the completion tokens and 2.3× the median latency of a single call. Router forward pass: 46 ms per question on a laptop CPU (measured separately).
 
-## P5 — Gen-Z robustness
+## P5 — Gen-Z robustness (attempted, dropped; D-040 to D-043)
 
-_Pending (stretch)._
+No robustness numbers: the generated Gen-Z paraphrases failed the meaning-preservation gate twice, so the analysis was not run.
+
+| Paraphrase prompt | Kept by filters (test / train) | Hand check: meaning preserved | Gate (≥ 45/50) |
+|---|---|---|---|
+| v1 | 2,798 / 2,566 | 32/50 (15 questions lost, 3 content changed) | fail |
+| v2 (rules + 3 hand-written examples, length ≥ 0.9×) | 2,592 / 2,312 | 43/50 (7 content changed) | fail |
+
+Reports: `reports/p5_paraphrase.md` (v2). Finding for the limitations: LLM style-transfer changes the moral content of 14–36% of questions, so a robustness test needs human-written or validated paraphrases.

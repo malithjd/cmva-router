@@ -24,7 +24,8 @@ question ──► router (DeBERTa-v3-base, calibrated) ──► which values? 
 | P2 reward model | ⚠️ gates not passed; general alignment only (D-025). Value-expression model added, all gates passed (D-027) |
 | P3 baselines | ✅ generator Ministral-3-8B (D-032); A1 leads on value match (D-033) |
 | P4 router pipeline | ✅ no single call matches A1 on value match; router beats always-care; G17 hurts on multi-value questions (D-039) |
-| P5 Gen-Z · P6 write-up | ⬜ planned (`docs/PLAN.md`) |
+| P5 Gen-Z | ⛔ attempted, dropped: generated paraphrases failed the meaning gate (D-043) |
+| P6 write-up | ⬜ next |
 
 Full numbers: `docs/RESULTS.md`. Why each choice was made: `docs/DECISIONS.md`.
 

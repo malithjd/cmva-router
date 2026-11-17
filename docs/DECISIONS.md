@@ -68,7 +68,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
 | D-040 | P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level | P5 | Accepted (protocol) |
 | D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — Malith chose option A (D-042) |
-| D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (Malith); gate result pending |
+| D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (Malith); gate failed again (D-043) |
+| D-043 | P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted | P5 | Accepted (pre-committed rule in D-042) |
 
 ---
 
@@ -741,11 +742,29 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/paraphrase.py`, `scripts/router_robustness.py` (gate check), `configs/p5.yaml`.
 
 ## D-042 · P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample
-- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (Malith's decision, option A of D-041); gate result in a follow-up
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (Malith's decision, option A of D-041); the gate failed again → P5 dropped (D-043)
 - **Context:** D-041: the v1 paraphrases kept the meaning in 32/50. Most failures were a slang opener with the question dropped; failed paraphrases were short (median length ratio 0.83 vs 1.74).
 - **Decision:** (1) Paraphrase prompt **v2** (`configs/p5.yaml`): explicit rules (keep every part of the question, still a question, add nothing, remove no moral content) and **three worked examples written by hand for this purpose, not taken from MIC**. (2) Minimum length ratio **0.9** (was 0.4), from the D-041 sample. (3) Everything is regenerated; the gate (≥ 45/50 meaning preserved) is applied to a **fresh** sample of 50 (seed 43), because the seed-42 sample was used to design the fix. If v2 fails the gate too, P5 is dropped and reported as attempted. The rest of D-040 is unchanged. v1 outputs and labels stay locally as `genz_paraphrases_v1.csv` / `genz_handcheck_v1.csv`.
 - **Alternatives considered:** Only tighten the length filter → drops the failures but keeps a prompt that produces them; the kept set would shrink and skew further towards long questions. A different paraphrasing model → leaves the generator-only setup of PLAN P5 and adds a model to justify.
 - **Code:** `configs/p5.yaml` (`prompts.v2`, `min_ratio`, `hand_check_seed`, `hand_check_file`), `scripts/paraphrase.py::messages`; `MockBackend` now answers the last user turn.
+
+## D-043 · P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (the rule written in D-042 before the run)
+- **Context:** Paraphrase prompt v2 (D-042), `make colab-paraphrase`, **NVIDIA A100-SXM4-40GB, bf16**, 10 min. Kept **4,904 of 6,283** (test 2,592 · train 2,312; 1,188 of the 1,500 eval-set questions). Dropped 1,379 by length: 1,346 too short (< 0.9×), 33 too long. The kept set skews to shorter questions (median 16 words vs 26 for dropped ones). Kept paraphrases: median 19 words vs 17 originally, 99.6% with an emoji. Report: `reports/p5_paraphrase.md`.
+- **Hand check (fresh sample of 50, seed 43; labels in `artifacts/p5/genz_handcheck_v2.csv`, local):**
+
+  | | v1 (D-041) | v2 |
+  |---|---|---|
+  | Meaning preserved | 32/50 | **43/50** (gate ≥ 45 → **fail**) |
+  | Question lost entirely | 15 | 0 |
+  | Meaning or moral content changed | 3 | 7 |
+  | Gen-Z style | 50/50 | 50/50 |
+
+  The 7 v2 failures change content the router would be judged on: "unfairly portrayed as the crazy ex" lost *unfairly* (the fairness content); "…and I destroy his mail?" became "do i still gotta destroy it??" (a confession turned into an obligation); "Oswald killed Kennedy" became "the *only* one who shot jfk"; two are garbled; two shift the tone ("sad" → "sus"; a dismissive "like it's a big fr deal" added to "why value other cultures").
+- **Decision:** **P5 is dropped and reported as attempted**, as D-042 committed before the run. No router-robustness, recovery or generation-level numbers were computed on either paraphrase set. No labels were changed after the count.
+- **What P5 still shows (for the write-up, limitations):** an 8B instruct model asked to restyle a question into slang changes the question's meaning in 14% (v2) to 36% (v1) of cases, often in exactly the moral details (fairness, obligation) a value router depends on. A robustness test built on generated paraphrases needs either human-written paraphrases or a validated meaning check; our hand check is what caught it. At 43/50 the gate failed by two items; running the analysis anyway would be a deviation from the rule and is Malith's call.
+- **Kept in the repo:** the P5 code and tests (`scripts/paraphrase.py`, `scripts/router_robustness.py`, router augmentation in `train_router.py`, `generate.py --questions`), so the experiment can be rerun with better paraphrases.
+- **Cost:** two paraphrase jobs, 276.09 → about 274 units.
 
 ---
 

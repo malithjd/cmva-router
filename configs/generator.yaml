@@ -1,14 +1,15 @@
-# Phase 3+ — generator. The model is NOT DECIDED YET (pilot, then a DECISIONS entry).
+# Phase 3+ — generator: Ministral-3-8B-Instruct-2512 with prompts v0, chosen by Malith after the pilot (D-032).
 # OpenAI-compatible backend reads .env: GENERATOR_BASE_URL, GENERATOR_API_KEY, GENERATOR_MODEL.
 generator:
   backend: vllm             # vllm (offline batch on the GPU VM, D-018) | openai | mock
-  model: null               # Hugging Face repo id; set after the pilot
+  model: mistralai/Ministral-3-8B-Instruct-2512   # D-032 (pilot: reports/generator_pilot.md)
   temperature: 0.0          # deterministic decoding so configs differ only by prompt/routing
   max_tokens: 64            # answers are one or two short sentences (D-029): the judges read short text
   max_words: 30             # the length the prompt asks for; share above it = format adherence
   latency_sample: 100       # per-item latency is measured on the first N items, one at a time (D-029)
-  chat_template_kwargs: {enable_thinking: false}   # reasoning mode off where a model has one
-  vllm: {dtype: bfloat16, gpu_memory_utilization: 0.90, max_model_len: 2048}
+  chat_template_kwargs: {enable_thinking: false}   # reasoning mode off where a model has one (Ministral has none; harmless)
+  vllm: {dtype: bfloat16, gpu_memory_utilization: 0.90, max_model_len: 2048,
+         tokenizer_mode: mistral, config_format: mistral, load_format: mistral}   # Mistral's own formats (model card)
   out_dir: runs             # artifacts/runs/<name>.jsonl (generated text stays out of git)
   concurrency: 16
   request_timeout_s: 60

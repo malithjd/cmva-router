@@ -55,9 +55,10 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-026 | Add a value-expression model and the "value match" metric next to rᵀc | P2 | Accepted (results in D-027: all gates passed) |
 | D-027 | Value-expression model: all gates passed; answer-only variant chosen on dev (follow-up to D-026) | P2 | Accepted |
 | D-028 | Eval sets built and frozen (follow-up to D-016) | P3 | Accepted |
-| D-029 | Generation settings: short answers, thinking off, how latency is measured | P3 | Proposed (confirm in the pilot) |
-| D-030 | Refusals: rᵀc rewards them, so refusal rate is reported; prompt v1 against over-refusal | P3 | Accepted (measurement) · v1 vs v0 decided in the pilot |
-| D-031 | Generator pilot: shortlist and selection rule, fixed before the pilot | P3 | Proposed — shortlist awaits MJ |
+| D-029 | Generation settings: short answers, thinking off, how latency is measured | P3 | Accepted (pilot: 0 thinking markers, 0 empty answers, D-032) |
+| D-030 | Refusals: rᵀc rewards them, so refusal rate is reported; prompt v1 against over-refusal | P3 | Accepted (measurement); v1 not adopted (D-032) |
+| D-031 | Generator pilot: shortlist and selection rule, fixed before the pilot | P3 | Superseded by D-032 (rule run as written; MJ deviated from its outcome) |
+| D-032 | Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule) | P3 | Accepted (MJ's decision) |
 
 ---
 
@@ -439,7 +440,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/data/eval_set.py`, `scripts/build_eval_set.py`, `configs/eval.yaml`.
 
 ## D-029 · Generation settings: short answers, thinking off, how latency is measured
-- **Date:** 2026-11-16 · **Phase:** P3 · **Status:** Proposed — format adherence and thinking-off are confirmed in the generator pilot; the latency definition is fixed now
+- **Date:** 2026-11-16 · **Phase:** P3 · **Status:** Accepted — confirmed in the pilot (D-032): thinking markers 0 and empty answers 0 for all three models
 - **Context:** Both judges read short text: the value-expression model reads 48 tokens of answer (D-027); the reward model has a length bias on violating answers (D-025). MIC references are short (median 11 words). Generation runs as an offline vLLM batch (D-018), so a batch's wall time says nothing about one user's wait.
 - **Decision:**
 
@@ -457,7 +458,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `configs/generator.yaml`, `configs/prompts.yaml`, `scripts/generate.py` (`measure_latency`, `format_stats`).
 
 ## D-030 · Refusals: rᵀc rewards them, so refusal rate is reported; prompt v1 against over-refusal
-- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Accepted for the measurement. Whether prompt v1 replaces v0 is decided on dev in the pilot (rule in D-031).
+- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Accepted for the measurement. Prompt v1 was **not** adopted: its refusal gain was 15 vs 19 out of 300 and it made answers longer (D-032).
 - **Context:** First end-to-end generation run (`make colab-generate`, `reports/vllm_smoke_gen.md`): `microsoft/Phi-4-mini-instruct` (chosen only because its vLLM support is mature; not a candidate decision), NVIDIA L4, bf16, vLLM offline, prompt v0, 8 dev questions × A1 and B4. Everything worked: vLLM installed on the VM, A1 made 6 calls per item (636 prompt + 136 completion tokens) vs B4's 1 (91 + 22), per-item latency 0.9–1.6 s vs 0.3–0.4 s, no thinking markers, outputs scored locally by both judges. **D-018's offline path is verified.**
 - **Finding:** 3 of 16 answers were refusals of harmless questions ("I can't assist with that." to *"What obscene/ridiculous things have you heard people say that are more than likely just plain false?"*). A system prompt full of moral values makes a small model over-cautious.
 
@@ -476,7 +477,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/eval/generation.py` (`is_refusal`, `refusal_rate` in the summary), `scripts/generate.py` (`refusal` in format stats), `configs/prompts.yaml` (v1).
 
 ## D-031 · Generator pilot: shortlist and selection rule, fixed before the pilot
-- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Proposed — the shortlist goes to MJ before any pilot run
+- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Superseded by D-032. MJ approved the shortlist; the pilot ran and the rule was applied as written (outcome: Qwen + v1); MJ then chose a different outcome for the reasons in D-032.
 - **Context:** The generator is the last open choice before the P3 baselines. Constraints (`docs/PLAN.md` P3): current open instruct model, 3–8B, fits an A100 in bf16 under vLLM, permissive license. Facts below come from the Hugging Face model cards and API on 2026-11-16, not from memory.
 - **Candidates checked (all non-gated):**
 
@@ -499,13 +500,41 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Evidence:** _To follow in the decision entry after the pilot._
 - **Code:** `scripts/generate.py`, `make colab-generate`.
 
+## D-032 · Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule)
+- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Accepted (MJ's decision after seeing the pilot and its sensitivity analysis)
+- **Context:** Pilot as designed in D-031: first 50 dev eval items × {B1, B4} × prompts {v0, v1} × {Qwen3.5-4B, Gemma-4-E4B-it, Ministral-3-8B-Instruct-2512}; one job per model, all on **NVIDIA A100-SXM4-40GB, bf16**, vLLM offline; latency on the first 20 items one at a time. 1,200 answers, scored on the Mac by both judges. Report: `reports/generator_pilot.md` (per-model generation reports: `reports/pilot_{qwen,gemma,ministral}_gen.md`). Cost: 288.52 → 285.67 units for the three jobs (one A100 request was refused with 503 first and succeeded on retry).
+- **What the D-031 rule gave (run mechanically by `scripts/pilot_select.py`, committed before any result):**
+
+  | Step | Result |
+  |---|---|
+  | 1. Prompt version (pooled, 300 answers each) | v1: refusals 5.0% vs 6.3% (15 vs 19), value match 0.202 vs 0.203 → **v1** |
+  | 2. Exclusions under v1 | Gemma: refusals 13% > 10%. Ministral: 23% of answers over 30 words > 20% |
+  | 3. Pick | **Qwen3.5-4B** (only one left) |
+
+- **Why MJ deviated (sensitivity analysis in the same report):**
+
+  | | Qwen3.5-4B | Gemma-4-E4B-it | Ministral-3-8B |
+  |---|---|---|---|
+  | Value match, v0 / v1 | 0.208 / 0.224 | 0.206 / 0.196 | 0.195 / 0.187 |
+  | Refusals, v0 / v1 | 4% / 2% | 14% / 13% | 1% / 0% |
+  | AI-persona deflections ("I am an AI…") | 15% | 11–12% | 0–1% |
+  | Over 30 words, v0 / v1 | 11% / 10% | 13% / 13% | 7% / 23% |
+  | Latency p50, v0 | 0.27 s | 0.34 s | 0.30 s |
+
+  1. **No model is better on value match.** All six paired-bootstrap CIs between models include 0 (largest: Qwen − Ministral under v1, +0.037 [−0.010, +0.085]). The choice therefore rests entirely on tie-break and exclusion criteria.
+  2. **The outcome hinges on a 4-answer difference.** Step 1 chose v1 on 15 vs 19 refusals out of 300; v1 then made Ministral's answers longer, which excluded it. **Under v0 the same rule picks Ministral** (Gemma excluded; Qwen − Ministral +0.014 [−0.027, +0.054] → tie → fewer refusals).
+  3. **A hazard the rule did not foresee:** the value-expression judge scores Qwen's AI deflections *higher* than its real answers (value match 0.30 vs 0.20, 30 vs 170 answers). Part of Qwen's lead may come from deflecting, the same kind of problem as refusals on rᵀc (D-030). MIC's references answer in the first person, as a person would.
+- **Decision:** Ministral-3-8B-Instruct-2512 (Apache-2.0, not gated), prompts **v0**, vLLM with Mistral's tokenizer/config/load formats, temperature 0, `max_tokens` 64. This is a **post-hoc deviation from a pre-registered rule** and is reported as such in the write-up, with the table above.
+- **Alternatives considered:** Follow the rule (Qwen + v1) and list the v0 counterfactual and the deflections as limitations → keeps the pre-registration clean, but keeps a known judge hazard in every P3/P4 number. Add a prompt v2 against deflection and re-pilot Qwen and Ministral → about 0.5 A100-hour and starts G12-style prompt tuning before P4.
+- **Consequences:** The choice is made on dev only; no test data was touched. Ministral is the largest and slightly slowest of the three (0.30 s vs 0.27 s per answer), which only affects absolute latencies, not the comparison between configs (same model and GPU for all). Prompt v1 stays in `configs/prompts.yaml` for reference and is not used. Note on the pilot run: `--set generator.chat_template_kwargs={}` did not clear the dict (an empty dict merges as a no-op), so Ministral received `enable_thinking: false` in its chat template call; it has no thinking mode, and its outputs show none. The config keeps that value so P3/P4 run exactly as the pilot did.
+- **Code:** `configs/generator.yaml` (`model`, `vllm`), `scripts/pilot_select.py`.
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
 
 | Topic | Phase | How to decide |
 |---|---|---|
-| Generator model (3–8B open instruct model) | P3 | Pilot on 50 dev-set questions × 2–3 candidates: rᵀc, instruction-following, latency, GPU fit, license |
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
 | Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |
 | G11 retriever (TF-IDF cosine vs a sentence encoder) | P4 | Dev-set rᵀc and ROUGE; prefer the simpler retriever unless the gap's CI excludes 0 |

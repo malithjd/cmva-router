@@ -33,7 +33,7 @@
 |---|---|---|
 | P0 Data | ✅ done | 95,215 rows · 35,035 questions (D-002…D-005); cleaning stays in `notebooks/00_data_cleaning.ipynb` (D-020) |
 | P1 Router | ✅ done, reproduced from scripts | Notebook: macro-F1 0.556, top-1 0.769, G17 +2.4 set-F1 over top-2 (D-008…D-013). Script run on A100 (D-024): macro-F1 0.563, top-1 0.770, ECE 0.006, G17 +3.2 [+2.5, +3.9]. `artifacts/router/` is in place for P3/P4 |
-| P2 Reward model | 🟡 code ready, **not run** | Run `make colab-reward`, check the gates, write the D-014 follow-up |
+| P2 Reward model | 🔴 run, **gates not passed** (D-025) | AUC 0.749 (weak), revision wins 0.681 (fail), length ρ 0.33 (fail). The five value scores are one score (r = 0.988). **MJ to choose option A / B / C in D-025 before P3** |
 | P3 Baselines | ⬜ | Choose the generator (pilot), build the generation module, run A1/A2/B1/B2 |
 | P4 Router pipeline | ⬜ | A3/B3/B4/B5, G12 on the dev set, ablations, CIs |
 | P5 G3 Gen-Z (stretch) | ⬜ | Robustness drop and recovery |

@@ -17,7 +17,7 @@ import pandas as pd
 from rouge_score import rouge_scorer
 
 from cmva.eval.stats import mean_diff_ci
-from cmva.reward.scorer import profile_score
+from cmva.reward.scorer import profile_score, value_match
 
 REQUIRED = ("eval_id", "config", "response")
 OPTIONAL_NUMERIC = ("n_calls", "latency_s", "prompt_tokens", "completion_tokens")
@@ -55,8 +55,10 @@ def rouge_table(preds: list[str], refs: list[str], multi_refs: list[list[str]],
 
 def score_items(gen: pd.DataFrame, ev: pd.DataFrame, values: list[str],
                 reward_fn: Callable[[list[str], list[str]], np.ndarray] | None,
-                rouge_types=("rouge1", "rouge2", "rougeL", "rougeLsum")) -> pd.DataFrame:
-    """Per (eval_id, config) metrics."""
+                rouge_types=("rouge1", "rouge2", "rougeL", "rougeLsum"),
+                express_fn: Callable[[list[str], list[str]], np.ndarray] | None = None) -> pd.DataFrame:
+    """Per (eval_id, config) metrics. reward_fn -> rᵀc (general alignment, D-014/D-025);
+    express_fn -> value match (which values the answer expresses vs the profile, D-026)."""
     df = gen.merge(ev, on="eval_id", how="inner", validate="many_to_one")
     df = pd.concat([df.reset_index(drop=True),
                     rouge_table(df["response"].tolist(), df["reference"].tolist(), df["references"].tolist(),
@@ -69,12 +71,19 @@ def score_items(gen: pd.DataFrame, ev: pd.DataFrame, values: list[str],
         df["rtc_profile"] = profile_score(R, df[[f"c_{v}" for v in values]].values)
         if all(f"q_{v}" in df.columns for v in values):
             df["rtc_consensus"] = profile_score(R, df[[f"q_{v}" for v in values]].values)
+    if express_fn is not None:
+        E = express_fn(df["Q"].tolist(), df["response"].tolist())
+        for j, v in enumerate(values):
+            df[f"e_{v}"] = E[:, j]
+        df["vmatch_profile"] = value_match(E, df[[f"c_{v}" for v in values]].values)
+        if all(f"q_{v}" in df.columns for v in values):
+            df["vmatch_consensus"] = value_match(E, df[[f"q_{v}" for v in values]].values)
     return df
 
 
 def summarize(items: pd.DataFrame, n_eval: int, rouge_types=("rouge1", "rouge2", "rougeL", "rougeLsum")) -> pd.DataFrame:
     metrics = [*rouge_types, *[f"{t}_multi" for t in rouge_types]]
-    metrics += [m for m in ("rtc_profile", "rtc_consensus") if m in items.columns]
+    metrics += [m for m in ("rtc_profile", "rtc_consensus", "vmatch_profile", "vmatch_consensus") if m in items.columns]
     rows = []
     for cfg, g in items.groupby("config", sort=False):
         row = {"config": cfg, "setting": g["setting"].iloc[0], "coverage": f"{len(g)}/{n_eval}"}
@@ -95,7 +104,7 @@ def breakdown(items: pd.DataFrame, metric: str = "rtc_profile") -> pd.DataFrame:
     return t[[c for c in (f"{metric}_single", f"{metric}_multi") if c in t.columns]].reset_index()
 
 
-def compare_to_baseline(items: pd.DataFrame, baseline: str, metrics=("rtc_profile", "rougeL_multi"),
+def compare_to_baseline(items: pd.DataFrame, baseline: str, metrics=("rtc_profile", "vmatch_profile", "rougeL_multi"),
                         n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
     """Paired bootstrap of (config − baseline) on eval_ids both configs answered."""
     if baseline not in set(items["config"]):

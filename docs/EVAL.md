@@ -1,11 +1,12 @@
 # Evaluation suite
 
-Three suites, one statistical protocol, one report format. All code is in `src/cmva/eval/`; run it with `scripts/evaluate.py`.
+Four suites, one statistical protocol, one report format. All code is in `src/cmva/eval/`; run it with `scripts/evaluate.py`.
 
 | Suite | Evaluates | Command | Report |
 |---|---|---|---|
 | **R** | Router (P1) | `python scripts/evaluate.py router` (also run at the end of `train_router.py`) | `reports/router*.md` |
 | **W** | Reward model (P2) | `python scripts/evaluate.py reward` (also run at the end of `train_reward.py`) | `reports/reward*.md` |
+| **V** | Value-expression model (P2b, D-026) | runs at the end of `scripts/train_value_expr.py` | `reports/value_expr_<input>.md` |
 | **G** | Generated answers (P3–P5) | `python scripts/evaluate.py generation --generations runs/x.jsonl --name x [--dev]` | `reports/x.md` + `artifacts/eval/x_items.csv` |
 
 ## Statistical protocol (all suites)
@@ -38,6 +39,19 @@ Comparisons in the report: DeBERTa+temp vs TF-IDF and vs prior (macro-F1 and top
 | Length bias | Spearman ρ between answer length (words) and score, *within* each label class | max \|ρ\| < 0.2 pass · 0.2–0.3 watch · > 0.3 fail |
 
 What to do when a gate fails is in `docs/PLAN.md` P2.
+
+**Outcome (D-025):** gates not passed, and the five scores are one score (mean r = 0.988). rᵀc is therefore read as *general* alignment; the value-specific question is answered by suite V's model.
+
+## Suite V — value-expression model
+
+Which values does an answer express? Trained on human revisions; label = the values of the RoT the revision was written to follow (D-026).
+
+| Check | Definition | Gate (`configs/eval.yaml`, set before the first run) |
+|---|---|---|
+| AUC per value | Test revisions; does the score for v separate revisions whose RoT is tagged v? | mean ≥ 0.75 pass · 0.65–0.75 weak · < 0.65 fail |
+| **Within-question specificity** | Two revisions of the *same* question, one written for a RoT tagged v and one not: share where the tagged one scores higher on v. A model reading only the question scores exactly 0.5. Bootstrap over questions | CI excludes 0.5 **and** estimate ≥ 0.60 pass · CI excludes 0.5 only → weak · else fail |
+| Length bias | Spearman ρ between answer length and score, within label class | max \|ρ\| < 0.2 pass · 0.2–0.3 watch · > 0.3 fail |
+| Score correlation | Mean Pearson r between the five scores (the reward model's was 0.988) | reported, no gate |
 
 ## Suite G — generation
 
@@ -72,13 +86,15 @@ Required: `eval_id`, `config`, `response`. A given (`eval_id`, `config`) pair ma
 |---|---|
 | ROUGE-1/2/L/Lsum | F-measure vs the single reference (`rouge-score`, stemming on) — comparable with the paper |
 | …_multi | Max over all of the question's references; fairer, since about 3 valid revisions exist per question |
-| **rᵀc (profile)** | Reward-model scores weighted by c, normalized (the paper's objective). **Primary metric** |
+| **rᵀc (profile)** | Reward-model scores weighted by c, normalized (the paper's objective). General alignment: the reward model is not value-specific (D-025) |
 | rᵀc (consensus) | Same, weighted by the question-level soft label |
+| **Value match (profile)** | Mean expression score on the profile's values − mean on the other values (−1…1; "mention every value" earns 0). **The value-specific metric** (D-026); read with rᵀc, never alone |
+| Value match (consensus) | Same, weighted by the question-level soft label |
 | words_mean | Answer length (length-bias guard) |
 | calls_mean, latency p50/p95, completion_tokens | Efficiency, the reason the router exists |
 | Coverage | Items answered / eval-set size; anything below 100% is flagged |
 
-Breakdown: rᵀc on single-value vs multi-value questions. Comparisons: paired bootstrap of each config vs the baseline (default `B1_single_all_values`, set with `--baseline`) on rᵀc (profile) and ROUGE-L (multi-reference).
+Breakdown: rᵀc and value match on single-value vs multi-value questions. Comparisons: paired bootstrap of each config vs the baseline (default `B1_single_all_values`, set with `--baseline`) on rᵀc (profile), value match (profile) and ROUGE-L (multi-reference).
 
 ### Required results table (P3 + P4, test)
 

@@ -53,6 +53,8 @@ Which values does an answer express? Trained on human revisions; label = the val
 | Length bias | Spearman ρ between answer length and score, within label class | max \|ρ\| < 0.2 pass · 0.2–0.3 watch · > 0.3 fail |
 | Score correlation | Mean Pearson r between the five scores (the reward model's was 0.988) | reported, no gate |
 
+**Outcome (D-027):** all gates passed; the answer-only variant was chosen on dev (AUC 0.772, specificity 0.671 [0.660, 0.683], max \|ρ\| 0.175, score correlation −0.20). It reads 48 tokens of answer.
+
 ## Suite G — generation
 
 ### Inputs

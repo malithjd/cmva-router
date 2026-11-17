@@ -101,6 +101,26 @@ F1 per value (DeBERTa + temperature, test): care 0.805 · fairness 0.522 · loya
 
 The model tells agreeing answers from disagreeing ones but not which value an answer follows, so rᵀc is close to one generic score whatever the profile. What to do about it is an open decision (D-025).
 
+## P2b — Value-expression model (DeBERTa-v3-base on human revisions, answer-only input; NVIDIA L4, bf16; D-026, D-027)
+
+**All gates passed.** Report: `reports/value_expr_answer.md` (the unchosen variant: `reports/value_expr_pair.md`).
+
+| Gate (test) | Result | Pass line | Outcome |
+|---|---|---|---|
+| Mean AUC | 0.772 | ≥ 0.75 | pass |
+| Within-question specificity | 0.671 [0.660, 0.683] | CI excludes 0.5 and ≥ 0.60 | pass |
+| Max \|length ρ\| | 0.175 | < 0.20 | pass |
+
+| Value | AUC | Specificity |
+|---|---|---|
+| care | 0.744 | 0.654 |
+| fairness | 0.787 | 0.711 |
+| loyalty | 0.790 | 0.658 |
+| authority | 0.794 | 0.672 |
+| sanctity | 0.745 | 0.661 |
+
+Mean correlation between the five scores: −0.20 (reward model: +0.99). This model supplies the **value match** metric; rᵀc stays the general-alignment score.
+
 ## P3/P4 — Generation
 
 _Pending — see the table template in `EVAL.md` §G._

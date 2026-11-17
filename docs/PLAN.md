@@ -109,7 +109,7 @@ Done in the notebook on Colab (D-019). Results are in `RESULTS.md` §P1, and the
 3. Evaluate with B1 as the baseline (paired bootstrap), plus comparisons against A1 and B2.
 4. **Breakdown:** single-value vs multi-value questions (G17 must win on multi-value), and per value.
 5. **Efficiency table:** calls, latency p50/p95, completion tokens per config.
-- **Claims allowed:** only where the 95% CI excludes 0. "Matches A1" = the CI of (config − A1) on rᵀc includes 0 *and* lies within ±0.02 (state this margin before running).
+- **Claims allowed:** only where the 95% CI excludes 0. "Matches A1" = the CI of (config − A1) includes 0 *and* lies within ±0.02, judged separately on rᵀc and on value match (profile) (D-034; the value-match margin was fixed after the P3 baselines were seen, before any P4 test run).
 - **Deliverables:** `reports/p4_*.md`, filled results table, DECISIONS entries for G12 and G11.
 
 ### P5 — G3 Gen-Z / emoji robustness (stretch; cut first if late)

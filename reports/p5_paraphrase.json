@@ -1,0 +1,33 @@
+{
+  "name": "p5_paraphrase",
+  "generated": "2026-11-17 22:22",
+  "meta": {
+    "rule": "D-040",
+    "max_tokens": 96
+  },
+  "sections": {
+    "Counts": [
+      {
+        "split": "test",
+        "questions": 3283,
+        "kept": 2798
+      },
+      {
+        "split": "train",
+        "questions": 3000,
+        "kept": 2566
+      }
+    ],
+    "Filters and style": {
+      "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+      "dropped_by_reason": {
+        "length": 918,
+        "refusal": 1
+      },
+      "words_original_median": 17.0,
+      "words_genz_median": 27.0,
+      "share_with_emoji": 0.9865771812080537,
+      "share_lowercase_start": 0.9996271439224459
+    }
+  }
+}

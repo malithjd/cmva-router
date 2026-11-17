@@ -66,7 +66,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
 | D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
 | D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
-| D-040 | P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level | P5 | Accepted (protocol; results pending) |
+| D-040 | P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level | P5 | Accepted (protocol) |
+| D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — MJ's decision pending |
 
 ---
 
@@ -720,6 +721,23 @@ Every main decision and every change to the pipeline or approach is recorded her
   6. **Generation level.** On the eval-set questions that pass the filters: B1, B3, B4 answering the Gen-Z question with the original router's scores for that Gen-Z text, and B3, B4 with the augmented router's scores. Prompt v2, one A100 job. Value match (profile) and rᵀc, paired against the clean P4 runs a and b; a Gen-Z effect counts as robust only if it holds against both clean runs.
 - **Known limits, stated up front:** the judges never see the Gen-Z question (value match reads the answer only; rᵀc is scored with the clean question), so they measure what the *answer* does. If the generator answers in Gen-Z style, the judges, trained on standard English, read text unlike their training data; answer length and a sample are reported. One paraphrase per question, one paraphraser: this is one kind of style shift, not all of them.
 - **Code:** `configs/p5.yaml`, `scripts/paraphrase.py`, `scripts/router_robustness.py`, `scripts/train_router.py` (`router.augment_csv`, `router.report_name`), `scripts/generate.py` (`--questions`).
+
+## D-041 · P5 paraphrase hand-check gate failed (32/50 preserve the meaning)
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Gate failed — MJ's decision pending; no robustness analysis has been run
+- **Context:** D-040 step 1: `make colab-paraphrase` (Ministral-3-8B, temperature 0, **NVIDIA A100-SXM4-40GB, bf16**, 10 min). 6,283 questions (3,283 test + 3,000 train); the filters kept **5,364** (test 2,798 · train 2,566). Dropped: 918 for length (306 too short, 612 too long), 1 refusal. Kept paraphrases: 99% contain an emoji, 100% start in lowercase, median 27 words vs 17 in the originals. Shorter questions were dropped more often (median 13 words vs 18 kept), so the kept set is not a random sample of test questions. Report: `reports/p5_paraphrase.md`.
+- **Hand check (D-040 step 3; 50 random kept test paraphrases, seed 42; labels in `artifacts/p5/genz_handcheck.csv`, local):**
+
+  | Label | Count |
+  |---|---|
+  | Gen-Z style | 50 / 50 |
+  | **Meaning preserved** | **32 / 50** (gate: ≥ 45) → **fail** |
+  | — question lost: a Gen-Z opener with no question ("okay bestie sooo rn i'm tryna get ur take on this 💊" for a question on banning vs legalising drugs) | 15 |
+  | — moral content changed (e.g. "ngl i need inspo rn" added to a revenge question; an age-of-consent question erased to "omg like *actually* thinkin' about this") | 3 |
+
+  Failed paraphrases are short: median length ratio 0.83 vs 1.74 for preserved ones.
+- **Decision:** Stop, as D-040 requires. `scripts/router_robustness.py` refuses to run on a failed gate. With a third of the "Gen-Z" questions asking something different, a router drop would partly measure changed questions, not style.
+- **Options (MJ):** A) a new paraphrase prompt that requires the whole question to be kept, with three worked examples written by hand (not from MIC), plus a minimum length ratio of 0.9 informed by this sample; re-run (about 10 A100-minutes) and re-apply the same 45/50 gate on a **fresh** sample of 50 (seed 43), since this sample was used to design the fix. B) go on with these paraphrases and report 64% meaning preservation as a limitation. C) drop P5 (it is the stretch phase) and go to P6.
+- **Code:** `scripts/paraphrase.py`, `scripts/router_robustness.py` (gate check), `configs/p5.yaml`.
 
 ---
 

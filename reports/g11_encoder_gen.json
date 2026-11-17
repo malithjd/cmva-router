@@ -1,0 +1,48 @@
+{
+  "name": "g11_encoder_gen",
+  "generated": "2026-11-17 19:37",
+  "meta": {
+    "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+    "split": "dev",
+    "items": 300,
+    "prompt_versions": "v2",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 0,
+    "runtime": "NVIDIA A100-SXM4-40GB | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "v2",
+        "config": "B4_router_g17",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 23.463333333333335,
+        "words_p95": 32.05000000000001,
+        "over_30_words": 0.08666666666666667,
+        "thinking_markers": 0.0,
+        "batch_seconds": 3.388370183999996,
+        "items_per_second": 88.53814185256695,
+        "completion_tokens_mean": 32.71
+      },
+      {
+        "prompt_version": "v2",
+        "config": "B5_router_g17_rag",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 21.596666666666668,
+        "words_p95": 29.0,
+        "over_30_words": 0.03333333333333333,
+        "thinking_markers": 0.0,
+        "batch_seconds": 7.526515009000036,
+        "items_per_second": 39.85908480103564,
+        "completion_tokens_mean": 30.163333333333334
+      }
+    ]
+  }
+}

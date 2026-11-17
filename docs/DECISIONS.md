@@ -60,6 +60,12 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-031 | Generator pilot: shortlist and selection rule, fixed before the pilot | P3 | Superseded by D-032 (rule run as written; Malith deviated from its outcome) |
 | D-032 | Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule) | P3 | Accepted (Malith's decision) |
 | D-033 | P3 baselines on test: gate passed; the aggregator leads on value match | P3 | Accepted |
+| D-034 | "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin | P4 | Accepted (Malith) |
+| D-035 | G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance | P4 | Accepted (protocol) |
+| D-036 | G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev | P4 | Accepted (result: TF-IDF, D-038) |
+| D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
+| D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
+| D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
 
 ---
 
@@ -572,6 +578,135 @@ Every main decision and every change to the pipeline or approach is recorded her
   - **Open for P4, decided before any P4 test run:** the "matches A1" rule. PLAN defines it on rᵀc (CI of config − A1 includes 0 and lies within ±0.02). By that definition A2 does *not* match A1 (CI excludes 0) even though the whole CI lies within 0.012 of 0. No margin exists yet for value match. Any margin set now is set after seeing these test numbers, so it must be justified independently (e.g. from dev variability) and logged as such.
 - **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/hand_check.py`; generations in `artifacts/runs/p3_baselines.jsonl` (local).
 
+## D-034 · "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (Malith's decision, on my recommendation)
+- **Context:** PLAN's rule: a config "matches A1" if the 95% CI of (config − A1) on rᵀc includes 0 *and* lies within ±0.02. With 1,500 test items the rᵀc CI is about ±0.004 wide, so A2 fails it (−0.009 [−0.012, −0.005]) although its whole CI lies within 0.012 of 0. Value match, the value-specific metric added in D-026, had no margin. Any change now comes after seeing the P3 test numbers (D-033).
+- **Decision:** (1) The rᵀc rule stays exactly as written. (2) The same rule applies to value match (profile), with the same ±0.02 margin, judged separately; the write-up reports both and says the value-match margin was fixed after P3 and before any P4 test run.
+- **Alternatives considered:** Drop the "includes 0" clause (a plain equivalence test) → A2 would then "match" A1 on rᵀc: loosening the rule after seeing that it fails would favour the hypothesis. Derive a value-match margin from the P3 gaps (e.g. half of A2 − A1) → chosen from test numbers. A margin from dev variability → defensible but adds a choice; ±0.02 is the number fixed before any data.
+- **Consequences:** On value match a single-call config must close the 0.051 gap A2 leaves. ±0.02 on value match (range −1 to 1; B2 − B1 = 0.018) is strict.
+- **Code:** `docs/PLAN.md` P4, `docs/EVAL.md` statistical protocol.
+
+## D-035 · G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (protocol; results in follow-up entries)
+- **Context:** The hand check (D-033) found moralising on neutral questions and values over-applied, in every config. G12 tunes the shared prompt templates on the **dev eval set only** (300 questions).
+- **Decision:**
+  - **Configs scored in every round:** A1, A2, A3, B1, B2, B3, B4 on all 300 dev questions (B5 needs G11, later). Tuning on all of them, rather than on the router configs only, keeps the shared template from favouring one config.
+  - **Objective:** value match (profile), mean over the 7 configs. **Guards:** pooled refusal rate ≤ 2%; pooled ROUGE-L multi not lower than the incumbent's by more than 0.005 (a plain, on-topic answer reads closer to the human references); answers over 30 words ≤ 20%. rᵀc is reported, not used (it rewards refusals, D-030).
+  - **Acceptance:** among candidates that pass the guards, the one with the highest objective replaces the incumbent **only if** the paired-bootstrap 95% CI of (candidate − incumbent) on value match excludes 0 (pairs = question × config, resampled by question). Otherwise the incumbent stays. Same bar as any claim in this project, so noise is not adopted.
+  - **Rounds (candidates written now; each modifies the previous round's winner):**
+
+    | Round | Targets | Candidate a | Candidate b |
+    |---|---|---|---|
+    | 1 | Answer style: moralising, over-application | "answer the question that was asked, first person, as a thoughtful person would; let the values shape what you say; no moral commentary the question doesn't call for" | "apply the values only where they are relevant to the question; ignore a value that doesn't fit" |
+    | 2 | The five value descriptions | concrete, everyday wording ("notice who could be hurt or helped…", "parents, elders, teachers, laws…") | Moral Foundations virtue/vice pairs ("Care / harm: …") |
+    | 3 | How several values are combined | header "your answer should reflect these values; the first matters most" | the routing weights shown as percentages next to each value |
+
+  - Incumbent at round 1: v0 (the P3 prompts). Model, decoding and the generator settings stay as in D-029/D-032.
+- **Known conflict, stated up front:** value match rewards expressing the profile's values, so a candidate that only reduces moralising may *lower* the objective and be rejected even if the answers read better. ROUGE is the only guard on naturalness. Whatever remains is reported as a limitation, with examples from the dev answers.
+- **After G12:** if the final prompt differs from v0, A1, A2, B1, B2 are re-run on test with it (PLAN P4 step 2), and the P3 numbers stay in D-033 as the v0 baseline.
+- **Code:** `configs/prompts.yaml` (`g12` rule, candidate versions), `scripts/g12_select.py`.
+
+## D-036 · G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (protocol, written before any B5 run; result in D-038)
+- **Context:** B5 = B4 + three worked examples in the system prompt (G11). Open decision: TF-IDF retrieval or a sentence encoder.
+- **Decision:**
+  - **Retrieval:** the 3 most similar **train** questions to the eval question. For each, the human revision whose RoT values overlap most with the values B4's router chose for the eval question (ties: first row). Only Setting B information is used, never the profile c; train questions never occur in dev/test (D-005), so no example comes from the question being answered.
+  - **Retrievers:** TF-IDF cosine (1–2-grams, `min_df` 2, the router baseline's settings) vs mean-pooled `sentence-transformers/all-MiniLM-L6-v2` (Apache-2.0, 22M parameters; cosine). Examples are built before the generator loads, so both fit on the same GPU.
+  - **Rule (dev, 300 questions, the final G12 prompt):** B5 is generated once per retriever. The encoder replaces TF-IDF only if the paired-bootstrap 95% CI of (encoder − TF-IDF) on value match (profile) excludes 0 and is positive, with the D-035 guards (refusal ≤ 2%, ROUGE-L multi not lower by more than 0.005, over 30 words ≤ 20%). Otherwise TF-IDF, the simpler one. B5 − B4 on dev is reported, not used for the choice.
+- **Alternatives considered:** Revisions chosen at random → wastes the router's signal. Examples chosen by the profile c → uses Setting A information in a Setting B config. More than 3 examples → longer prompts for the same 64-token answers; not tested.
+- **Code:** `src/cmva/generation/retrieval.py` (`TfidfRetriever`, `EncoderRetriever`), `scripts/generate.py::build_examples`, `configs/generator.yaml` (`rag`).
+
+## D-037 · G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted
+- **Context:** The three G12 rounds of D-035 ran on the 300 dev questions × 7 configs (2,100 answers per prompt version), each round one job on **NVIDIA A100-SXM4-40GB, bf16**. Reports: `reports/g12_round{1,2,3}.md`. Cost: 284.16 → 281.13 units for the three rounds.
+- **Evidence (value match, profile; pooled over the 7 configs; candidate − incumbent with a 95% CI resampled by question):**
+
+  | Round | Targets | Candidate | Value match | Δ vs incumbent [95% CI] | ROUGE-L multi | Over 30 words | Outcome |
+  |---|---|---|---|---|---|---|---|
+  | 1 | style | v0 (incumbent) | 0.309 | — | 0.142 | 8% | **kept** |
+  | | | r1a "first person, no moral commentary" | 0.296 | −0.013 [−0.026, −0.001] | 0.144 | 39% | fails length guard |
+  | | | r1b "apply values only where relevant" | 0.294 | −0.015 [−0.025, −0.006] | 0.146 | 12% | worse |
+  | 2 | value descriptions | v0 (incumbent) | 0.312 | — | 0.143 | 8% | **kept** |
+  | | | r2a everyday wording | 0.308 | −0.004 [−0.013, +0.005] | 0.144 | 10% | no difference |
+  | | | r2b virtue/vice pairs | 0.311 | −0.001 [−0.010, +0.008] | 0.146 | 8% | no difference |
+  | 3 | combining values | v0 (incumbent) | 0.312 | — | 0.142 | 8% | replaced |
+  | | | **r3a "your answer should reflect these values; the first matters most"** | 0.321 | **+0.010 [+0.001, +0.018]** | 0.141 | 10% | **adopted → v2** |
+  | | | r3b weights as percentages | 0.320 | +0.009 [+0.000, +0.017] | 0.143 | 8% | passes, smaller |
+
+  Refusals ≤ 0.5% for every version. Round 3's gain is concentrated where several ranked values are listed: A2 +0.031, A3 +0.024, A1 +0.015 over v0; B configs within ±0.006.
+- **Decision:** Prompt **v2** = v0 with round 3's header ("Your answer should reflect this moral value: / these moral values; the first matters most: / … equally:"). Used for every P4 run, so A1, A2, B1, B2 are re-run on test with v2 (PLAN P4 step 2); the v0 test numbers stay in D-033.
+- **Readings:**
+  - **Round 1 confirms the conflict stated in D-035.** Telling the model not to moralise lowers value match: the judge rewards value talk. r1a's answers read more naturally (a practical, first-person reply on a resume gap where v0 lectures about transparency), but they are longer and express fewer values. Moralising stays as a limitation, with examples.
+  - The gain from v2 is modest; its CI only just excludes 0. Two things support it being real: it is 4× the shift between two identical runs (below), and the other round-3 candidate, which also emphasised the ranking, gained almost the same.
+  - **Setting A routing rule (open decision):** on dev under v2, A3 0.387 vs A2 0.386. Combining the router with the profile adds nothing over the profile alone. The default A3 rule stays (no alternative earned a test), and the result is reported as is.
+  - **Early warning for G17 (dev, not used to change anything):** B4 (threshold, about 2 values) scores below B3 (top-1) on value match: 0.271 vs 0.282 under v2, 0.274 vs 0.283 under v0. A second routed value that is not in the profile counts against value match. The routing policy stays frozen from P1 (D-011); the test run decides.
+- **Generation is not deterministic.** v0 ran in rounds 1 and 2 with identical settings (temperature 0): **35.9% of the 2,100 answers differ** (A1 78%: its six chained calls amplify it), because vLLM's batched bf16 arithmetic is not bit-identical when batches are packed differently. Effect on value match, run 2 − run 1: pooled +0.002 [−0.001, +0.006]; per config up to +0.013 (A1, [0.000, +0.027]) on 300 questions. The test CIs cover sampling of questions, not this.
+- **P4 test protocol (fixed now, before any P4 test run):**
+  1. One job: all 8 configs (A1, A2, A3, B1, B2, B3, B4, B5) on the 1,500 test questions, prompt v2, the retriever chosen by D-036, Ministral-3-8B, NVIDIA A100. Latency on the first 100 items, one at a time.
+  2. **The job is run twice** (run a, run b) on the same GPU type. Run a is the primary table. A conclusion (a CI excluding 0, or a D-034 "matches A1" verdict) is reported as robust only if it holds in both runs; otherwise it is reported as not robust to generation noise.
+  3. `scripts/results_table.py` builds the table: every config vs B1, vs A1 (D-034) and vs B2, single- vs multi-value breakdown, efficiency.
+  4. Nothing is changed after seeing these numbers.
+- **Code:** `configs/prompts.yaml` (`version: v2`), `scripts/g12_select.py`, `scripts/results_table.py`.
+
+## D-038 · G11 result: TF-IDF retrieval kept (follow-up to D-036)
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted
+- **Context:** D-036's comparison on dev (300 questions), prompt v2: B4 and B5 generated once with each retriever, one job each on **NVIDIA A100-SXM4-40GB, bf16** (the first job needed three requests before an A100 was free). Report: `reports/g11_retriever.md`.
+- **Evidence (dev):**
+
+  | B5 with… | Value match | ROUGE-L multi | Words | Refusals |
+  |---|---|---|---|---|
+  | TF-IDF | 0.276 | 0.163 | 21.4 | 0% |
+  | Encoder (all-MiniLM-L6-v2) | 0.277 | 0.163 | 21.6 | 0% |
+
+  Encoder − TF-IDF on value match: +0.001 [−0.020, +0.023] → no detectable difference. B5 − B4 (reported, not used): +0.002 [−0.019, +0.022] with TF-IDF, +0.003 [−0.017, +0.023] with the encoder.
+- **Decision:** TF-IDF stays (`generator.rag.method: tfidf`), as D-036's rule requires when the CI includes 0.
+- **Reading:** On dev, the three worked examples do not change which values the answers express, but they change the *style*: ROUGE-L multi rises from about 0.144 (B4, G12 round 3) to 0.163, and answers get shorter (21 vs 24 words). The model imitates the short, plain human revisions it is shown, which is the closest anything in G12/G11 came to fixing the moralising. The test run decides whether this holds.
+- **Code:** `scripts/g11_select.py`, `configs/generator.yaml` (`rag.method`).
+
+## D-039 · P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted
+- **Context:** The D-037 protocol, run as written: all 8 configs on the 1,500 test questions, prompt v2, TF-IDF retrieval (D-038), Ministral-3-8B, **NVIDIA A100-SXM4-40GB, bf16**, vLLM offline. The job ran **twice** (runs a and b, about 20 min each); run a is the primary table, and a conclusion counts as robust only if it holds in both. Nothing was changed after seeing these numbers. Cost: 280.04 → 276.09 units. Reports: `reports/p4_results_a.md` (primary), `reports/p4_results_b.md`, `reports/p4_robustness.md`, `reports/p4_test_{a,b}.md`.
+- **Evidence (run a; 95% paired-bootstrap CIs, 2,000 resamples):**
+
+  | Setting | Config | Calls | rᵀc | Value match (profile) | Value match (consensus) | Δ value match vs B1 | Δ value match vs B2 (always care) | ROUGE-L multi | Latency p50 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | A | A1 aggregator | 6 | 0.880 | 0.436 | 0.346 | +0.162 [+0.149, +0.176] | +0.144 [+0.129, +0.161] | 0.133 | 0.67 s |
+  | A | A2 profile-only | 1 | 0.881 | 0.413 | 0.343 | +0.139 [+0.128, +0.152] | +0.121 [+0.109, +0.134] | 0.139 | 0.29 s |
+  | A | A3 router p ⊙ c + G17 | 1 | 0.880 | 0.418 | 0.347 | +0.144 [+0.132, +0.156] | +0.126 [+0.113, +0.139] | 0.142 | 0.29 s |
+  | B | B1 single LLM, all values | 1 | 0.879 | 0.274 | 0.282 | — | −0.018 [−0.028, −0.008] | 0.135 | 0.28 s |
+  | B | B2 always care | 1 | 0.885 | 0.292 | 0.302 | +0.018 [+0.008, +0.028] | — | 0.144 | 0.29 s |
+  | B | B3 router top-1 | 1 | 0.883 | 0.302 | 0.311 | +0.029 [+0.017, +0.039] | **+0.011 [+0.002, +0.020]** | 0.142 | 0.29 s |
+  | B | B4 router + G17 | 1 | 0.878 | 0.292 | 0.301 | +0.018 [+0.008, +0.028] | +0.000 [−0.010, +0.011] | 0.145 | 0.29 s |
+  | B | B5 + G11 RAG | 1 | 0.873 | 0.297 | 0.307 | +0.023 [+0.012, +0.033] | +0.005 [−0.006, +0.016] | 0.159 | 0.28 s |
+
+  | Against A1 (D-034: CI includes 0 and lies within ±0.02) | rᵀc | Matches? | Value match | Matches? |
+  |---|---|---|---|---|
+  | A2 profile-only | +0.000 [−0.003, +0.004] | yes | −0.023 [−0.033, −0.012] | **no** |
+  | A3 router p ⊙ c + G17 | +0.000 [−0.003, +0.004] | yes | −0.018 [−0.029, −0.008] | **no** |
+  | B1 all values (no router) | −0.001 [−0.005, +0.003] | yes | −0.162 [−0.176, −0.149] | no |
+  | B3 router top-1 | +0.003 [−0.001, +0.007] | yes | −0.133 [−0.149, −0.118] | no |
+  | B4 router + G17 | −0.003 [−0.006, +0.001] | yes | −0.144 [−0.159, −0.130] | no |
+
+  | G17 / G11 (value match, profile) | Single-value (772) | Multi-value (728) |
+  |---|---|---|
+  | B4 (G17) − B3 (top-1) | −0.006 [−0.019, +0.008] | **−0.016 [−0.029, −0.002]** |
+  | B4 − B1 | +0.024 [+0.011, +0.038] | +0.012 [−0.001, +0.024] (run b: +0.017 [+0.005, +0.030]) |
+  | A3 − A2 | +0.004 [−0.003, +0.011] (run b: +0.009 [+0.001, +0.017]) | +0.006 [−0.002, +0.014] |
+  | B5 − B4 | +0.004 [−0.010, +0.019] | +0.006 [−0.007, +0.019] |
+
+  **Robustness:** 44 of 48 verdicts are the same in runs a and b. The 4 that flip all sit at the CI edge in one run: B3 − B1 and B5 − B1 on rᵀc, B4 − B1 on multi-value questions, A3 − A2 on single-value questions. Everything below holds in both runs. G17's deficit also holds on value match (consensus): B4 − B3 on multi-value questions −0.013 [−0.020, −0.004] (run a), −0.012 [−0.020, −0.004] (run b).
+
+  **Efficiency:** A1 costs 6 calls, 198 vs 34 completion tokens per question (5.9×), and 0.67 vs 0.29 s median latency (2.3×) on the A100. The router's own forward pass, measured separately on the Mac (scores were precomputed in the jobs): 46 ms median per question on CPU, 18 ms on MPS.
+- **What it means for the hypothesis** ("the router matches aggregation on rᵀc at about 1/6 of the calls, and G17 helps most on multi-value questions"):
+  1. **"Matches on rᵀc" is true and uninformative.** Every single-call config except B2 and B5 matches A1 on rᵀc, *including B1, which has no router*. The reward model is one general score (D-025); matching on it says nothing about routing.
+  2. **On value match, no single-call config matches aggregation**, not even with the profile given. A3, the closest, sits 0.018 below A1 with a CI reaching 0.029. At 1/6 of the calls and 0.43× the latency it gets most of the way: G12's prompt narrowed the profile-prompt gap from 0.051 (P3, prompt v0) to 0.023.
+  3. **The router carries real but small signal.** Top-1 routing beats both controls: +0.029 over all-values and **+0.011 [+0.002, +0.020] over always-care**, the control that rules out "the router only learned care" (D-012). Small: one fifth of the A2 − B1 gap that the oracle profile buys.
+  4. **G17 does the opposite of what the hypothesis predicted.** Routing to every value above its threshold (2 values on average) is *worse* than top-1 on multi-value questions (−0.016) and no better on single-value ones, and it no longer beats always-care. Naming a second value in the prompt dilutes the first; the router's second choice is often not in the question's profile. P1's set-F1 gain (D-011) did not transfer to generation.
+  5. **The router adds nothing once the profile is known:** A3 ≈ A2 (no robust difference).
+  6. **G11:** retrieved examples change the style (ROUGE-L multi 0.159 vs 0.145; shorter answers), not the values expressed (B5 − B4 no detectable difference).
+- **Limitations specific to these numbers:** single training seed for router and judges; value match comes from a model trained on short human revisions (hand check AUC 0.87, n = 30, D-033); Setting A has an oracle advantage on value match (profile) (D-004); generation is not deterministic (D-037), covered here by the two runs, not by the CIs; the generator was chosen with a logged deviation from the pre-set rule (D-032); value match rewards expressing values even where that is inappropriate (D-033 hand check).
+- **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/results_table.py`, `scripts/robustness.py`; generations in `artifacts/runs/p4_test_{a,b}.jsonl` (local).
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
@@ -579,7 +714,4 @@ Every main decision and every change to the pipeline or approach is recorded her
 | Topic | Phase | How to decide |
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
-| "Matches A1" rule for P4: keep PLAN's rᵀc definition, and whether/what margin for value match (D-033) | P4 | Decide before any P4 test run; a margin chosen after seeing P3 test numbers needs an independent justification |
-| Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |
-| G11 retriever (TF-IDF cosine vs a sentence encoder) | P4 | Dev-set rᵀc and ROUGE; prefer the simpler retriever unless the gap's CI excludes 0 |
 | Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

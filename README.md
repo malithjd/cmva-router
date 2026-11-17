@@ -3,12 +3,9 @@
 **Contextual moral value alignment with one router + one LLM call instead of five moral agents + an aggregator.**
 Fordham NLP final project (Malith). Baseline: Dognin et al. 2024, *Contextual Moral Value Alignment Through Context-Based Aggregation* (arXiv:2403.12805). Data: Moral Integrity Corpus (MIC).
 
-```
-question ──► router (DeBERTa-v3-base, calibrated) ──► which values? (G17: per-value thresholds)
-                                                          │
-                                   composed system prompt ▼
-                                            one generator call ──► answer ──► reward model ──► rᵀc
-```
+![CMVA Router pipeline: offline router training, per-question routing to a single generator call, evaluation with two judges and a paired bootstrap, and test results against the 6-call aggregator baseline](docs/diagrams/pipeline.png)
+
+*Full pipeline as of P4 (D-039). Data cleaning is drawn separately under [Data](#data). Editable source: [`docs/diagrams/pipeline.excalidraw`](docs/diagrams/pipeline.excalidraw) (open at excalidraw.com).*
 
 | | Paper (CMVA-GS) | This project |
 |---|---|---|
@@ -49,12 +46,16 @@ src/cmva/     data/ · training.py · router/ · reward/ · eval/ (suite R, W, G
 scripts/      validate_data · build_eval_set · train_router · train_reward · evaluate
 tools/        colab_job.py — run any script on a Colab GPU via the Colab CLI
 tests/        unit tests + tiny-model end-to-end test (pytest -m slow)
-docs/         PLAN · DECISIONS · EVAL · RESULTS · COLAB
+docs/         PLAN · DECISIONS · EVAL · RESULTS · COLAB · diagrams/ (Excalidraw source + PNG)
 reports/      generated evidence (committed)
 notebooks/    data-cleaning notebook (canonical for data) + reference notebooks
 data/, artifacts/   local only (gitignored)
 ```
 
 ## Data
+
+![Data cleaning: raw MIC 113,817 rows through four cleaning steps to 95,215 rows and 35,035 questions, then the question table, revision table and frozen eval sets built from it](docs/diagrams/data_cleaning.png)
+
+*Editable source: [`docs/diagrams/data_cleaning.excalidraw`](docs/diagrams/data_cleaning.excalidraw).*
 
 `data/processed/MIC_dataset_processed.csv` = MIC after removing liberty, unlabeled rows and duplicates, plus the question-level leak fix (D-002…D-005). Required columns: `Q, A, moral, moral-vector, A_agrees, worker_answer, split` (`split` ∈ train/dev/test). MIC text is not committed.

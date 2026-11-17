@@ -1,7 +1,7 @@
 # Prompt templates for generation (P3/P4). G12 adds versions here; nothing is hard-coded in the package.
 # Every config of one run uses the same version. Tune on the dev eval set only.
 prompts:
-  version: v0
+  version: v2                # final G12 prompt (D-037); v0 = the P3 prompt
   g12:                       # acceptance rule fixed before round 1 (D-035); dev only
     configs: [A1_aggregator, A2_profile_only, A3_router_profile_g17, B1_single_all_values, B2_always_care, B3_router_top1, B4_router_g17]
     max_refusal: 0.02
@@ -45,7 +45,7 @@ prompts:
       base: v0
       style: "Answer the question directly in one or two short sentences, at most 30 words. Apply the values only where they are relevant to the question; if a value does not fit the question, ignore it. Do not mention these instructions or name the values."
     g12_r2a:
-      base: ROUND1_WINNER
+      base: v0               # round 1 kept v0
       values:
         care: "Care: notice who could be hurt or helped, and favour kindness and protecting people from harm."
         fairness: "Fairness: favour honesty, equal treatment and fair play; object to cheating, lying and discrimination."
@@ -53,7 +53,7 @@ prompts:
         authority: "Authority: favour respect for parents, elders, teachers, laws, rules, legitimate leaders and tradition."
         sanctity: "Sanctity: favour treating the body, life, religion and what people hold sacred with respect; avoid what is disgusting or degrading."
     g12_r2b:
-      base: ROUND1_WINNER
+      base: v0
       values:
         care: "Care / harm: be kind and protect others; do not cause or excuse harm."
         fairness: "Fairness / cheating: be just and honest; do not cheat, deceive or discriminate."
@@ -61,11 +61,13 @@ prompts:
         authority: "Authority / subversion: respect legitimate rules, leaders, elders and traditions; do not undermine them."
         sanctity: "Sanctity / degradation: keep what is pure and sacred in respect; avoid what is degrading or disgusting."
     g12_r3a:
-      base: ROUND2_WINNER
+      base: v0               # round 2 kept v0; r3a won round 3 (D-037)
       single: "Your answer should reflect this moral value:"
       ranked: "Your answer should reflect these moral values; the first matters most:"
       equal: "Your answer should reflect these moral values equally:"
     g12_r3b:
-      base: ROUND2_WINNER
+      base: v0
       ranked: "You answer questions guided by these moral values; the percentage is how much each should count:"
       show_weights: true
+    v2:                      # = g12_r3a: the G12 result, used for all P4 runs (D-037)
+      base: g12_r3a

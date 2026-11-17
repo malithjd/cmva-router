@@ -45,9 +45,10 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-016 | Frozen eval sets: test (final) and dev (tuning) | P3 | Accepted |
 | D-017 | GPU jobs via the official Colab CLI | Infra | Accepted (verified live, D-021) |
 | D-018 | Generation runs on the GPU VM as an offline batch job | P3 | Proposed |
-| D-019 | Train on Colab GPUs only (local Mac/MPS produced NaN) | Infra | Accepted |
+| D-019 | Train on Colab GPUs only (local Mac/MPS produced NaN) | Infra | Accepted (NaN cause revisited in D-022) |
 | D-020 | Data cleaning stays in the notebook | P0 | Accepted |
 | D-021 | Colab loop verified live; GPU selection and CLI guards (follow-up to D-017) | Infra | Accepted |
+| D-022 | Load encoders with fp32 weights (the Hub checkpoint is fp16) | P1/P2 | Accepted |
 
 ---
 
@@ -245,6 +246,7 @@ Every main decision and every change to the pipeline or approach is recorded her
   | `COLAB_GPU` in `.env` had no effect | Tool never read `.env`; Makefile always passed `--gpu L4` | `load_dotenv`; Makefile passes `--gpu` only when `GPU=` is given |
   | `colab exec` stops after 30 s of silence | `colab exec --help`: `--timeout` default 30.0 | Every exec gets `--timeout 1800` (`--exec-timeout`) |
   | `colab exec` exits **0** when the remote code raises | Probe `raise RuntimeError` → `raise_exit=0` on A100 and L4 | Each remote step prints `CMVA_STEP_OK <step>`; missing marker fails the job |
+  | First version of that marker check passed a **failed** job | The first A100 router run died (D-022) but the tool went on to download and exited 0: the notebook traceback echoes the source line that contains the marker | The marker must be a whole output line, and its text is assembled at run time so it never appears in the code sent; regression test added |
   | Unknown `--gpu` silently becomes an A100 | CLI's bundled skill doc | Names validated locally; H100 rejected |
   | Assigned GPU was printed, never checked | Code review | Setup step asserts cuda + device name before training |
 
@@ -258,9 +260,18 @@ Every main decision and every change to the pipeline or approach is recorded her
   | L4 | NVIDIA L4 | yes | 23.7 GB | about 1.94 | pass |
   | G4 | — | — | — | — | **failed: 503 Service Unavailable** after 3 min (capacity, not entitlement) |
 
-  Balance before and after: 300.00 compute units (the checks cost less than the display's rounding). 45 tests pass (14 new in `tests/test_colab_job.py`), lint clean.
+  Balance before and after: 300.00 compute units (the checks cost less than the display's rounding). 15 new tests in `tests/test_colab_job.py`, lint clean.
 - **Consequences:** A100 at 6.73 units/h gives about 44 A100-hours on the current balance. **G4 is unverified**: its device name is unknown, so for G4 the tool only requires a CUDA device that is not a T4/L4/A100. Re-run `make colab-gpucheck GPUS=G4` before the first job that needs it and put the reported name into `GPU_MARKERS`. Nothing planned needs G4 unless a generator does not fit 40 GB. Every later entry with training or generation numbers records GPU and precision.
 - **Code:** `tools/colab_job.py`, `tools/colab_gpucheck.sh`, `tests/test_colab_job.py`, `Makefile` (`GPU=`, `colab-gpucheck`), `docs/COLAB.md`.
+
+## D-022 · Load encoders with fp32 weights (the Hub checkpoint is fp16)
+- **Date:** 2026-11-16 · **Phase:** P1/P2 · **Status:** Accepted
+- **Context:** The first run of `scripts/train_router.py` on a GPU (A100, bf16 autocast) stopped in the first steps with `FloatingPointError: loss is NaN/inf`. The script's training path had only ever run on a tiny random model on CPU.
+- **Decision:** All encoders are loaded through `cmva.training.load_encoder`, which casts the weights to fp32 (`.float()`). Mixed precision stays a run-time choice (autocast: bf16 on A100/L4/G4, fp16 on T4); weights are never kept in half precision.
+- **Alternatives considered:** Turn mixed precision off → does not help: the NaN appears with autocast off too. Pass `dtype=torch.float32` to `from_pretrained` → the argument name differs between transformers 4 (`torch_dtype`) and 5 (`dtype`); `.float()` works on both and gives the same weights. Pin transformers < 5 on the VM → fights Colab's preinstalled stack on every job.
+- **Evidence:** `microsoft/deberta-v3-base` is stored in fp16 on the Hub, and transformers ≥ 5 (VM 5.22.1, local 5.23.0) keeps a checkpoint's stored precision by default. Diagnostic on an A100 (`build/colab/diag_amp.py`, one session): a single forward pass is finite in fp16 and bf16 autocast; training with autocast **off** gives NaN at step 2; and `GradScaler` reports "Attempting to unscale FP16 gradients", i.e. the parameters themselves are fp16. Reproduced locally in seconds with a tiny DeBERTa saved in half precision: default load → all parameters `float16`, loss 0.6931 at step 1, `nan` at step 2; with `.float()` → `float32` and finite. Cause of the NaN: AdamW's update on fp16 weights (its ε of 1e-8 is below fp16's smallest value). After the fix the same A100 job trains normally: epoch 1 train 0.5404 / dev soft-BCE 0.4827 (notebook: 0.5421 / 0.4841).
+- **Consequences:** Would have hit P2 as well (same loader). **D-019 revisited:** the MPS run's "NaN from the first logged step" matches this cause, so MPS itself may be innocent; not re-tested on MPS. D-019's rule (train on Colab) stays, for speed. Whether MPS is safe for local rᵀc scoring gets checked in P3 before any local scoring.
+- **Code:** `src/cmva/training.py::load_encoder` (used by `train_encoder`, `Router.from_dir`, `RewardModel.from_dir`), `tests/test_training.py`.
 
 ---
 

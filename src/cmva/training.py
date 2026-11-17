@@ -86,6 +86,16 @@ def soft_bce(P: np.ndarray, Y: np.ndarray, M: np.ndarray | None = None, eps: flo
     return float((loss * M).sum() / max(M.sum(), 1))
 
 
+def load_encoder(model_name: str, n_labels: int | None = None) -> torch.nn.Module:
+    """Sequence-classification encoder with fp32 weights (D-022).
+
+    `microsoft/deberta-v3-base` is stored in fp16 and transformers >= 5 keeps a checkpoint's stored precision,
+    so a plain from_pretrained returns fp16 weights. AdamW on fp16 weights gives a NaN loss after one step, on
+    any device. Mixed precision is applied by autocast at run time, never by storing the weights in half precision."""
+    kwargs = {} if n_labels is None else {"num_labels": n_labels}
+    return AutoModelForSequenceClassification.from_pretrained(model_name, **kwargs).float()
+
+
 @torch.no_grad()
 def predict_logits(model, dl: DataLoader, rt: Runtime) -> np.ndarray:
     model.eval()
@@ -101,7 +111,7 @@ def train_encoder(ec: EncoderConfig, n_labels: int, train_dl: DataLoader, dev_dl
                   Y_dev: np.ndarray, M_dev: np.ndarray | None, rt: Runtime,
                   log: Callable[[str], None] = print) -> tuple[torch.nn.Module, pd.DataFrame, int]:
     """Fine-tune with AdamW + linear warmup/decay; keep the epoch with the lowest dev loss (early stopping)."""
-    model = AutoModelForSequenceClassification.from_pretrained(ec.model_name, num_labels=n_labels).to(rt.device)
+    model = load_encoder(ec.model_name, n_labels).to(rt.device)
     opt = torch.optim.AdamW(model.parameters(), lr=ec.lr, weight_decay=ec.weight_decay)
     total = ec.epochs * len(train_dl)
     sched = get_linear_schedule_with_warmup(opt, int(ec.warmup * total), total)

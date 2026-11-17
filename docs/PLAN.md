@@ -35,7 +35,7 @@
 | P1 Router | ✅ done, reproduced from scripts | Notebook: macro-F1 0.556, top-1 0.769, G17 +2.4 set-F1 over top-2 (D-008…D-013). Script run on A100 (D-024): macro-F1 0.563, top-1 0.770, ECE 0.006, G17 +3.2 [+2.5, +3.9]. `artifacts/router/` is in place for P3/P4 |
 | P2 Reward model + value-expression model | ✅ done, with a caveat | Reward model: gates not passed and its five scores are one score (D-025) → rᵀc is read as *general* alignment. Malith chose option A: a value-expression model, **all gates passed** (AUC 0.772, within-question specificity 0.671 [0.660, 0.683], D-027) → supplies the value-specific **value match** metric |
 | P3 Baselines | ✅ done | Generator Ministral-3-8B (D-032). Test: A1 leads on value match (0.422; A2 −0.051 [−0.062, −0.039] at 1/6 of the calls); rᵀc flat (0.863–0.877); gate passed (D-033) |
-| P4 Router pipeline | ⬜ | A3/B3/B4/B5, G12 on the dev set, ablations, CIs |
+| P4 Router pipeline | ✅ done | G12 → prompt v2 (D-037), G11 → TF-IDF (D-038). Test, two runs: no single call matches A1 on value match (A3 −0.018 [−0.029, −0.008]); router top-1 beats always-care (+0.011 [+0.002, +0.020]); G17 worse than top-1 on multi-value questions (−0.016 [−0.029, −0.002]) (D-039) |
 | P5 G3 Gen-Z (stretch) | ⬜ | Robustness drop and recovery |
 | P6 Write-up | ⬜ | Report, slides, README results |
 

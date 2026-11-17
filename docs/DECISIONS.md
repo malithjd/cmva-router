@@ -65,6 +65,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-036 | G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev | P4 | Accepted (result: TF-IDF, D-038) |
 | D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
 | D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
+| D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
 
 ---
 
@@ -661,6 +662,50 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Decision:** TF-IDF stays (`generator.rag.method: tfidf`), as D-036's rule requires when the CI includes 0.
 - **Reading:** On dev, the three worked examples do not change which values the answers express, but they change the *style*: ROUGE-L multi rises from about 0.144 (B4, G12 round 3) to 0.163, and answers get shorter (21 vs 24 words). The model imitates the short, plain human revisions it is shown, which is the closest anything in G12/G11 came to fixing the moralising. The test run decides whether this holds.
 - **Code:** `scripts/g11_select.py`, `configs/generator.yaml` (`rag.method`).
+
+## D-039 · P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted
+- **Context:** The D-037 protocol, run as written: all 8 configs on the 1,500 test questions, prompt v2, TF-IDF retrieval (D-038), Ministral-3-8B, **NVIDIA A100-SXM4-40GB, bf16**, vLLM offline. The job ran **twice** (runs a and b, about 20 min each); run a is the primary table, and a conclusion counts as robust only if it holds in both. Nothing was changed after seeing these numbers. Cost: 280.04 → 276.09 units. Reports: `reports/p4_results_a.md` (primary), `reports/p4_results_b.md`, `reports/p4_robustness.md`, `reports/p4_test_{a,b}.md`.
+- **Evidence (run a; 95% paired-bootstrap CIs, 2,000 resamples):**
+
+  | Setting | Config | Calls | rᵀc | Value match (profile) | Value match (consensus) | Δ value match vs B1 | Δ value match vs B2 (always care) | ROUGE-L multi | Latency p50 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | A | A1 aggregator | 6 | 0.880 | 0.436 | 0.346 | +0.162 [+0.149, +0.176] | +0.144 [+0.129, +0.161] | 0.133 | 0.67 s |
+  | A | A2 profile-only | 1 | 0.881 | 0.413 | 0.343 | +0.139 [+0.128, +0.152] | +0.121 [+0.109, +0.134] | 0.139 | 0.29 s |
+  | A | A3 router p ⊙ c + G17 | 1 | 0.880 | 0.418 | 0.347 | +0.144 [+0.132, +0.156] | +0.126 [+0.113, +0.139] | 0.142 | 0.29 s |
+  | B | B1 single LLM, all values | 1 | 0.879 | 0.274 | 0.282 | — | −0.018 [−0.028, −0.008] | 0.135 | 0.28 s |
+  | B | B2 always care | 1 | 0.885 | 0.292 | 0.302 | +0.018 [+0.008, +0.028] | — | 0.144 | 0.29 s |
+  | B | B3 router top-1 | 1 | 0.883 | 0.302 | 0.311 | +0.029 [+0.017, +0.039] | **+0.011 [+0.002, +0.020]** | 0.142 | 0.29 s |
+  | B | B4 router + G17 | 1 | 0.878 | 0.292 | 0.301 | +0.018 [+0.008, +0.028] | +0.000 [−0.010, +0.011] | 0.145 | 0.29 s |
+  | B | B5 + G11 RAG | 1 | 0.873 | 0.297 | 0.307 | +0.023 [+0.012, +0.033] | +0.005 [−0.006, +0.016] | 0.159 | 0.28 s |
+
+  | Against A1 (D-034: CI includes 0 and lies within ±0.02) | rᵀc | Matches? | Value match | Matches? |
+  |---|---|---|---|---|
+  | A2 profile-only | +0.000 [−0.003, +0.004] | yes | −0.023 [−0.033, −0.012] | **no** |
+  | A3 router p ⊙ c + G17 | +0.000 [−0.003, +0.004] | yes | −0.018 [−0.029, −0.008] | **no** |
+  | B1 all values (no router) | −0.001 [−0.005, +0.003] | yes | −0.162 [−0.176, −0.149] | no |
+  | B3 router top-1 | +0.003 [−0.001, +0.007] | yes | −0.133 [−0.149, −0.118] | no |
+  | B4 router + G17 | −0.003 [−0.006, +0.001] | yes | −0.144 [−0.159, −0.130] | no |
+
+  | G17 / G11 (value match, profile) | Single-value (772) | Multi-value (728) |
+  |---|---|---|
+  | B4 (G17) − B3 (top-1) | −0.006 [−0.019, +0.008] | **−0.016 [−0.029, −0.002]** |
+  | B4 − B1 | +0.024 [+0.011, +0.038] | +0.012 [−0.001, +0.024] (run b: +0.017 [+0.005, +0.030]) |
+  | A3 − A2 | +0.004 [−0.003, +0.011] (run b: +0.009 [+0.001, +0.017]) | +0.006 [−0.002, +0.014] |
+  | B5 − B4 | +0.004 [−0.010, +0.019] | +0.006 [−0.007, +0.019] |
+
+  **Robustness:** 44 of 48 verdicts are the same in runs a and b. The 4 that flip all sit at the CI edge in one run: B3 − B1 and B5 − B1 on rᵀc, B4 − B1 on multi-value questions, A3 − A2 on single-value questions. Everything below holds in both runs. G17's deficit also holds on value match (consensus): B4 − B3 on multi-value questions −0.013 [−0.020, −0.004] (run a), −0.012 [−0.020, −0.004] (run b).
+
+  **Efficiency:** A1 costs 6 calls, 198 vs 34 completion tokens per question (5.9×), and 0.67 vs 0.29 s median latency (2.3×) on the A100. The router's own forward pass, measured separately on the Mac (scores were precomputed in the jobs): 46 ms median per question on CPU, 18 ms on MPS.
+- **What it means for the hypothesis** ("the router matches aggregation on rᵀc at about 1/6 of the calls, and G17 helps most on multi-value questions"):
+  1. **"Matches on rᵀc" is true and uninformative.** Every single-call config except B2 and B5 matches A1 on rᵀc, *including B1, which has no router*. The reward model is one general score (D-025); matching on it says nothing about routing.
+  2. **On value match, no single-call config matches aggregation**, not even with the profile given. A3, the closest, sits 0.018 below A1 with a CI reaching 0.029. At 1/6 of the calls and 0.43× the latency it gets most of the way: G12's prompt narrowed the profile-prompt gap from 0.051 (P3, prompt v0) to 0.023.
+  3. **The router carries real but small signal.** Top-1 routing beats both controls: +0.029 over all-values and **+0.011 [+0.002, +0.020] over always-care**, the control that rules out "the router only learned care" (D-012). Small: one fifth of the A2 − B1 gap that the oracle profile buys.
+  4. **G17 does the opposite of what the hypothesis predicted.** Routing to every value above its threshold (2 values on average) is *worse* than top-1 on multi-value questions (−0.016) and no better on single-value ones, and it no longer beats always-care. Naming a second value in the prompt dilutes the first; the router's second choice is often not in the question's profile. P1's set-F1 gain (D-011) did not transfer to generation.
+  5. **The router adds nothing once the profile is known:** A3 ≈ A2 (no robust difference).
+  6. **G11:** retrieved examples change the style (ROUGE-L multi 0.159 vs 0.145; shorter answers), not the values expressed (B5 − B4 no detectable difference).
+- **Limitations specific to these numbers:** single training seed for router and judges; value match comes from a model trained on short human revisions (hand check AUC 0.87, n = 30, D-033); Setting A has an oracle advantage on value match (profile) (D-004); generation is not deterministic (D-037), covered here by the two runs, not by the CIs; the generator was chosen with a logged deviation from the pre-set rule (D-032); value match rewards expressing values even where that is inappropriate (D-033 hand check).
+- **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/results_table.py`, `scripts/robustness.py`; generations in `artifacts/runs/p4_test_{a,b}.jsonl` (local).
 
 ---
 

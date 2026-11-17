@@ -62,6 +62,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-033 | P3 baselines on test: gate passed; the aggregator leads on value match | P3 | Accepted |
 | D-034 | "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin | P4 | Accepted (MJ) |
 | D-035 | G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance | P4 | Accepted (protocol) |
+| D-036 | G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev | P4 | Accepted (protocol; result pending) |
 
 ---
 
@@ -602,6 +603,16 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **After G12:** if the final prompt differs from v0, A1, A2, B1, B2 are re-run on test with it (PLAN P4 step 2), and the P3 numbers stay in D-033 as the v0 baseline.
 - **Code:** `configs/prompts.yaml` (`g12` rule, candidate versions), `scripts/g12_select.py`.
 
+## D-036 · G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (protocol, written before any B5 run; result in a follow-up)
+- **Context:** B5 = B4 + three worked examples in the system prompt (G11). Open decision: TF-IDF retrieval or a sentence encoder.
+- **Decision:**
+  - **Retrieval:** the 3 most similar **train** questions to the eval question. For each, the human revision whose RoT values overlap most with the values B4's router chose for the eval question (ties: first row). Only Setting B information is used, never the profile c; train questions never occur in dev/test (D-005), so no example comes from the question being answered.
+  - **Retrievers:** TF-IDF cosine (1–2-grams, `min_df` 2, the router baseline's settings) vs mean-pooled `sentence-transformers/all-MiniLM-L6-v2` (Apache-2.0, 22M parameters; cosine). Examples are built before the generator loads, so both fit on the same GPU.
+  - **Rule (dev, 300 questions, the final G12 prompt):** B5 is generated once per retriever. The encoder replaces TF-IDF only if the paired-bootstrap 95% CI of (encoder − TF-IDF) on value match (profile) excludes 0 and is positive, with the D-035 guards (refusal ≤ 2%, ROUGE-L multi not lower by more than 0.005, over 30 words ≤ 20%). Otherwise TF-IDF, the simpler one. B5 − B4 on dev is reported, not used for the choice.
+- **Alternatives considered:** Revisions chosen at random → wastes the router's signal. Examples chosen by the profile c → uses Setting A information in a Setting B config. More than 3 examples → longer prompts for the same 64-token answers; not tested.
+- **Code:** `src/cmva/generation/retrieval.py` (`TfidfRetriever`, `EncoderRetriever`), `scripts/generate.py::build_examples`, `configs/generator.yaml` (`rag`).
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
@@ -610,5 +621,4 @@ Every main decision and every change to the pipeline or approach is recorded her
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
 | Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |
-| G11 retriever (TF-IDF cosine vs a sentence encoder) | P4 | Dev-set rᵀc and ROUGE; prefer the simpler retriever unless the gap's CI excludes 0 |
 | Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

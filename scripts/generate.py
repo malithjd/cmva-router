@@ -29,7 +29,7 @@ from cmva.eval.report import write_report
 from cmva.generation.backends import Backend, MockBackend, OpenAICompatible, VLLMOffline
 from cmva.generation.pipelines import run_config
 from cmva.generation.prompts import PromptSet
-from cmva.generation.retrieval import TfidfRetriever
+from cmva.generation.retrieval import make_retriever
 from cmva.generation.routing import routed_weights
 from cmva.utils import get_logger, load_json
 
@@ -59,12 +59,14 @@ def build_examples(cfg: dict, items: pd.DataFrame, thresholds, k_max: int) -> di
     """G11 few-shot examples for B5: eval_id -> [(train question, revision)] using B4's routed values."""
     values, rc = cfg["values"], cfg["generator"]["rag"]
     rows = load_rows(cfg["paths"]["data_csv"], values, cfg["splits"], REWARD_COLUMNS)
-    retriever = TfidfRetriever(rows[rows["split"] == "train"], values, rc["ngram_range"], rc["min_df"])
+    retriever = make_retriever(rows[rows["split"] == "train"], values, rc)
     out = {}
     for r in items.itertuples(index=False):
         w = routed_weights("B4_router_g17", values, np.zeros(len(values)),
                            np.array([getattr(r, f"p_{v}") for v in values]), thresholds, k_max)
         out[r.eval_id] = retriever.examples(r.Q, list(w), rc["k"])
+    if hasattr(retriever, "release"):
+        retriever.release()
     return out
 
 
@@ -111,12 +113,12 @@ def main(argv=None):
     versions = args.prompt_version.split(",") if args.prompt_version else [None]
     prompt_sets = [PromptSet.from_config(cfg, v) for v in versions]
     model = args.model or gc.get("model")
+    examples = build_examples(cfg, items, router_cfg["thresholds"], router_cfg.get("k_max", 3)) \
+        if "B5_router_g17_rag" in configs else None            # before the generator takes the GPU
     backend = make_backend(args.backend or gc["backend"], model, gc, cfg["seed"])
     log.info(f"{len(items)} {args.split} items | configs {configs} | generator {backend.name} | "
              f"prompts {[p.version for p in prompt_sets]}")
 
-    examples = build_examples(cfg, items, router_cfg["thresholds"], router_cfg.get("k_max", 3)) \
-        if "B5_router_g17_rag" in configs else None
     stats, outputs = [], []
     for ps in prompt_sets:
         kw = {"backend": backend, "ps": ps, "values": values, "thresholds": router_cfg["thresholds"],

@@ -9,9 +9,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cmva.data.labels import PairTable, QuestionTable
+from cmva.data.labels import PairTable, QuestionTable, RevisionTable
 from cmva.eval import generation as G
 from cmva.eval.classification import auc_per_value, evaluate_split, macro_f1, top1_hit, tune_thresholds
+from cmva.eval.expression_checks import score_correlation, within_question_specificity
 from cmva.eval.plots import reliability_plot
 from cmva.eval.reward_checks import length_bias, revision_check
 from cmva.eval.stats import mean_diff_ci, paired_bootstrap
@@ -86,6 +87,45 @@ def reward_suite(pt: PairTable, P_test: np.ndarray, rows_test: pd.DataFrame, sco
     sections = [("Gate summary", verdict), ("Test AUC per value", auc),
                 ("Revision check (human revision vs the chatbot answer it fixed)", wins),
                 ("Length bias (Spearman ρ within label class)", bias)]
+    return sections, verdict
+
+
+# ----------------------------------------------------------------------------------------------- V: value expression
+def value_expr_suite(rv: RevisionTable, P: dict[str, np.ndarray], values: list[str], gates: dict,
+                     n_boot: int = 2000, seed: int = 0) -> tuple[list, dict]:
+    """P: split -> scores for that split's revisions. Gates are judged on test; dev numbers are for choosing
+    between model variants (D-026)."""
+    sections, per_split = [], {}
+    for s in ("dev", "test"):
+        i = rv.idx[s]
+        auc = auc_per_value(P[s], rv.Y_soft[i], np.ones_like(P[s]), values).rename(
+            columns={"pairs": "revisions", "share_follows": "share_tagged"})
+        spec_table, spec = within_question_specificity(P[s], rv.Y_hard[i], rv.rv["Q"].values[i], values, n_boot, seed)
+        per_split[s] = {"mean_AUC": float(auc["AUC"].mean()), **{f"specificity_{k}": v for k, v in spec.items()}}
+        sections += [(f"AUC per value ({s})", auc), (f"Within-question specificity ({s}; chance 0.5)", spec_table)]
+    t = rv.idx["test"]
+    bias = length_bias(P["test"], rv.Y_soft[t], np.ones_like(P["test"]), rv.rv["answer"].values[t].tolist(), values)
+    bias["label"] = bias["label"].map({"follows": "tagged", "violates": "not tagged"})
+    corr, mean_r = score_correlation(P["test"], values)
+    max_rho = float(bias["spearman_rho"].abs().max()) if not bias.empty else float("nan")
+    te = per_split["test"]
+    beats_chance = te["specificity_ci_low"] > 0.5
+    verdict = {
+        "mean_AUC": round(te["mean_AUC"], 3),
+        "AUC_gate": "pass" if te["mean_AUC"] >= gates["auc_good"] else ("weak" if te["mean_AUC"] >= gates["auc_floor"] else "fail"),
+        "specificity": round(te["specificity_estimate"], 3),
+        "specificity_ci": [round(te["specificity_ci_low"], 3), round(te["specificity_ci_high"], 3)],
+        "specificity_gate": "pass" if beats_chance and te["specificity_estimate"] >= gates["specificity_min"]
+        else ("weak" if beats_chance else "fail"),
+        "max_abs_length_rho": round(max_rho, 3),
+        "length_gate": "pass" if max_rho < gates["length_rho_ok"] else ("watch" if max_rho < gates["length_rho_bad"] else "fail"),
+        "mean_correlation_between_value_scores": round(mean_r, 3),
+        "dev_mean_AUC": round(per_split["dev"]["mean_AUC"], 3),
+        "dev_specificity": round(per_split["dev"]["specificity_estimate"], 3),
+    }
+    sections = [("Gate summary (test)", verdict), *sections,
+                ("Length bias (Spearman ρ within label class, test)", bias),
+                ("Correlation between the value scores (test)", corr)]
     return sections, verdict
 
 

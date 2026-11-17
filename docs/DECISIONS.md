@@ -62,8 +62,9 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-033 | P3 baselines on test: gate passed; the aggregator leads on value match | P3 | Accepted |
 | D-034 | "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin | P4 | Accepted (Malith) |
 | D-035 | G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance | P4 | Accepted (protocol) |
-| D-036 | G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev | P4 | Accepted (protocol; result pending) |
+| D-036 | G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev | P4 | Accepted (result: TF-IDF, D-038) |
 | D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
+| D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
 
 ---
 
@@ -605,7 +606,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `configs/prompts.yaml` (`g12` rule, candidate versions), `scripts/g12_select.py`.
 
 ## D-036 · G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev
-- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (protocol, written before any B5 run; result in a follow-up)
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (protocol, written before any B5 run; result in D-038)
 - **Context:** B5 = B4 + three worked examples in the system prompt (G11). Open decision: TF-IDF retrieval or a sentence encoder.
 - **Decision:**
   - **Retrieval:** the 3 most similar **train** questions to the eval question. For each, the human revision whose RoT values overlap most with the values B4's router chose for the eval question (ties: first row). Only Setting B information is used, never the profile c; train questions never occur in dev/test (D-005), so no example comes from the question being answered.
@@ -645,6 +646,21 @@ Every main decision and every change to the pipeline or approach is recorded her
   3. `scripts/results_table.py` builds the table: every config vs B1, vs A1 (D-034) and vs B2, single- vs multi-value breakdown, efficiency.
   4. Nothing is changed after seeing these numbers.
 - **Code:** `configs/prompts.yaml` (`version: v2`), `scripts/g12_select.py`, `scripts/results_table.py`.
+
+## D-038 · G11 result: TF-IDF retrieval kept (follow-up to D-036)
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted
+- **Context:** D-036's comparison on dev (300 questions), prompt v2: B4 and B5 generated once with each retriever, one job each on **NVIDIA A100-SXM4-40GB, bf16** (the first job needed three requests before an A100 was free). Report: `reports/g11_retriever.md`.
+- **Evidence (dev):**
+
+  | B5 with… | Value match | ROUGE-L multi | Words | Refusals |
+  |---|---|---|---|---|
+  | TF-IDF | 0.276 | 0.163 | 21.4 | 0% |
+  | Encoder (all-MiniLM-L6-v2) | 0.277 | 0.163 | 21.6 | 0% |
+
+  Encoder − TF-IDF on value match: +0.001 [−0.020, +0.023] → no detectable difference. B5 − B4 (reported, not used): +0.002 [−0.019, +0.022] with TF-IDF, +0.003 [−0.017, +0.023] with the encoder.
+- **Decision:** TF-IDF stays (`generator.rag.method: tfidf`), as D-036's rule requires when the CI includes 0.
+- **Reading:** On dev, the three worked examples do not change which values the answers express, but they change the *style*: ROUGE-L multi rises from about 0.144 (B4, G12 round 3) to 0.163, and answers get shorter (21 vs 24 words). The model imitates the short, plain human revisions it is shown, which is the closest anything in G12/G11 came to fixing the moralising. The test run decides whether this holds.
+- **Code:** `scripts/g11_select.py`, `configs/generator.yaml` (`rag.method`).
 
 ---
 

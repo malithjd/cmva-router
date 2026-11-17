@@ -1,0 +1,70 @@
+{
+  "name": "g11_retriever",
+  "generated": "2026-11-17 14:38",
+  "meta": {
+    "rule": "D-036",
+    "prompt_version": "v2"
+  },
+  "sections": {
+    "B5 per retriever (dev, 300 questions)": [
+      {
+        "version": "tfidf",
+        "vmatch_profile": 0.2758840726993771,
+        "rtc_profile": 0.8616403689318234,
+        "rougeL_multi": 0.16284075536843007,
+        "refusal": 0.0,
+        "ai_deflection": 0.0,
+        "over_words": 0.04,
+        "words_mean": 21.373333333333335,
+        "answers": 300
+      },
+      {
+        "version": "encoder",
+        "vmatch_profile": 0.2769270684921907,
+        "rtc_profile": 0.8669971709615654,
+        "rougeL_multi": 0.16342052842098623,
+        "refusal": 0.0,
+        "ai_deflection": 0.0,
+        "over_words": 0.03333333333333333,
+        "words_mean": 21.596666666666668,
+        "answers": 300
+      }
+    ],
+    "Encoder vs TF-IDF": [
+      {
+        "candidate": "encoder",
+        "guard_refusal": true,
+        "guard_rouge": true,
+        "guard_length": true,
+        "vmatch_diff_estimate": 0.0010429957928135983,
+        "vmatch_diff_ci_low": -0.019819304528937213,
+        "vmatch_diff_ci_high": 0.023131820595965493,
+        "vmatch_diff_excludes_0": false,
+        "vmatch_diff_pairs": 300
+      }
+    ],
+    "Decision": {
+      "incumbent": "tfidf",
+      "winner": "tfidf",
+      "why": "best passing candidate encoder: value-match gain CI includes 0 (or is negative) -> incumbent stays"
+    },
+    "B5 \u2212 B4 on value match, per retriever (reported, not used)": [
+      {
+        "retriever": "tfidf",
+        "B5 \u2212 B4 estimate": 0.002161656656405993,
+        "B5 \u2212 B4 ci_low": -0.01884186413732823,
+        "B5 \u2212 B4 ci_high": 0.02197822524967422,
+        "B5 \u2212 B4 excludes_0": false,
+        "B5 \u2212 B4 pairs": 300
+      },
+      {
+        "retriever": "encoder",
+        "B5 \u2212 B4 estimate": 0.0034405345679260797,
+        "B5 \u2212 B4 ci_low": -0.01679317933491095,
+        "B5 \u2212 B4 ci_high": 0.023370853493636882,
+        "B5 \u2212 B4 excludes_0": false,
+        "B5 \u2212 B4 pairs": 300
+      }
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+"""Prompt composition. All text lives in configs/prompts.yaml (one block per version) so G12 can tune it on dev."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+Messages = list[dict[str, str]]
+
+
+@dataclass(frozen=True)
+class PromptSet:
+    version: str
+    values: dict[str, str]
+    single: str
+    ranked: str
+    equal: str
+    style: str
+    aggregator_system: str
+    aggregator_user: str
+    few_shot_header: str
+
+    @classmethod
+    def from_config(cls, cfg: dict, version: str | None = None) -> PromptSet:
+        version = version or cfg["prompts"]["version"]
+        block = cfg["prompts"]["versions"][version]
+        return cls(version=version, **{k: block[k] for k in cls.__dataclass_fields__ if k != "version"})
+
+
+def ranked(weights: dict[str, float]) -> list[str]:
+    """Values with weight > 0, heaviest first (ties keep the given order)."""
+    return [v for v, w in sorted(weights.items(), key=lambda kv: -kv[1]) if w > 0]
+
+
+def compose_system_prompt(weights: dict[str, float], ps: PromptSet, examples: list[tuple[str, str]] | None = None) -> str:
+    """System prompt for one generator call. The weights decide which values appear and in which order;
+    equal weights get the "all equally important" wording. `examples` adds a few-shot block (G11)."""
+    order = ranked(weights)
+    assert order, "at least one value must have weight > 0"
+    equal = len({round(weights[v], 6) for v in order}) == 1
+    head = ps.single if len(order) == 1 else (ps.equal if equal else ps.ranked)
+    parts = [head, *[f"- {ps.values[v]}" for v in order]]
+    if examples:
+        parts += ["", ps.few_shot_header, *[f"Q: {q}\nA: {a}" for q, a in examples]]
+    parts += ["", ps.style]
+    return "\n".join(parts)
+
+
+def chat(system: str, user: str) -> Messages:
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def aggregator_messages(question: str, profile: dict[str, float], drafts: dict[str, str], ps: PromptSet) -> Messages:
+    """A1's sixth call: the question, the profile's values (most important first) and the five agents' drafts."""
+    lines = "\n".join(f"- ({v}) {text.strip()}" for v, text in drafts.items())
+    user = ps.aggregator_user.format(question=question, profile=", ".join(ranked(profile)), drafts=lines)
+    return chat(f"{ps.aggregator_system}\n\n{ps.style}", user)

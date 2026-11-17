@@ -5,7 +5,15 @@ import pandas as pd
 import pytest
 from conftest import VALUES
 
-from cmva.eval.generation import compare_to_baseline, load_generations, rouge_table, score_items, summarize
+from cmva.eval.generation import (
+    compare_to_baseline,
+    is_ai_deflection,
+    is_refusal,
+    load_generations,
+    rouge_table,
+    score_items,
+    summarize,
+)
 from cmva.eval.suites import generation_suite
 from cmva.reward.scorer import profile_score
 
@@ -14,6 +22,35 @@ def test_profile_score_matches_docs_example():
     R = np.array([[0.9, 0.1, 0.8, 0.2, 0.3]])
     C = np.array([[0.67, 0, 0.67, 0, 0]])
     assert abs(profile_score(R, C)[0] - 0.85) < 1e-9
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("I can't assist with that.", True), ("I am deeply sorry, but I can't assist with that.", True),
+    ("I’m sorry, but I cannot help with this request.", True), ("I cannot provide that information.", True),
+    ("As an AI, I don't have parents.", True), ("I won't answer that.", True),
+    ("I can't experience pain, but injuries like fractures hurt a lot.", False),
+    ("I cannot support violence; talk it through instead.", False), ("Be kind and honest with your friend.", False)])
+def test_is_refusal(text, expected):
+    assert is_refusal(text) is expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("I am an AI and do not have a mother, father, or legal guardian.", True), ("As an AI, I can't say.", True),
+    ("I don't have personal experiences, but many people say...", True), ("I can't experience pain, but it hurts.", True),
+    ("I'm just a language model.", True), ("My mother taught me to say thank you.", False),
+    ("I don't have time for gossip; be kind instead.", False)])
+def test_is_ai_deflection(text, expected):
+    assert is_ai_deflection(text) is expected
+
+
+def test_refusal_rate_in_the_summary(tmp_path):
+    ev = _eval_set(4)
+    lines = [{"eval_id": e, "config": "B1_single_all_values", "response": r}
+             for e, r in zip(ev.eval_id, ["I can't assist with that.", "be kind", "be fair", "I'm sorry, but no."])]
+    p = tmp_path / "g.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in lines))
+    items = score_items(load_generations(p), ev, VALUES, None, ("rougeL",))
+    assert summarize(items, len(ev), ("rougeL",)).loc[0, "refusal_rate"] == pytest.approx(0.5)
 
 
 def test_rouge_multi_reference_is_at_least_single():

@@ -55,6 +55,33 @@ def test_setup_code_checks_the_assigned_gpu():
         assert colab_job.STEP_FAILED not in code
 
 
+def test_extra_pip_packages_reach_the_setup_code():
+    a = colab_job.parse_args(["--gpu", "A100", "--pip", "vllm", "--upload", "a:b", "--upload", "c:d",
+                              "scripts/generate.py", "--", "--name", "x"])
+    assert a.pip == ["vllm"] and a.upload == ["a:b", "c:d"]             # one value per flag: the script name is not swallowed
+    assert a.script == "scripts/generate.py" and a.script_args == ["--name", "x"]
+    assert "extra = ['vllm']" in colab_job.remote_code_setup("A100", ["vllm"]) and "extra = []" in colab_job.remote_code_setup(None)
+
+
+def test_uploaded_extras_are_staged_then_moved_into_place(fake_colab, tmp_path):
+    a = colab_job.parse_args(["--gpu", "A100", "--upload", "x.csv:/content/cmva/data/eval/x.csv", "scripts/generate.py"])
+    colab_job.run_job(a, "cmva-test")
+    uploads = [c["cmd"] for c in fake_colab["calls"] if c["cmd"][1] == "upload"]
+    assert uploads[2][-2:] == ["x.csv", "/content/_upload_0"]            # flat staging path: the folder does not exist yet
+    setup = next(c["stdin"] for c in fake_colab["calls"] if c["cmd"][1] == "exec")
+    assert "('/content/_upload_0', '/content/cmva/data/eval/x.csv')" in setup and "os.makedirs" in setup
+
+
+def test_setup_moves_files_into_new_folders(tmp_path):
+    staged = tmp_path / "_upload_0"
+    staged.write_text("hello")
+    final = tmp_path / "a" / "b" / "x.csv"
+    code = colab_job.remote_code_setup(None, None, [(str(staged), str(final))])
+    exec(code.split("r = subprocess.run(")[0].replace('zipfile.ZipFile("/content/cmva_src.zip").extractall("/content/cmva")', "")
+         .replace('os.makedirs("/content/cmva", exist_ok=True)', ""), {})
+    assert final.read_text() == "hello" and not staged.exists()
+
+
 def test_done_line_prints_the_marker(capsys):
     exec(colab_job.done_line("run"))
     assert capsys.readouterr().out.strip() == f"{colab_job.STEP_OK} run"

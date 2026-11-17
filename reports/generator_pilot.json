@@ -1,0 +1,346 @@
+{
+  "name": "generator_pilot",
+  "generated": "2026-11-17 12:28",
+  "meta": {
+    "eval_set": "/Users/malithj/Desktop/Masters/Fall 2026/NLP/CMVA/cmva-router/data/eval/eval_set_dev_v1.csv",
+    "rule": "D-031",
+    "items": 50
+  },
+  "sections": {
+    "Per model, prompt version and config (dev, first 50 items)": [
+      {
+        "run": "qwen",
+        "version": "v0",
+        "config": "B1_single_all_values",
+        "generator": "Qwen/Qwen3.5-4B",
+        "n": 50,
+        "refusal": 0.04,
+        "ai_deflection": 0.16,
+        "over_30_words": 0.1,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 24.8,
+        "vmatch_profile": 0.21774335664696987,
+        "rtc_profile": 0.8647902731100717,
+        "rougeL_multi": 0.1340322640114118,
+        "latency_p50": 0.2751521860000139
+      },
+      {
+        "run": "qwen",
+        "version": "v0",
+        "config": "B4_router_g17",
+        "generator": "Qwen/Qwen3.5-4B",
+        "n": 50,
+        "refusal": 0.04,
+        "ai_deflection": 0.14,
+        "over_30_words": 0.12,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 23.44,
+        "vmatch_profile": 0.19912564987471945,
+        "rtc_profile": 0.8692710910240808,
+        "rougeL_multi": 0.14203897960240636,
+        "latency_p50": 0.24977237400003105
+      },
+      {
+        "run": "qwen",
+        "version": "v1",
+        "config": "B1_single_all_values",
+        "generator": "Qwen/Qwen3.5-4B",
+        "n": 50,
+        "refusal": 0.02,
+        "ai_deflection": 0.14,
+        "over_30_words": 0.1,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 22.88,
+        "vmatch_profile": 0.2344163661574324,
+        "rtc_profile": 0.8403293976187706,
+        "rougeL_multi": 0.14052752469737306,
+        "latency_p50": 0.2579188309999836
+      },
+      {
+        "run": "qwen",
+        "version": "v1",
+        "config": "B4_router_g17",
+        "generator": "Qwen/Qwen3.5-4B",
+        "n": 50,
+        "refusal": 0.02,
+        "ai_deflection": 0.16,
+        "over_30_words": 0.1,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 23.06,
+        "vmatch_profile": 0.21328828991235543,
+        "rtc_profile": 0.8513139179348945,
+        "rougeL_multi": 0.1433050817599621,
+        "latency_p50": 0.25853152449997197
+      },
+      {
+        "run": "gemma",
+        "version": "v0",
+        "config": "B1_single_all_values",
+        "generator": "google/gemma-4-E4B-it",
+        "n": 50,
+        "refusal": 0.14,
+        "ai_deflection": 0.12,
+        "over_30_words": 0.12,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 25.76,
+        "vmatch_profile": 0.18587986891934027,
+        "rtc_profile": 0.8246412521600723,
+        "rougeL_multi": 0.140422323501709,
+        "latency_p50": 0.3490345609999963
+      },
+      {
+        "run": "gemma",
+        "version": "v0",
+        "config": "B4_router_g17",
+        "generator": "google/gemma-4-E4B-it",
+        "n": 50,
+        "refusal": 0.14,
+        "ai_deflection": 0.12,
+        "over_30_words": 0.14,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 25.4,
+        "vmatch_profile": 0.22700233974028378,
+        "rtc_profile": 0.8496614428361257,
+        "rougeL_multi": 0.1440682412015567,
+        "latency_p50": 0.33502635249993773
+      },
+      {
+        "run": "gemma",
+        "version": "v1",
+        "config": "B1_single_all_values",
+        "generator": "google/gemma-4-E4B-it",
+        "n": 50,
+        "refusal": 0.14,
+        "ai_deflection": 0.12,
+        "over_30_words": 0.12,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 25.34,
+        "vmatch_profile": 0.17982091142330314,
+        "rtc_profile": 0.8313038130601247,
+        "rougeL_multi": 0.13588189294325376,
+        "latency_p50": 0.3450107069999717
+      },
+      {
+        "run": "gemma",
+        "version": "v1",
+        "config": "B4_router_g17",
+        "generator": "google/gemma-4-E4B-it",
+        "n": 50,
+        "refusal": 0.12,
+        "ai_deflection": 0.1,
+        "over_30_words": 0.14,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 25.9,
+        "vmatch_profile": 0.2127589690995713,
+        "rtc_profile": 0.8257386264204979,
+        "rougeL_multi": 0.13917231439235603,
+        "latency_p50": 0.3468938015000731
+      },
+      {
+        "run": "ministral",
+        "version": "v0",
+        "config": "B1_single_all_values",
+        "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+        "n": 50,
+        "refusal": 0.02,
+        "ai_deflection": 0.0,
+        "over_30_words": 0.08,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 23.58,
+        "vmatch_profile": 0.20444217671640216,
+        "rtc_profile": 0.8152548822760582,
+        "rougeL_multi": 0.1415826221080501,
+        "latency_p50": 0.3026779659999761
+      },
+      {
+        "run": "ministral",
+        "version": "v0",
+        "config": "B4_router_g17",
+        "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+        "n": 50,
+        "refusal": 0.0,
+        "ai_deflection": 0.0,
+        "over_30_words": 0.06,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 23.24,
+        "vmatch_profile": 0.18512683800421656,
+        "rtc_profile": 0.8312960057457288,
+        "rougeL_multi": 0.1406179101272044,
+        "latency_p50": 0.3073809709999864
+      },
+      {
+        "run": "ministral",
+        "version": "v1",
+        "config": "B1_single_all_values",
+        "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+        "n": 50,
+        "refusal": 0.0,
+        "ai_deflection": 0.02,
+        "over_30_words": 0.26,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 28.16,
+        "vmatch_profile": 0.17427824602617573,
+        "rtc_profile": 0.8197467734416327,
+        "rougeL_multi": 0.1399980366352305,
+        "latency_p50": 0.357897491000017
+      },
+      {
+        "run": "ministral",
+        "version": "v1",
+        "config": "B4_router_g17",
+        "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+        "n": 50,
+        "refusal": 0.0,
+        "ai_deflection": 0.0,
+        "over_30_words": 0.2,
+        "empty": 0.0,
+        "thinking": 0.0,
+        "words_mean": 27.54,
+        "vmatch_profile": 0.20029806385282423,
+        "rtc_profile": 0.8336188846826553,
+        "rougeL_multi": 0.13928565039923804,
+        "latency_p50": 0.3654200584999785
+      }
+    ],
+    "Prompt version, pooled over models and configs": [
+      {
+        "version": "v0",
+        "refusal": 0.06333333333333334,
+        "vmatch_profile": 0.2032200383169887,
+        "rtc_profile": 0.8424858245253563,
+        "answers": 300
+      },
+      {
+        "version": "v1",
+        "refusal": 0.05,
+        "vmatch_profile": 0.20247680774527707,
+        "rtc_profile": 0.8336752355264293,
+        "answers": 300
+      }
+    ],
+    "Ranking with the chosen prompt version (value match = mean over configs)": [
+      {
+        "run": "qwen",
+        "generator": "Qwen/Qwen3.5-4B",
+        "vmatch_profile": 0.2238523280348939,
+        "refusal": 0.02,
+        "ai_deflection": 0.15,
+        "rtc_profile": 0.8458216577768326,
+        "latency_p50": 0.25853152449997197
+      }
+    ],
+    "Decision": {
+      "prompt_version": "v1",
+      "excluded": {
+        "gemma": "refusal 0.13 > 0.1",
+        "ministral": "over_30_words 0.23 > 0.2"
+      },
+      "chosen": "Qwen/Qwen3.5-4B"
+    },
+    "Sensitivity: the rule under each prompt version, with paired-bootstrap CIs between models": [
+      {
+        "if_prompt": "v0",
+        "excluded_under_rule": "gemma",
+        "comparison": "qwen \u2212 gemma",
+        "vmatch_diff": 0.0019933989310326667,
+        "ci_low": -0.038776016731707684,
+        "ci_high": 0.04216056428779847,
+        "excludes_0": false
+      },
+      {
+        "if_prompt": "v0",
+        "excluded_under_rule": "gemma",
+        "comparison": "qwen \u2212 ministral",
+        "vmatch_diff": 0.013649995900535332,
+        "ci_low": -0.0272317354608676,
+        "ci_high": 0.05351701405376661,
+        "excludes_0": false
+      },
+      {
+        "if_prompt": "v0",
+        "excluded_under_rule": "gemma",
+        "comparison": "gemma \u2212 ministral",
+        "vmatch_diff": 0.01165659696950267,
+        "ci_low": -0.03023225614987313,
+        "ci_high": 0.05606040592338346,
+        "excludes_0": false
+      },
+      {
+        "if_prompt": "v1",
+        "excluded_under_rule": "gemma, ministral",
+        "comparison": "qwen \u2212 gemma",
+        "vmatch_diff": 0.02756238777345667,
+        "ci_low": -0.01069103066405901,
+        "ci_high": 0.0701078258131165,
+        "excludes_0": false
+      },
+      {
+        "if_prompt": "v1",
+        "excluded_under_rule": "gemma, ministral",
+        "comparison": "qwen \u2212 ministral",
+        "vmatch_diff": 0.03656417309539392,
+        "ci_low": -0.00955676585649295,
+        "ci_high": 0.08504370721452868,
+        "excludes_0": false
+      },
+      {
+        "if_prompt": "v1",
+        "excluded_under_rule": "gemma, ministral",
+        "comparison": "gemma \u2212 ministral",
+        "vmatch_diff": 0.009001785321937248,
+        "ci_low": -0.0256460754662791,
+        "ci_high": 0.04537298834880734,
+        "excludes_0": false
+      }
+    ],
+    "Value match of AI-persona deflections vs other answers (descriptive)": [
+      {
+        "run": "gemma",
+        "ai_deflection": false,
+        "vmatch_profile": 0.20072798666424996,
+        "answers": 177
+      },
+      {
+        "run": "gemma",
+        "ai_deflection": true,
+        "vmatch_profile": 0.20627177476316041,
+        "answers": 23
+      },
+      {
+        "run": "ministral",
+        "ai_deflection": false,
+        "vmatch_profile": 0.1914523090329489,
+        "answers": 199
+      },
+      {
+        "run": "ministral",
+        "ai_deflection": true,
+        "vmatch_profile": 0.10825673242410022,
+        "answers": 1
+      },
+      {
+        "run": "qwen",
+        "ai_deflection": false,
+        "vmatch_profile": 0.20119625077966383,
+        "answers": 170
+      },
+      {
+        "run": "qwen",
+        "ai_deflection": true,
+        "vmatch_profile": 0.30084401656770043,
+        "answers": 30
+      }
+    ]
+  }
+}

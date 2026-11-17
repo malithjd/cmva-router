@@ -3,7 +3,7 @@ PY ?= python
 # Colab GPU for the colab-* targets: make colab-router GPU=A100. Empty -> COLAB_GPU (shell or .env), else L4.
 GPU ?=
 GPU_FLAG = $(if $(GPU),--gpu $(GPU))
-.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr
+.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr colab-generate
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -58,3 +58,12 @@ colab-reward: ## P2 on Colab: make colab-reward GPU=A100
 
 colab-value-expr: ## value-expression model on Colab: make colab-value-expr GPU=A100 INPUT=answer|pair
 	$(PY) tools/colab_job.py $(GPU_FLAG) scripts/train_value_expr.py -- --set value_expr.input=$(or $(INPUT),answer)
+
+# Generation on the GPU VM (D-018). Example:
+#   make colab-generate GPU=A100 SPLIT=dev NAME=pilot_x ARGS="--limit 50 --model <hf repo id> --configs B1_single_all_values,B4_router_g17"
+colab-generate: ## P3/P4 generation with vLLM on Colab; scores are computed locally afterwards (make eval-gen)
+	$(PY) tools/colab_job.py $(GPU_FLAG) --pip vllm --no-models \
+		--upload data/eval/eval_set$(if $(filter dev,$(SPLIT)),_dev,)_v1.csv:/content/cmva/data/eval/eval_set$(if $(filter dev,$(SPLIT)),_dev,)_v1.csv \
+		--upload artifacts/router/router_preds_$(or $(SPLIT),dev).csv:/content/cmva/artifacts/router/router_preds_$(or $(SPLIT),dev).csv \
+		--upload artifacts/router/router_config.json:/content/cmva/artifacts/router/router_config.json \
+		scripts/generate.py -- --name $(NAME) --split $(or $(SPLIT),dev) $(ARGS)

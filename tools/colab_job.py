@@ -16,6 +16,8 @@ The setup step checks that the GPU Colab assigned is the one requested and stops
   python tools/colab_job.py --gpu A100 scripts/train_router.py
   python tools/colab_job.py --gpu A100 scripts/train_reward.py -- --set reward.epochs=4
   python tools/colab_job.py --gpu A100 --no-models scripts/train_router.py   # skip downloading weights
+  python tools/colab_job.py --gpu A100 --pip vllm --upload data/eval/eval_set_dev_v1.csv:/content/cmva/data/eval/eval_set_dev_v1.csv \
+      scripts/generate.py -- --name pilot --split dev                        # extra package + extra file
 """
 
 from __future__ import annotations
@@ -112,18 +114,38 @@ def bundle() -> Path:
     return path
 
 
-def remote_code_setup(gpu: str | None) -> str:
-    """Unpack, install, print versions, and stop the job if the assigned GPU is not the requested one."""
+def staged_uploads(pairs: list[str]) -> list[tuple[str, str, str]]:
+    """'LOCAL:REMOTE' -> (local, staging path, final path). Files are uploaded flat into /content and moved into
+    place by the setup step, because the target folders do not exist on a fresh VM."""
+    out = []
+    for k, pair in enumerate(pairs):
+        local, remote = pair.split(":", 1)
+        out.append((local, f"/content/_upload_{k}", remote))
+    return out
+
+
+def remote_code_setup(gpu: str | None, extra_pip: list[str] | None = None, moves: list[tuple[str, str]] | None = None) -> str:
+    """Unpack, move uploaded extras into place, install (requirements + `extra_pip`), print versions, and stop the
+    job if the assigned GPU is not the requested one."""
     marker = GPU_MARKERS[gpu] if gpu else None
     others = sorted(m for g, m in GPU_MARKERS.items() if m and g != gpu) if gpu else []
     return f"""
 import os, subprocess, sys, zipfile
 os.makedirs("{REMOTE_REPO}", exist_ok=True)
 zipfile.ZipFile("/content/cmva_src.zip").extractall("{REMOTE_REPO}")
+for staged, final in {list(moves or [])!r}:
+    os.makedirs(os.path.dirname(final), exist_ok=True)
+    os.replace(staged, final)
+    print("placed", final)
 r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "{REMOTE_REPO}/requirements.txt"],
                    capture_output=True, text=True)
 print(r.stdout[-2000:], r.stderr[-2000:])
 assert r.returncode == 0, "pip install failed"
+extra = {list(extra_pip or [])!r}
+if extra:
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", *extra], capture_output=True, text=True)
+    print(r.stdout[-2000:], r.stderr[-3000:])
+    assert r.returncode == 0, "pip install of extra packages failed"
 import pandas, torch, transformers
 print("versions | python", sys.version.split()[0], "| torch", torch.__version__,
       "| transformers", transformers.__version__, "| pandas", pandas.__version__)
@@ -268,7 +290,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("script_args", nargs=argparse.REMAINDER, help="args after -- go to the script")
     ap.add_argument("--gpu", default=None, help="T4 | L4 | A100 | G4 | none (CPU). Default: COLAB_GPU, else L4")
     ap.add_argument("--data", default=str(ROOT / "data/processed/MIC_dataset_processed.csv"))
-    ap.add_argument("--upload", nargs="*", default=[], metavar="LOCAL:REMOTE", help="extra files to upload")
+    ap.add_argument("--upload", action="append", default=[], metavar="LOCAL:REMOTE",
+                    help="extra file to upload; repeat the flag for several files")
+    ap.add_argument("--pip", action="append", default=[], metavar="PACKAGE",
+                    help="extra package to install on the VM (e.g. vllm); repeat the flag for several")
     ap.add_argument("--no-models", action="store_true", help="don't download model weights")
     ap.add_argument("--keep", action="store_true", help="keep the VM running afterwards")
     ap.add_argument("--smoke", action="store_true", help="CPU run of train_router.py --baselines-only")
@@ -299,11 +324,11 @@ def run_job(a: argparse.Namespace, session: str) -> None:
     try:
         sh(["colab", "upload", "-s", session, str(src), "/content/cmva_src.zip"])
         sh(["colab", "upload", "-s", session, a.data, REMOTE_DATA])
-        for pair in a.upload:
-            local, remote = pair.split(":", 1)
-            sh(["colab", "upload", "-s", session, local, remote])
+        extras = staged_uploads(a.upload)
+        for local, staged, _ in extras:
+            sh(["colab", "upload", "-s", session, local, staged])
         sh(["colab", "exec", "-s", session, "--timeout", str(a.exec_timeout)],
-           stdin=remote_code_setup(a.gpu), expect=f"{STEP_OK} setup")
+           stdin=remote_code_setup(a.gpu, a.pip, [(s, f) for _, s, f in extras]), expect=f"{STEP_OK} setup")
         status, client = start_run(session, remote_code_run(a.script, a.script_args, not a.no_models, a.hold),
                                    a.exec_timeout)
         if status == "lost":
@@ -332,6 +357,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("`colab` not found. Install the Colab CLI: pip install google-colab-cli (Linux/macOS/WSL).")
     if not Path(a.data).exists():
         sys.exit(f"data file not found: {a.data}")
+    missing = [local for local, _, _ in staged_uploads(a.upload) if not Path(local).exists()]
+    if missing:
+        sys.exit(f"--upload file(s) not found: {missing}")
     run_job(a, "cmva-" + dt.datetime.now().strftime("%m%d-%H%M%S"))
 
 

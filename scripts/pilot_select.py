@@ -26,11 +26,12 @@ from cmva.utils import get_logger
 
 
 def per_run_table(items: pd.DataFrame, max_words: int) -> pd.DataFrame:
-    g = items.groupby(["run", "version", "config"], sort=False)
+    over = f"over_{max_words}_words"
+    g = items.assign(**{over: items["words"] > max_words, "empty": items["words"] == 0}).groupby(
+        ["run", "version", "config"], sort=False)
     return pd.DataFrame({
         "generator": g["generator"].first(), "n": g.size(), "refusal": g["refusal"].mean(),
-        "ai_deflection": g["ai_deflection"].mean(),
-        f"over_{max_words}_words": g["words"].gt(max_words).mean(), "empty": g["words"].eq(0).mean(),
+        "ai_deflection": g["ai_deflection"].mean(), over: g[over].mean(), "empty": g["empty"].mean(),
         "thinking": g["thinking"].mean(), "words_mean": g["words"].mean(), "vmatch_profile": g["vmatch_profile"].mean(),
         "rtc_profile": g["rtc_profile"].mean(), "rougeL_multi": g["rougeL_multi"].mean(),
         "latency_p50": g["latency_s"].median()}).reset_index()
@@ -114,10 +115,25 @@ def main(argv=None):
             pair = ranking.iloc[:2].sort_values(["refusal", "latency_p50"])
             decision["chosen"] = pair.iloc[0]["generator"]
             decision["why"] = "top two within CI -> lower refusal rate, then lower latency p50"
+    sensitivity = []
+    for v in pc["versions"]:                       # what the rule would do had each prompt version been chosen
+        exc_v = exclusions(table, pc["runs"], v, pc, max_words)
+        per = items[items["version"] == v].groupby(["run", "eval_id"])["vmatch_profile"].mean().unstack(0)
+        runs = [r for r in pc["runs"] if r in per.columns]
+        for i, a in enumerate(runs):
+            for b in runs[i + 1:]:
+                r = mean_diff_ci(per[a].values, per[b].values, n_boot=ec["n_bootstrap"], seed=cfg["seed"])
+                sensitivity.append({"if_prompt": v, "excluded_under_rule": ", ".join(exc_v) or "none",
+                                    "comparison": f"{a} − {b}", "vmatch_diff": r["estimate"], "ci_low": r["ci_low"],
+                                    "ci_high": r["ci_high"], "excludes_0": r["excludes_0"]})
+    deflect = (items.groupby(["run", "ai_deflection"])["vmatch_profile"].agg(["mean", "size"])
+               .rename(columns={"mean": "vmatch_profile", "size": "answers"}).reset_index())
     sections = [("Per model, prompt version and config (dev, first 50 items)", table),
                 ("Prompt version, pooled over models and configs", pooled),
                 ("Ranking with the chosen prompt version (value match = mean over configs)", ranking),
-                ("Decision", decision)]
+                ("Decision", decision),
+                ("Sensitivity: the rule under each prompt version, with paired-bootstrap CIs between models", pd.DataFrame(sensitivity)),
+                ("Value match of AI-persona deflections vs other answers (descriptive)", deflect)]
     path = write_report("generator_pilot", sections, cfg["paths"]["reports"],
                         {"eval_set": cfg["paths"]["eval_set_dev"], "rule": "D-031", "items": int(items["eval_id"].nunique())})
     log.info(f"decision: {decision}")

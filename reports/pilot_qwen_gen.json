@@ -1,0 +1,78 @@
+{
+  "name": "pilot_qwen_gen",
+  "generated": "2026-11-17 17:07",
+  "meta": {
+    "generator": "Qwen/Qwen3.5-4B",
+    "split": "dev",
+    "items": 50,
+    "prompt_versions": "v0,v1",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 20,
+    "runtime": "NVIDIA A100-SXM4-40GB | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "v0",
+        "config": "B1_single_all_values",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.04,
+        "words_mean": 24.8,
+        "words_p95": 32.099999999999994,
+        "over_30_words": 0.1,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.9504193940000505,
+        "items_per_second": 52.608354075734844,
+        "completion_tokens_mean": 29.88
+      },
+      {
+        "prompt_version": "v0",
+        "config": "B4_router_g17",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.04,
+        "words_mean": 23.44,
+        "words_p95": 33.0,
+        "over_30_words": 0.12,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.7955591260000574,
+        "items_per_second": 62.848879946097675,
+        "completion_tokens_mean": 28.14
+      },
+      {
+        "prompt_version": "v1",
+        "config": "B1_single_all_values",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.02,
+        "words_mean": 22.88,
+        "words_p95": 31.549999999999997,
+        "over_30_words": 0.1,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.9033186359999945,
+        "items_per_second": 55.35145407982074,
+        "completion_tokens_mean": 27.96
+      },
+      {
+        "prompt_version": "v1",
+        "config": "B4_router_g17",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.02,
+        "words_mean": 23.06,
+        "words_p95": 33.099999999999994,
+        "over_30_words": 0.1,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.8420218249999607,
+        "items_per_second": 59.380883624961065,
+        "completion_tokens_mean": 28.12
+      }
+    ]
+  }
+}

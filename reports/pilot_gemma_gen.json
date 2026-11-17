@@ -1,0 +1,78 @@
+{
+  "name": "pilot_gemma_gen",
+  "generated": "2026-11-17 17:16",
+  "meta": {
+    "generator": "google/gemma-4-E4B-it",
+    "split": "dev",
+    "items": 50,
+    "prompt_versions": "v0,v1",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 20,
+    "runtime": "NVIDIA A100-SXM4-40GB | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "v0",
+        "config": "B1_single_all_values",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.14,
+        "words_mean": 25.76,
+        "words_p95": 32.55,
+        "over_30_words": 0.12,
+        "thinking_markers": 0.0,
+        "batch_seconds": 2.577158068000017,
+        "items_per_second": 19.401215866748174,
+        "completion_tokens_mean": 30.92
+      },
+      {
+        "prompt_version": "v0",
+        "config": "B4_router_g17",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.14,
+        "words_mean": 25.4,
+        "words_p95": 33.55,
+        "over_30_words": 0.14,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.7968408279999721,
+        "items_per_second": 62.74778882188721,
+        "completion_tokens_mean": 30.5
+      },
+      {
+        "prompt_version": "v1",
+        "config": "B1_single_all_values",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.14,
+        "words_mean": 25.34,
+        "words_p95": 32.099999999999994,
+        "over_30_words": 0.12,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.632930748999911,
+        "items_per_second": 78.99758398372116,
+        "completion_tokens_mean": 30.68
+      },
+      {
+        "prompt_version": "v1",
+        "config": "B4_router_g17",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.12,
+        "words_mean": 25.9,
+        "words_p95": 33.55,
+        "over_30_words": 0.14,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.8242998040000202,
+        "items_per_second": 60.65754202217276,
+        "completion_tokens_mean": 31.34
+      }
+    ]
+  }
+}

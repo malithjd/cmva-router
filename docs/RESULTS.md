@@ -134,9 +134,30 @@ Reports: `reports/p3_baselines.md` (vs B1), `reports/p3_baselines_vs_A1.md`, `re
 
 A2 − A1: value match −0.051 [−0.062, −0.039], rᵀc −0.009 [−0.012, −0.005]. Gate passed (coverage 100%, A1 = 6 calls, hand check: no systematic failure; value match agrees with hand labels, AUC 0.87, n = 30).
 
-## P4 — Router pipeline
+## P4 — Router pipeline (prompt v2, Ministral-3-8B, NVIDIA A100-SXM4-40GB, bf16; D-037, D-039)
 
-_Pending._
+The required table of `docs/EVAL.md` §G. Run a of two identical test runs (`reports/p4_results_a.md`); 44 of 48 verdicts are the same in run b (`reports/p4_robustness.md`), and every statement below holds in both.
+
+| Setting | Config | ROUGE-L | ROUGE-L multi | rᵀc | Δ rᵀc vs B1 [95% CI] | Value match | Δ value match vs B1 [95% CI] | Calls | Latency p50 |
+|---|---|---|---|---|---|---|---|---|---|
+| A | A1 aggregator | 0.094 | 0.133 | 0.880 | +0.001 [−0.003, +0.005] | 0.436 | +0.162 [+0.149, +0.176] | 6 | 0.67 s |
+| A | A2 profile-only | 0.099 | 0.139 | 0.881 | +0.002 [−0.002, +0.005] | 0.413 | +0.139 [+0.128, +0.152] | 1 | 0.29 s |
+| A | A3 router p ⊙ c + G17 | 0.101 | 0.142 | 0.880 | +0.001 [−0.002, +0.005] | 0.418 | +0.144 [+0.132, +0.156] | 1 | 0.29 s |
+| B | B1 single LLM, all values | 0.097 | 0.135 | 0.879 | — | 0.274 | — | 1 | 0.28 s |
+| B | B2 always care | 0.102 | 0.144 | 0.885 | +0.006 [+0.003, +0.010] | 0.292 | +0.018 [+0.008, +0.028] | 1 | 0.29 s |
+| B | B3 router top-1 | 0.100 | 0.142 | 0.883 | +0.004 [+0.000, +0.008] | 0.302 | +0.029 [+0.017, +0.039] | 1 | 0.29 s |
+| B | B4 router + G17 | 0.103 | 0.145 | 0.878 | −0.001 [−0.005, +0.002] | 0.292 | +0.018 [+0.008, +0.028] | 1 | 0.29 s |
+| B | B5 + G11 RAG | 0.114 | 0.159 | 0.873 | −0.006 [−0.010, −0.001] | 0.297 | +0.023 [+0.012, +0.033] | 1 | 0.28 s |
+
+| Key comparison | Value match, Δ [95% CI] | Reading |
+|---|---|---|
+| A3 − A1 (best single call vs aggregation) | −0.018 [−0.029, −0.008] | does not match A1 (D-034); matches on rᵀc, as does B1 with no router |
+| B3 − B2 (router top-1 vs always care) | +0.011 [+0.002, +0.020] | the router beats the care-only control |
+| B4 − B3 on multi-value questions (G17 vs top-1) | −0.016 [−0.029, −0.002] | G17 hurts where it was expected to help |
+| A3 − A2 (router added to the profile) | +0.004 [−0.003, +0.011] | no detectable difference |
+| B5 − B4 (G11 examples) | +0.005 (single and multi n.s.) | style changes (ROUGE ↑), values don't |
+
+Efficiency: A1 = 6 calls, 5.9× the completion tokens and 2.3× the median latency of a single call. Router forward pass: 46 ms per question on a laptop CPU (measured separately).
 
 ## P5 — Gen-Z robustness
 

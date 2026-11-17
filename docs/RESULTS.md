@@ -76,17 +76,30 @@ F1 per value (DeBERTa + temperature, test): care 0.805 · fairness 0.522 · loya
 
 **Notebook vs script (test):** macro-F1 0.556 → 0.563 (+0.007, inside the ±0.01 band fixed before the run), top-1 0.769 → 0.770, same k-policy. The gap is run-to-run variation (precision, library versions, best epoch 4 → 2), not an improvement to claim: single seed either way.
 
-## P2 — Reward model
+## P2 — Reward model (DeBERTa-v3-base pair classifier, best epoch 2; NVIDIA L4, bf16; D-025)
 
-_Pending — run `make colab-reward`, then fill this from `reports/reward.md`._
+**Gates not passed.** Reports: `reports/reward.md`, `reports/reward_diagnostics.md`.
+
+| Gate | Result | Pass line | Outcome |
+|---|---|---|---|
+| Mean AUC | 0.749 [0.731, 0.767] | ≥ 0.75 | weak |
+| Revision win rate | 0.681 (local re-score 0.682 [0.657, 0.707]) | ≥ 0.70 | fail |
+| Max \|length ρ\| | 0.33 | < 0.20 | fail |
 
 | Value | AUC | Revision wins | Length ρ (follows / violates) |
 |---|---|---|---|
-| care | | | |
-| fairness | | | |
-| loyalty | | | |
-| authority | | | |
-| sanctity | | | |
+| care | 0.778 | 0.702 | +0.03 / +0.27 |
+| fairness | 0.681 | 0.592 | −0.04 / +0.20 |
+| loyalty | 0.806 | 0.724 | −0.02 / +0.29 |
+| authority | 0.745 | 0.712 | −0.03 / +0.33 |
+| sanctity | 0.736 | 0.703 | −0.02 / +0.19 |
+
+| Is the score value-specific? | Result |
+|---|---|
+| Correlation between the five value scores | mean r = 0.988; first component 99.1% of variance |
+| Answer follows value a, violates value b: score a > score b (764 cases) | 0.483 after removing each value's level (chance 0.50) |
+
+The model tells agreeing answers from disagreeing ones but not which value an answer follows, so rᵀc is close to one generic score whatever the profile. What to do about it is an open decision (D-025).
 
 ## P3/P4 — Generation
 

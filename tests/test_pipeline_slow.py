@@ -48,9 +48,14 @@ def test_evaluate_suites_and_generation(env):
     import build_eval_set
     import evaluate
     import pandas as pd
+    import reward_diagnostics
 
     evaluate.main(["router", "--set", *env["common"]])
     evaluate.main(["reward", "--set", *env["common"]])
+    reward_diagnostics.main(["--set", *env["common"]])
+    diag = json.loads((env["root"] / "reports" / "reward_diagnostics.json").read_text())
+    assert {"Gate estimates with 95% bootstrap CIs", "How much the five scores share"} <= set(diag["sections"])
+    assert (env["root"] / "artifacts" / "reward" / "revision_failures.csv").exists()
     build_eval_set.main(["--set", *env["common"], "eval.eval_set.size=30", "eval.eval_set.min_per_value=3"])
     with pytest.raises(SystemExit):                         # frozen: refuses to overwrite
         build_eval_set.main(["--set", *env["common"]])

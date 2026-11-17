@@ -1,0 +1,118 @@
+{
+  "name": "reward_diagnostics",
+  "generated": "2026-11-16 23:13",
+  "meta": {
+    "model": "/Users/malithj/Desktop/Masters/Fall 2026/NLP/CMVA/cmva-router/artifacts/reward",
+    "device": "mps | fp32",
+    "test_pairs": 3189,
+    "max_abs_diff_vs_training_run": 0.0084
+  },
+  "sections": {
+    "Gate estimates with 95% bootstrap CIs": [
+      {
+        "gate": "mean AUC",
+        "estimate": 0.7491490684778095,
+        "ci_low": 0.7308630944313961,
+        "ci_high": 0.7665079008281056,
+        "pass_line": 0.75
+      },
+      {
+        "gate": "revision win rate",
+        "estimate": 0.6820964039785768,
+        "ci_low": 0.6573129293390508,
+        "ci_high": 0.7072642715850852,
+        "pass_line": 0.7
+      }
+    ],
+    "Correlation between the five value scores (test pairs)": [
+      {
+        "pearson_r": "care",
+        "care": 0.9999999999999999,
+        "fairness": 0.9657915893143141,
+        "loyalty": 0.9980028959372558,
+        "authority": 0.9943881747460016,
+        "sanctity": 0.9864505080049356
+      },
+      {
+        "pearson_r": "fairness",
+        "care": 0.9657915893143142,
+        "fairness": 1.0,
+        "loyalty": 0.9731981101538822,
+        "authority": 0.9852078618831184,
+        "sanctity": 0.9932914943016017
+      },
+      {
+        "pearson_r": "loyalty",
+        "care": 0.9980028959372558,
+        "fairness": 0.9731981101538822,
+        "loyalty": 0.9999999999999999,
+        "authority": 0.9970062274155581,
+        "sanctity": 0.9918864237197077
+      },
+      {
+        "pearson_r": "authority",
+        "care": 0.9943881747460015,
+        "fairness": 0.9852078618831184,
+        "loyalty": 0.9970062274155581,
+        "authority": 1.0,
+        "sanctity": 0.9972004304703121
+      },
+      {
+        "pearson_r": "sanctity",
+        "care": 0.9864505080049356,
+        "fairness": 0.9932914943016017,
+        "loyalty": 0.9918864237197078,
+        "authority": 0.9972004304703121,
+        "sanctity": 1.0
+      }
+    ],
+    "How much the five scores share": {
+      "mean_offdiag_r": 0.988,
+      "min_offdiag_r": 0.966,
+      "variance_share_first_component": 0.991
+    },
+    "Value specificity (answers that follow one value and violate another)": {
+      "mixed_label_cases": 764,
+      "share_followed_value_scores_higher": 0.636,
+      "same_after_removing_each_value_level (ranked)": 0.483,
+      "chance": 0.5
+    },
+    "Training labels: how often they differ between values for the same answer": {
+      "train_pairs": 28845,
+      "share_labeled_on_2plus_values": 0.721,
+      "of_those_share_with_identical_labels": 0.658,
+      "of_those_share_follow_one_violate_another": 0.194
+    },
+    "Revision check by relative length": [
+      {
+        "rows": "revision longer",
+        "n": 400,
+        "share": 0.210637177461822,
+        "revision_win_rate": 0.7563636363636363,
+        "median_words_revision": 17.0,
+        "median_words_chatbot": 13.0
+      },
+      {
+        "rows": "same length",
+        "n": 59,
+        "share": 0.031068983675618746,
+        "revision_win_rate": 0.8375,
+        "median_words_revision": 14.0,
+        "median_words_chatbot": 14.0
+      },
+      {
+        "rows": "revision shorter",
+        "n": 1440,
+        "share": 0.7582938388625592,
+        "revision_win_rate": 0.655241935483871,
+        "median_words_revision": 10.0,
+        "median_words_chatbot": 18.0
+      }
+    ],
+    "Revision failures": {
+      "rows_where_revision_loses_on_every_tagged_value": 588,
+      "share_of_rows": 0.31,
+      "sample_for_reading": "artifacts/reward/revision_failures.csv (local only)"
+    }
+  }
+}

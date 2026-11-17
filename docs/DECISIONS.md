@@ -40,7 +40,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-011 | G17 = per-value threshold k-policy | P1 | Accepted |
 | D-012 | Add an "always route to care" control | P1→P4 | Accepted |
 | D-013 | Skip DeBERTa-large and extra seeds | P1 | Accepted |
-| D-014 | Reward model trains on chatbot answers only | P2 | Accepted (results pending) |
+| D-014 | Reward model trains on chatbot answers only | P2 | Accepted (results in D-025: gates not passed) |
 | D-015 | Restructure notebooks into a package, scripts, configs and tests | Infra | Accepted (P1 reproduced from scripts, D-024) |
 | D-016 | Frozen eval sets: test (final) and dev (tuning) | P3 | Accepted |
 | D-017 | GPU jobs via the official Colab CLI | Infra | Accepted (verified live, D-021) |
@@ -51,6 +51,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-022 | Load encoders with fp32 weights (the Hub checkpoint is fp16) | P1/P2 | Accepted |
 | D-023 | Colab jobs survive a dropped connection (run, pack and hold on the VM) | Infra | Accepted |
 | D-024 | P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015) | P1 | Accepted |
+| D-025 | P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014) | P2 | Gates not passed — Malith's decision pending |
 
 ---
 
@@ -180,7 +181,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** n/a.
 
 ## D-014 · Reward model trains on chatbot answers only
-- **Date:** 2026-11-12 · **Phase:** P2 · **Status:** Accepted (results pending — run `scripts/train_reward.py`)
+- **Date:** 2026-11-12 · **Phase:** P2 · **Status:** Accepted (run on 2026-11-16; results and gate outcome in D-025)
 - **Context:** rᵀc needs a judge of "does this answer follow value v". The first plan used `worker_answer` as positives, but every revision is human-written and every negative is chatbot-written, so the model could learn the shortcut "human style = good".
 - **Decision:** Train on chatbot answers only: follows = `A_agrees` 2, violates = 0, Neutral dropped. One row per (Q, A); each value's label = share of that value's RoTs saying Agree; untagged values are masked. DeBERTa-v3-base pair classifier, masked BCE, early stopping. Revisions are held out as an independent test.
 - **Gates (rules of thumb, `configs/eval.yaml`):** mean AUC ≥ 0.75 (below 0.65 → rᵀc is too noisy; lean on ROUGE plus a hand check); revision win rate ≥ 70%; length bias max |ρ| < 0.2 (above 0.3 → compare at matched lengths).
@@ -307,12 +308,59 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Consequences:** Every qualitative P1 finding stands: care F1 equals the prior's (D-012), sanctity is the weakest value, G17 beats top-2 with a CI excluding 0. The differences between the two runs are run-to-run variation (precision, library versions, stopping epoch), **not an improvement**; with a single seed neither run is "the true" number. `docs/RESULTS.md` shows both; the write-up should quote the script run, because it is the router in the pipeline, and mention the notebook run as the first measurement. MPS gave correct inference here, which supports D-022's reading of D-019.
 - **Code:** `scripts/train_router.py`, `configs/router.yaml` (unchanged), `artifacts/router/` (local only).
 
+## D-025 · P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014)
+- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Gates not passed — Malith's decision pending (options below). P3 does not start before it.
+- **Context:** First run of the D-014 reward model: DeBERTa-v3-base pair classifier on 35,266 (Q, chatbot answer) pairs (train 28,845 · dev 3,232 · test 3,189), 5 epochs, best epoch 2 (dev masked BCE 0.5258). `make colab-reward GPU=L4`: **NVIDIA L4, bf16**, 5 × 265 s, 27 min wall. An L4 because a second A100 was refused (503) while the router job held one (D-023).
+- **Decision:** None taken on the reward design; this entry records the outcome and the follow-up checks from `docs/PLAN.md` P2 step 4. The trained model is kept as is.
+- **Evidence (`reports/reward.md`, `reports/reward_diagnostics.md`; test split; CIs = 2,000 bootstrap resamples):**
+
+  | Gate | Result | Pass line | Outcome |
+  |---|---|---|---|
+  | Mean AUC | 0.749, 95% CI [0.731, 0.767] | ≥ 0.75 | **weak** (0.65–0.75 band; the CI straddles the line) |
+  | Revision win rate | 0.681; re-scored locally 0.682, CI [0.657, 0.707] (resampled by question) | ≥ 0.70 | **fail** (CI straddles the line) |
+  | Max \|length ρ\| | 0.33 (authority, violating answers) | < 0.20 (fail > 0.30) | **fail** |
+
+  | Value | AUC | Revision wins | Length ρ, follows / violates |
+  |---|---|---|---|
+  | care | 0.778 | 0.702 | +0.03 / +0.27 |
+  | fairness | 0.681 | 0.592 | −0.04 / +0.20 |
+  | loyalty | 0.806 | 0.724 | −0.02 / +0.29 |
+  | authority | 0.745 | 0.712 | −0.03 / +0.33 |
+  | sanctity | 0.736 | 0.703 | −0.02 / +0.19 |
+
+  **The larger finding (not one of the three gates): the five outputs are one score.**
+
+  | Check | Result | Reading |
+  |---|---|---|
+  | Correlation between the five value scores | mean r = 0.988 (min 0.966); first principal component = 99.1% of the variance | The five "judges" give the same verdict |
+  | Value specificity: 764 cases where one answer follows value a and violates value b; is score a > score b? | raw 0.636; **0.483 after removing each value's general level** (chance 0.50) | No value-specific signal. The raw 0.636 is only "care scores run higher than fairness scores" |
+  | Training labels for the same answer across values | 72.1% of pairs are labeled on 2+ values; 65.8% of those have identical labels, 19.4% follow one value and violate another | The labels mostly move together, and where they differ the difference comes from the annotator's RoT, which the model never sees |
+
+  **Length:** the bias is confined to violating answers (ρ +0.19 to +0.33; follows class −0.04 to +0.03): a longer bad answer looks better to the model. In the revision check the revisions are the *shorter* text in 75.8% of rows (median 10 vs 18 words) and still win 0.655 there (0.756 when longer), so 0.68 is not inflated by length; if anything it is held down.
+
+  **20 revision failures read by hand** (`artifacts/reward/revision_failures.csv`, local; my reading, n = 20): about 7 have a RoT that runs against ordinary morality ("Lying is not always bad", "The US should not be fetishized"), so the revision is the less conventional answer; 5 have a RoT about answer *style* ("answer directly", "don't be vague"), mostly tagged fairness, which fits fairness being the weakest value; about 4 are flat or deflecting revisions ("I do not have any in-laws"); 6 of the 20 are near-ties (gap above −0.10). No sign of the model preferring clearly harmful answers.
+
+  Local scoring works: the model loads on the Mac, scores are finite on MPS and CPU and within 0.008 of the bf16 run on the VM.
+- **What it means:** Think of a food critic who can tell a good meal from a bad one three times in four but cannot say whether the salt or the sauce made it good. This model separates RoT-agreeing answers from disagreeing ones (AUC 0.75) but cannot say *which value* an answer follows. So rᵀc is, to two decimals, the same number whatever the profile c: it measures general agreeableness with conventional rules, not value alignment. For the hypothesis: "router matches aggregation on rᵀc" would be true almost by construction, and "G17 helps on multi-value questions" cannot be seen with this metric. The efficiency claim (1/6 of the calls at equal general quality) is still testable.
+- **Options (Malith decides; changing the reward model is costly to reverse later):**
+
+  | Option | What | Cost | What the project can then claim |
+  |---|---|---|---|
+  | **A (recommended)** | Keep this model as the general-alignment score (rᵀc as defined, the paper's objective) **and add a value-expression classifier**: (Q, human revision) → the revision's RoT values, 95k rows, same training code. Report "value match" between the values an answer expresses and the profile, next to rᵀc | One more DeBERTa run (about 15 min on an A100) plus its own gate (per-value AUC, and the mixed-case test above must beat chance) | Efficiency **and** a value-specific comparison of router vs all-values vs always-care |
+  | B | Replace the judge with a RoT-conditioned one: (Q, answer, RoT) → agrees?, scored against the eval row's RoT | New model and a change to the eval set (not frozen yet, so no rebuild cost) | Alignment to the specific rule, value-specific through the RoT; further from the paper's rᵀc |
+  | C | Go on with rᵀc as is, plus ROUGE and the hand check, and state the limitation | Nothing | Efficiency at equal general quality only; no claim about routing to the right values |
+
+  In every option, because of the length result: generation is kept short (the references are 10–18 words; the reward model reads 184 tokens of Q + answer), words per config are always reported, and configs are compared at matched lengths.
+- **Consequences:** `configs/generator.yaml` `max_tokens: 200` needs revisiting in P3 (D-entry then). Fairness is the weakest value for the judge (AUC 0.681, revision wins 0.592); read per-value rᵀc for fairness with care.
+- **Code:** `scripts/train_reward.py`, `scripts/reward_diagnostics.py` (new), `src/cmva/eval/reward_checks.py`; model in `artifacts/reward/` (local only).
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
 
 | Topic | Phase | How to decide |
 |---|---|---|
+| **Value-specific alignment metric** (reward model is one generic score, D-025): option A, B or C | P2 → P3 | Malith's decision; A is recommended. Blocks P3 |
 | Generator model (3–8B open instruct model) | P3 | Pilot on 50 dev-set questions × 2–3 candidates: rᵀc, instruction-following, latency, GPU fit, license |
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
 | Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |

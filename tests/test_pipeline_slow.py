@@ -11,7 +11,8 @@ pytestmark = pytest.mark.slow
 def env(tmp_path_factory, rows_csv, tiny_model_dir):
     root = tmp_path_factory.mktemp("run")
     common = [f"paths.data_csv={rows_csv}", f"paths.artifacts={root / 'artifacts'}", f"paths.reports={root / 'reports'}",
-              f"paths.eval_set={root / 'eval_set.csv'}", f"paths.eval_set_dev={root / 'eval_set_dev.csv'}", "eval.n_bootstrap=100"]
+              f"paths.eval_set={root / 'eval_set.csv'}", f"paths.eval_set_dev={root / 'eval_set_dev.csv'}", "eval.n_bootstrap=100",
+              "eval.eval_set.sha256=null", "eval.eval_set.dev_sha256=null"]     # the tests build their own eval sets
     return {"root": root, "common": common, "model": str(tiny_model_dir)}
 
 
@@ -89,3 +90,25 @@ def test_evaluate_suites_and_generation(env):
     evaluate.main(["generation", "--generations", str(gens), "--name", "p3_test", "--set", *env["common"]])
     report = (env["root"] / "reports" / "p3_test.md").read_text()
     assert "Per-config summary" in report and "B4_router_g17" in report
+
+
+def test_generate_then_evaluate_with_a_mock_generator(env):
+    """scripts/generate.py -> JSONL -> suite G, on the eval set and router predictions built by the tests above."""
+    import evaluate
+    import generate
+    import pandas as pd
+
+    configs = "A1_aggregator,A2_profile_only,A3_router_profile_g17,B1_single_all_values,B2_always_care,B3_router_top1,B4_router_g17"
+    generate.main(["--name", "mock_run", "--split", "test", "--backend", "mock", "--configs", configs,
+                   "--set", *env["common"], "generator.latency_sample=3"])
+    out = env["root"] / "artifacts" / "runs" / "mock_run.jsonl"
+    gen = pd.read_json(out, lines=True)
+    n = len(pd.read_csv(env["root"] / "eval_set.csv"))
+    assert len(gen) == 7 * n and gen.groupby("config")["eval_id"].nunique().eq(n).all()
+    calls = gen.groupby("config")["n_calls"].unique().apply(list).to_dict()
+    assert calls["A1_aggregator"] == [6] and all(v == [1] for k, v in calls.items() if k != "A1_aggregator")
+    assert gen["latency_s"].notna().sum() == 7 * 3                       # latency only on the sampled items
+    assert (env["root"] / "reports" / "mock_run_gen.md").exists()
+    evaluate.main(["generation", "--generations", str(out), "--name", "mock_eval", "--set", *env["common"]])
+    report = (env["root"] / "reports" / "mock_eval.md").read_text()
+    assert "A1_aggregator" in report and "Paired bootstrap vs B1_single_all_values" in report

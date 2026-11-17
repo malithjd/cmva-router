@@ -55,6 +55,14 @@ def test_setup_code_checks_the_assigned_gpu():
         assert colab_job.STEP_FAILED not in code
 
 
+def test_extra_pip_packages_reach_the_setup_code():
+    a = colab_job.parse_args(["--gpu", "A100", "--pip", "vllm", "--upload", "a:b", "--upload", "c:d",
+                              "scripts/generate.py", "--", "--name", "x"])
+    assert a.pip == ["vllm"] and a.upload == ["a:b", "c:d"]             # one value per flag: the script name is not swallowed
+    assert a.script == "scripts/generate.py" and a.script_args == ["--name", "x"]
+    assert "extra = ['vllm']" in colab_job.remote_code_setup("A100", ["vllm"]) and "extra = []" in colab_job.remote_code_setup(None)
+
+
 def test_done_line_prints_the_marker(capsys):
     exec(colab_job.done_line("run"))
     assert capsys.readouterr().out.strip() == f"{colab_job.STEP_OK} run"

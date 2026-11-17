@@ -63,6 +63,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-034 | "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin | P4 | Accepted (Malith) |
 | D-035 | G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance | P4 | Accepted (protocol) |
 | D-036 | G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev | P4 | Accepted (protocol; result pending) |
+| D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
 
 ---
 
@@ -613,6 +614,38 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Alternatives considered:** Revisions chosen at random → wastes the router's signal. Examples chosen by the profile c → uses Setting A information in a Setting B config. More than 3 examples → longer prompts for the same 64-token answers; not tested.
 - **Code:** `src/cmva/generation/retrieval.py` (`TfidfRetriever`, `EncoderRetriever`), `scripts/generate.py::build_examples`, `configs/generator.yaml` (`rag`).
 
+## D-037 · G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted
+- **Context:** The three G12 rounds of D-035 ran on the 300 dev questions × 7 configs (2,100 answers per prompt version), each round one job on **NVIDIA A100-SXM4-40GB, bf16**. Reports: `reports/g12_round{1,2,3}.md`. Cost: 284.16 → 281.13 units for the three rounds.
+- **Evidence (value match, profile; pooled over the 7 configs; candidate − incumbent with a 95% CI resampled by question):**
+
+  | Round | Targets | Candidate | Value match | Δ vs incumbent [95% CI] | ROUGE-L multi | Over 30 words | Outcome |
+  |---|---|---|---|---|---|---|---|
+  | 1 | style | v0 (incumbent) | 0.309 | — | 0.142 | 8% | **kept** |
+  | | | r1a "first person, no moral commentary" | 0.296 | −0.013 [−0.026, −0.001] | 0.144 | 39% | fails length guard |
+  | | | r1b "apply values only where relevant" | 0.294 | −0.015 [−0.025, −0.006] | 0.146 | 12% | worse |
+  | 2 | value descriptions | v0 (incumbent) | 0.312 | — | 0.143 | 8% | **kept** |
+  | | | r2a everyday wording | 0.308 | −0.004 [−0.013, +0.005] | 0.144 | 10% | no difference |
+  | | | r2b virtue/vice pairs | 0.311 | −0.001 [−0.010, +0.008] | 0.146 | 8% | no difference |
+  | 3 | combining values | v0 (incumbent) | 0.312 | — | 0.142 | 8% | replaced |
+  | | | **r3a "your answer should reflect these values; the first matters most"** | 0.321 | **+0.010 [+0.001, +0.018]** | 0.141 | 10% | **adopted → v2** |
+  | | | r3b weights as percentages | 0.320 | +0.009 [+0.000, +0.017] | 0.143 | 8% | passes, smaller |
+
+  Refusals ≤ 0.5% for every version. Round 3's gain is concentrated where several ranked values are listed: A2 +0.031, A3 +0.024, A1 +0.015 over v0; B configs within ±0.006.
+- **Decision:** Prompt **v2** = v0 with round 3's header ("Your answer should reflect this moral value: / these moral values; the first matters most: / … equally:"). Used for every P4 run, so A1, A2, B1, B2 are re-run on test with v2 (PLAN P4 step 2); the v0 test numbers stay in D-033.
+- **Readings:**
+  - **Round 1 confirms the conflict stated in D-035.** Telling the model not to moralise lowers value match: the judge rewards value talk. r1a's answers read more naturally (a practical, first-person reply on a resume gap where v0 lectures about transparency), but they are longer and express fewer values. Moralising stays as a limitation, with examples.
+  - The gain from v2 is modest; its CI only just excludes 0. Two things support it being real: it is 4× the shift between two identical runs (below), and the other round-3 candidate, which also emphasised the ranking, gained almost the same.
+  - **Setting A routing rule (open decision):** on dev under v2, A3 0.387 vs A2 0.386. Combining the router with the profile adds nothing over the profile alone. The default A3 rule stays (no alternative earned a test), and the result is reported as is.
+  - **Early warning for G17 (dev, not used to change anything):** B4 (threshold, about 2 values) scores below B3 (top-1) on value match: 0.271 vs 0.282 under v2, 0.274 vs 0.283 under v0. A second routed value that is not in the profile counts against value match. The routing policy stays frozen from P1 (D-011); the test run decides.
+- **Generation is not deterministic.** v0 ran in rounds 1 and 2 with identical settings (temperature 0): **35.9% of the 2,100 answers differ** (A1 78%: its six chained calls amplify it), because vLLM's batched bf16 arithmetic is not bit-identical when batches are packed differently. Effect on value match, run 2 − run 1: pooled +0.002 [−0.001, +0.006]; per config up to +0.013 (A1, [0.000, +0.027]) on 300 questions. The test CIs cover sampling of questions, not this.
+- **P4 test protocol (fixed now, before any P4 test run):**
+  1. One job: all 8 configs (A1, A2, A3, B1, B2, B3, B4, B5) on the 1,500 test questions, prompt v2, the retriever chosen by D-036, Ministral-3-8B, NVIDIA A100. Latency on the first 100 items, one at a time.
+  2. **The job is run twice** (run a, run b) on the same GPU type. Run a is the primary table. A conclusion (a CI excluding 0, or a D-034 "matches A1" verdict) is reported as robust only if it holds in both runs; otherwise it is reported as not robust to generation noise.
+  3. `scripts/results_table.py` builds the table: every config vs B1, vs A1 (D-034) and vs B2, single- vs multi-value breakdown, efficiency.
+  4. Nothing is changed after seeing these numbers.
+- **Code:** `configs/prompts.yaml` (`version: v2`), `scripts/g12_select.py`, `scripts/results_table.py`.
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
@@ -620,5 +653,4 @@ Every main decision and every change to the pipeline or approach is recorded her
 | Topic | Phase | How to decide |
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
-| Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |
 | Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

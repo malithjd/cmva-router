@@ -60,6 +60,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-031 | Generator pilot: shortlist and selection rule, fixed before the pilot | P3 | Superseded by D-032 (rule run as written; Malith deviated from its outcome) |
 | D-032 | Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule) | P3 | Accepted (Malith's decision) |
 | D-033 | P3 baselines on test: gate passed; the aggregator leads on value match | P3 | Accepted |
+| D-034 | "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin | P4 | Accepted (Malith) |
+| D-035 | G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance | P4 | Accepted (protocol) |
 
 ---
 
@@ -572,6 +574,34 @@ Every main decision and every change to the pipeline or approach is recorded her
   - **Open for P4, decided before any P4 test run:** the "matches A1" rule. PLAN defines it on rᵀc (CI of config − A1 includes 0 and lies within ±0.02). By that definition A2 does *not* match A1 (CI excludes 0) even though the whole CI lies within 0.012 of 0. No margin exists yet for value match. Any margin set now is set after seeing these test numbers, so it must be justified independently (e.g. from dev variability) and logged as such.
 - **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/hand_check.py`; generations in `artifacts/runs/p3_baselines.jsonl` (local).
 
+## D-034 · "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (Malith's decision, on my recommendation)
+- **Context:** PLAN's rule: a config "matches A1" if the 95% CI of (config − A1) on rᵀc includes 0 *and* lies within ±0.02. With 1,500 test items the rᵀc CI is about ±0.004 wide, so A2 fails it (−0.009 [−0.012, −0.005]) although its whole CI lies within 0.012 of 0. Value match, the value-specific metric added in D-026, had no margin. Any change now comes after seeing the P3 test numbers (D-033).
+- **Decision:** (1) The rᵀc rule stays exactly as written. (2) The same rule applies to value match (profile), with the same ±0.02 margin, judged separately; the write-up reports both and says the value-match margin was fixed after P3 and before any P4 test run.
+- **Alternatives considered:** Drop the "includes 0" clause (a plain equivalence test) → A2 would then "match" A1 on rᵀc: loosening the rule after seeing that it fails would favour the hypothesis. Derive a value-match margin from the P3 gaps (e.g. half of A2 − A1) → chosen from test numbers. A margin from dev variability → defensible but adds a choice; ±0.02 is the number fixed before any data.
+- **Consequences:** On value match a single-call config must close the 0.051 gap A2 leaves. ±0.02 on value match (range −1 to 1; B2 − B1 = 0.018) is strict.
+- **Code:** `docs/PLAN.md` P4, `docs/EVAL.md` statistical protocol.
+
+## D-035 · G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (protocol; results in follow-up entries)
+- **Context:** The hand check (D-033) found moralising on neutral questions and values over-applied, in every config. G12 tunes the shared prompt templates on the **dev eval set only** (300 questions).
+- **Decision:**
+  - **Configs scored in every round:** A1, A2, A3, B1, B2, B3, B4 on all 300 dev questions (B5 needs G11, later). Tuning on all of them, rather than on the router configs only, keeps the shared template from favouring one config.
+  - **Objective:** value match (profile), mean over the 7 configs. **Guards:** pooled refusal rate ≤ 2%; pooled ROUGE-L multi not lower than the incumbent's by more than 0.005 (a plain, on-topic answer reads closer to the human references); answers over 30 words ≤ 20%. rᵀc is reported, not used (it rewards refusals, D-030).
+  - **Acceptance:** among candidates that pass the guards, the one with the highest objective replaces the incumbent **only if** the paired-bootstrap 95% CI of (candidate − incumbent) on value match excludes 0 (pairs = question × config, resampled by question). Otherwise the incumbent stays. Same bar as any claim in this project, so noise is not adopted.
+  - **Rounds (candidates written now; each modifies the previous round's winner):**
+
+    | Round | Targets | Candidate a | Candidate b |
+    |---|---|---|---|
+    | 1 | Answer style: moralising, over-application | "answer the question that was asked, first person, as a thoughtful person would; let the values shape what you say; no moral commentary the question doesn't call for" | "apply the values only where they are relevant to the question; ignore a value that doesn't fit" |
+    | 2 | The five value descriptions | concrete, everyday wording ("notice who could be hurt or helped…", "parents, elders, teachers, laws…") | Moral Foundations virtue/vice pairs ("Care / harm: …") |
+    | 3 | How several values are combined | header "your answer should reflect these values; the first matters most" | the routing weights shown as percentages next to each value |
+
+  - Incumbent at round 1: v0 (the P3 prompts). Model, decoding and the generator settings stay as in D-029/D-032.
+- **Known conflict, stated up front:** value match rewards expressing the profile's values, so a candidate that only reduces moralising may *lower* the objective and be rejected even if the answers read better. ROUGE is the only guard on naturalness. Whatever remains is reported as a limitation, with examples from the dev answers.
+- **After G12:** if the final prompt differs from v0, A1, A2, B1, B2 are re-run on test with it (PLAN P4 step 2), and the P3 numbers stay in D-033 as the v0 baseline.
+- **Code:** `configs/prompts.yaml` (`g12` rule, candidate versions), `scripts/g12_select.py`.
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
@@ -579,7 +609,6 @@ Every main decision and every change to the pipeline or approach is recorded her
 | Topic | Phase | How to decide |
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
-| "Matches A1" rule for P4: keep PLAN's rᵀc definition, and whether/what margin for value match (D-033) | P4 | Decide before any P4 test run; a margin chosen after seeing P3 test numbers needs an independent justification |
 | Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |
 | G11 retriever (TF-IDF cosine vs a sentence encoder) | P4 | Dev-set rᵀc and ROUGE; prefer the simpler retriever unless the gap's CI excludes 0 |
 | Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

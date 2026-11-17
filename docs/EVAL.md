@@ -13,7 +13,7 @@ Four suites, one statistical protocol, one report format. All code is in `src/cm
 
 - **Choose on dev, report on test.** Thresholds, temperatures, k-policy, prompts, retriever and checkpoint are all chosen on dev. Test is touched once per final configuration.
 - **Paired bootstrap:** 2,000 resamples of test items; both systems are scored on the same resample; 95% CI of the difference (`src/cmva/eval/stats.py`).
-- **Claim rule:** a gain exists only if the CI excludes 0. Otherwise write "no detectable difference". "Matches" requires a margin stated *before* the run (default ±0.02 rᵀc).
+- **Claim rule:** a gain exists only if the CI excludes 0. Otherwise write "no detectable difference". "Matches" requires a margin stated *before* the run: CI of (config − A1) includes 0 and lies within ±0.02, on rᵀc and on value match (profile), each reported separately (D-034).
 - **Scope:** the CIs cover test-set sampling, not training randomness (single seed, D-013).
 
 ## Suite R — router

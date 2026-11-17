@@ -49,6 +49,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-020 | Data cleaning stays in the notebook | P0 | Accepted |
 | D-021 | Colab loop verified live; GPU selection and CLI guards (follow-up to D-017) | Infra | Accepted |
 | D-022 | Load encoders with fp32 weights (the Hub checkpoint is fp16) | P1/P2 | Accepted |
+| D-023 | Colab jobs survive a dropped connection (run, pack and hold on the VM) | Infra | Accepted |
 
 ---
 
@@ -272,6 +273,15 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Evidence:** `microsoft/deberta-v3-base` is stored in fp16 on the Hub, and transformers ≥ 5 (VM 5.22.1, local 5.23.0) keeps a checkpoint's stored precision by default. Diagnostic on an A100 (`build/colab/diag_amp.py`, one session): a single forward pass is finite in fp16 and bf16 autocast; training with autocast **off** gives NaN at step 2; and `GradScaler` reports "Attempting to unscale FP16 gradients", i.e. the parameters themselves are fp16. Reproduced locally in seconds with a tiny DeBERTa saved in half precision: default load → all parameters `float16`, loss 0.6931 at step 1, `nan` at step 2; with `.float()` → `float32` and finite. Cause of the NaN: AdamW's update on fp16 weights (its ε of 1e-8 is below fp16's smallest value). After the fix the same A100 job trains normally: epoch 1 train 0.5404 / dev soft-BCE 0.4827 (notebook: 0.5421 / 0.4841).
 - **Consequences:** Would have hit P2 as well (same loader). **D-019 revisited:** the MPS run's "NaN from the first logged step" matches this cause, so MPS itself may be innocent; not re-tested on MPS. D-019's rule (train on Colab) stays, for speed. Whether MPS is safe for local rᵀc scoring gets checked in P3 before any local scoring.
 - **Code:** `src/cmva/training.py::load_encoder` (used by `train_encoder`, `Router.from_dir`, `RewardModel.from_dir`), `tests/test_training.py`.
+
+## D-023 · Colab jobs survive a dropped connection (run, pack and hold on the VM)
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted
+- **Context:** After D-022, the router (A100) and reward (A100) jobs were both training when the laptop went to sleep on battery (lid closed, 20:56–22:25 in `pmset -g log`). The CLI's live connection dropped (`RuntimeError: Connection was lost`, then DNS failures), `colab stop` failed for the same reason, and nothing was downloaded: router lost after epoch 3 of 10, reward after epoch 1 of 5. Colab released both VMs by itself about 15 minutes later.
+- **Decision:** A job no longer depends on an unbroken connection. One remote cell runs the script, zips the outputs, writes a done file with the exit code, and then keeps the kernel busy until a "collected" flag appears or `--hold` (default 30 min) passes. Locally, if the connection drops, the tool polls for the done file (up to `--max-wait`, default 6 h), downloads the outputs, uploads the flag, and stops the VM; `colab stop` and the transfers are retried.
+- **Alternatives considered:** Only keep the Mac awake (`caffeinate`) → cannot stop a lid-close sleep or a Wi-Fi drop; used as an extra, not as the fix. Detach the script from the kernel (`nohup`) and poll → an idle kernel is exactly what Colab releases, so the VM could vanish mid-training. Mount Drive and write outputs there → `colab drivemount` needs a person at the terminal each time.
+- **Evidence:** Probe on a CPU session (`build/colab/probe_busy.sh`): with the kernel busy, `colab download` and `colab upload` both work; after killing the local client, the cell kept running (counter 4 → 15 → 21 over 30 s) and `colab status` stayed BUSY. Live test of the new path: a CPU baselines job, local client killed 1 s into the script → tool printed "connection … lost … Reconnecting", collected the outputs 2 min later (test macro-F1 prior 0.422 / TF-IDF 0.529, as expected), stopped the VM, exit 0. Cost of the lost runs: balance 300.00 → 294.29 for everything up to that point. 22 tests in `tests/test_colab_job.py`, including the run cell executed locally (success and failing script) and the lost-connection paths.
+- **Consequences:** A finished job waits at most 30 min for collection, i.e. at most about 3.4 units on an A100, then the VM is released and its outputs are lost; raise `--hold` for a job you cannot afford to repeat. Second finding of the same evening: a second A100 was refused (`503`) while one was running, so parallel jobs use an L4.
+- **Code:** `tools/colab_job.py` (`remote_code_run`, `start_run`, `wait_for_done`, `collect`, `stop_session`), `docs/COLAB.md`.
 
 ---
 

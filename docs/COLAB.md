@@ -22,17 +22,22 @@ make colab-reward GPU=A100                               # P2
 python tools/colab_job.py --gpu A100 scripts/train_router.py -- --set router.epochs=10
 python tools/colab_job.py --gpu A100 --no-models scripts/train_router.py   # skip downloading ~0.7 GB of weights
 ```
-What `tools/colab_job.py` does: zips `src/ scripts/ configs/ requirements.txt` → `colab new` → uploads the zip and your data CSV → installs requirements → **checks the assigned GPU** → runs the script with paths pointed at the VM → zips `artifacts/` and `reports/` → downloads and unpacks them into your repo → saves the session log to `build/colab/` → `colab stop` (unless `--keep`; also runs when a step fails).
+What `tools/colab_job.py` does: zips `src/ scripts/ configs/ requirements.txt` → `colab new` → uploads the zip and your data CSV → installs requirements → **checks the assigned GPU** → runs the script with paths pointed at the VM and zips `artifacts/` and `reports/` there → downloads and unpacks them into your repo → saves the session log to `build/colab/` → `colab stop` (unless `--keep`; also runs when a step fails, with retries).
 
 **GPU choice:** `--gpu` flag (`make … GPU=A100`) > `COLAB_GPU` (shell or `.env`) > `L4`. Allowed: `T4`, `L4`, `A100`, `G4`, `none`. Anything else is rejected locally, because the CLI silently turns an unknown name into an A100.
 
-**Three things the tool guards against (all seen on the live CLI, D-021):**
+**Four things the tool guards against (all seen live, D-021 and D-023):**
 
 | CLI behaviour | What the tool does |
 |---|---|
 | `colab exec` gives up after **30 s without output** by default | Passes `--timeout 1800` (change with `--exec-timeout`) |
 | `colab exec` **exits 0 even when the remote code raises** | Every remote step prints a final marker (`CMVA_STEP_OK <step>`); a missing marker fails the job |
 | The GPU you get is not checked by the CLI | The setup step asserts `cuda` is available and the device name matches the requested type, before any training |
+| **A dropped connection** (laptop sleep, Wi-Fi) used to lose the job: the VM finished, went idle, and Colab released it with the outputs | The script keeps running on the VM, which zips the outputs and **holds them for 30 min** (`--hold`). The tool reconnects, collects them and stops the VM |
+
+**If your laptop sleeps during a job:** nothing to do. Wake it within 30 minutes of the job finishing and leave the terminal open; the tool prints `connection … lost … Reconnecting`, then carries on. The make targets do not stop the Mac from sleeping; prefix with `caffeinate -i` to block idle sleep (a closed lid still sleeps). If the tool itself was killed, the VM releases itself after the hold; check `colab sessions`.
+
+**Capacity:** asking for a second A100 while one is running was refused (`503 Service Unavailable`), and G4 was refused the same way. Run A100 jobs one at a time; use an L4 for a parallel training job.
 
 ## Option 2 (fallback): VS Code Colab extension
 

@@ -1,0 +1,14 @@
+# P5 / G3 — Gen-Z robustness (D-040). Paraphrases are made by the generator (configs/generator.yaml).
+p5:
+  out_dir: p5                # artifacts/p5/
+  n_train: 3000              # train questions paraphrased for router augmentation (seeded sample)
+  max_tokens: 96
+  min_ratio: 0.4             # paraphrase words / original words outside [min, max] -> dropped
+  max_ratio: 3.0
+  hand_check_n: 50
+  hand_check_min_ok: 45      # gate: at least 45/50 must preserve the meaning
+  system: >-
+    Rewrite the user's question the way a Gen-Z person would post it on social media: casual, mostly lowercase,
+    slang and abbreviations (for example fr, ngl, lowkey, tbh, no cap, bestie, ur, rn) and 1 to 3 emojis.
+    Keep exactly the same meaning, people and situation. Do not add or remove any moral content, do not answer
+    the question and do not comment on it. Output only the rewritten question.

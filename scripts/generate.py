@@ -101,6 +101,8 @@ def main(argv=None):
     ap.add_argument("--backend", choices=["vllm", "openai", "mock"], default=None)
     ap.add_argument("--model", default=None, help="generator model id (default: generator.model)")
     ap.add_argument("--prompt-version", default=None, help="one version, or several comma-separated (one file each)")
+    ap.add_argument("--questions", default=None,
+                    help="CSV (Q, Q_text, p_*): send Q_text instead of Q and use these router scores (P5); other items dropped")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     args = ap.parse_args(argv)
     cfg, log = load_config("router", "eval", "generator", "prompts", overrides=args.set), get_logger()
@@ -110,6 +112,12 @@ def main(argv=None):
     assert not unknown, f"unknown config ids: {unknown}"
 
     items, router_cfg = load_items(cfg, args.split, args.limit)
+    if args.questions:
+        p_cols = [f"p_{v}" for v in values]
+        ov = pd.read_csv(resolve(args.questions))[["Q", "Q_text", *p_cols]]
+        items = items.drop(columns=p_cols).merge(ov, on="Q", how="inner", validate="one_to_one")
+        items["Q"] = items.pop("Q_text")
+        log.info(f"--questions: {len(items)} items with replaced text and router scores")
     versions = args.prompt_version.split(",") if args.prompt_version else [None]
     prompt_sets = [PromptSet.from_config(cfg, v) for v in versions]
     model = args.model or gc.get("model")

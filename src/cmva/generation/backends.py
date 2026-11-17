@@ -41,7 +41,7 @@ class MockBackend:
         out = []
         for conv in conversations:
             system = next((m["content"] for m in conv if m["role"] == "system"), "")
-            user = next(m["content"] for m in conv if m["role"] == "user")
+            user = [m["content"] for m in conv if m["role"] == "user"][-1]      # the last turn is the real request
             out.append(Completion(f"[{' '.join(system.split()[:6])}] {user[:60]}", len(system.split()) + len(user.split()), 8, 0.01))
         return out
 

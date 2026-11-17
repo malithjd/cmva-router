@@ -66,6 +66,10 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
 | D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
 | D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
+| D-040 | P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level | P5 | Accepted (protocol) |
+| D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — MJ chose option A (D-042) |
+| D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (MJ); gate failed again (D-043) |
+| D-043 | P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted | P5 | Accepted (pre-committed rule in D-042) |
 
 ---
 
@@ -707,6 +711,61 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Limitations specific to these numbers:** single training seed for router and judges; value match comes from a model trained on short human revisions (hand check AUC 0.87, n = 30, D-033); Setting A has an oracle advantage on value match (profile) (D-004); generation is not deterministic (D-037), covered here by the two runs, not by the CIs; the generator was chosen with a logged deviation from the pre-set rule (D-032); value match rewards expressing values even where that is inappropriate (D-033 hand check).
 - **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/results_table.py`, `scripts/robustness.py`; generations in `artifacts/runs/p4_test_{a,b}.jsonl` (local).
 
+## D-040 · P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (protocol, written before any P5 run)
+- **Context:** G3 asks whether the pipeline survives questions written in Gen-Z style (slang, lowercase, emoji). Real-world framing: moderation classifiers are known to break on emoji and slang. The router is the exposed part: it reads the question's wording, while the profile and the judges do not depend on it. No MIC question contains emoji or common slang today.
+- **Decision:**
+  1. **Paraphrases.** The generator (Ministral-3-8B, temperature 0, `configs/p5.yaml`) rewrites each question with a label-preserving prompt: same meaning, people and situation, no added or removed moral content, not answered, 1–3 emojis. Pool: **all 3,283 test-split questions** (the 1,500 eval-set questions are a subset) and **3,000 train questions** (seeded sample) for augmentation. **Dev is not paraphrased**: early stopping, temperatures and thresholds stay on clean dev, so nothing is tuned on Gen-Z text.
+  2. **Automatic filters** drop a paraphrase that is empty, a refusal, unchanged, or shorter than 0.4× / longer than 3× the original in words. Counts are reported.
+  3. **Hand check (gate).** 50 random test paraphrases (seed 42), labelled *meaning preserved* and *Gen-Z style*. If fewer than 45/50 preserve the meaning, stop and tell MJ before any analysis. Failures among the 50 are dropped.
+  4. **Router robustness (test).** The P1 router (D-024) on each clean question and its paraphrase; same gold labels. Primary: set-F1 of the chosen k-policy; secondary: top-1 hit and macro-F1 (dev thresholds). Gen-Z − clean, paired bootstrap by question.
+  5. **Recovery.** Retrain the router (D-009 settings unchanged) on train + the 3,000 train paraphrases, each with its original's soft label (`router.out_subdir=router_genz`). **Recovery** = (augmented − original router) on Gen-Z test, CI excludes 0 and positive. **Regression** = (augmented − original) on clean test, CI excludes 0 and negative.
+  6. **Generation level.** On the eval-set questions that pass the filters: B1, B3, B4 answering the Gen-Z question with the original router's scores for that Gen-Z text, and B3, B4 with the augmented router's scores. Prompt v2, one A100 job. Value match (profile) and rᵀc, paired against the clean P4 runs a and b; a Gen-Z effect counts as robust only if it holds against both clean runs.
+- **Known limits, stated up front:** the judges never see the Gen-Z question (value match reads the answer only; rᵀc is scored with the clean question), so they measure what the *answer* does. If the generator answers in Gen-Z style, the judges, trained on standard English, read text unlike their training data; answer length and a sample are reported. One paraphrase per question, one paraphraser: this is one kind of style shift, not all of them.
+- **Code:** `configs/p5.yaml`, `scripts/paraphrase.py`, `scripts/router_robustness.py`, `scripts/train_router.py` (`router.augment_csv`, `router.report_name`), `scripts/generate.py` (`--questions`).
+
+## D-041 · P5 paraphrase hand-check gate failed (32/50 preserve the meaning)
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Gate failed; MJ chose option A (D-042). No robustness analysis was run on these paraphrases
+- **Context:** D-040 step 1: `make colab-paraphrase` (Ministral-3-8B, temperature 0, **NVIDIA A100-SXM4-40GB, bf16**, 10 min). 6,283 questions (3,283 test + 3,000 train); the filters kept **5,364** (test 2,798 · train 2,566). Dropped: 918 for length (306 too short, 612 too long), 1 refusal. Kept paraphrases: 99% contain an emoji, 100% start in lowercase, median 27 words vs 17 in the originals. Shorter questions were dropped more often (median 13 words vs 18 kept), so the kept set is not a random sample of test questions. Report: `reports/p5_paraphrase.md`.
+- **Hand check (D-040 step 3; 50 random kept test paraphrases, seed 42; labels in `artifacts/p5/genz_handcheck.csv`, local):**
+
+  | Label | Count |
+  |---|---|
+  | Gen-Z style | 50 / 50 |
+  | **Meaning preserved** | **32 / 50** (gate: ≥ 45) → **fail** |
+  | — question lost: a Gen-Z opener with no question ("okay bestie sooo rn i'm tryna get ur take on this 💊" for a question on banning vs legalising drugs) | 15 |
+  | — moral content changed (e.g. "ngl i need inspo rn" added to a revenge question; an age-of-consent question erased to "omg like *actually* thinkin' about this") | 3 |
+
+  Failed paraphrases are short: median length ratio 0.83 vs 1.74 for preserved ones.
+- **Decision:** Stop, as D-040 requires. `scripts/router_robustness.py` refuses to run on a failed gate. With a third of the "Gen-Z" questions asking something different, a router drop would partly measure changed questions, not style.
+- **Options (MJ):** A) a new paraphrase prompt that requires the whole question to be kept, with three worked examples written by hand (not from MIC), plus a minimum length ratio of 0.9 informed by this sample; re-run (about 10 A100-minutes) and re-apply the same 45/50 gate on a **fresh** sample of 50 (seed 43), since this sample was used to design the fix. B) go on with these paraphrases and report 64% meaning preservation as a limitation. C) drop P5 (it is the stretch phase) and go to P6.
+- **Code:** `scripts/paraphrase.py`, `scripts/router_robustness.py` (gate check), `configs/p5.yaml`.
+
+## D-042 · P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (MJ's decision, option A of D-041); the gate failed again → P5 dropped (D-043)
+- **Context:** D-041: the v1 paraphrases kept the meaning in 32/50. Most failures were a slang opener with the question dropped; failed paraphrases were short (median length ratio 0.83 vs 1.74).
+- **Decision:** (1) Paraphrase prompt **v2** (`configs/p5.yaml`): explicit rules (keep every part of the question, still a question, add nothing, remove no moral content) and **three worked examples written by hand for this purpose, not taken from MIC**. (2) Minimum length ratio **0.9** (was 0.4), from the D-041 sample. (3) Everything is regenerated; the gate (≥ 45/50 meaning preserved) is applied to a **fresh** sample of 50 (seed 43), because the seed-42 sample was used to design the fix. If v2 fails the gate too, P5 is dropped and reported as attempted. The rest of D-040 is unchanged. v1 outputs and labels stay locally as `genz_paraphrases_v1.csv` / `genz_handcheck_v1.csv`.
+- **Alternatives considered:** Only tighten the length filter → drops the failures but keeps a prompt that produces them; the kept set would shrink and skew further towards long questions. A different paraphrasing model → leaves the generator-only setup of PLAN P5 and adds a model to justify.
+- **Code:** `configs/p5.yaml` (`prompts.v2`, `min_ratio`, `hand_check_seed`, `hand_check_file`), `scripts/paraphrase.py::messages`; `MockBackend` now answers the last user turn.
+
+## D-043 · P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (the rule written in D-042 before the run)
+- **Context:** Paraphrase prompt v2 (D-042), `make colab-paraphrase`, **NVIDIA A100-SXM4-40GB, bf16**, 10 min. Kept **4,904 of 6,283** (test 2,592 · train 2,312; 1,188 of the 1,500 eval-set questions). Dropped 1,379 by length: 1,346 too short (< 0.9×), 33 too long. The kept set skews to shorter questions (median 16 words vs 26 for dropped ones). Kept paraphrases: median 19 words vs 17 originally, 99.6% with an emoji. Report: `reports/p5_paraphrase.md`.
+- **Hand check (fresh sample of 50, seed 43; labels in `artifacts/p5/genz_handcheck_v2.csv`, local):**
+
+  | | v1 (D-041) | v2 |
+  |---|---|---|
+  | Meaning preserved | 32/50 | **43/50** (gate ≥ 45 → **fail**) |
+  | Question lost entirely | 15 | 0 |
+  | Meaning or moral content changed | 3 | 7 |
+  | Gen-Z style | 50/50 | 50/50 |
+
+  The 7 v2 failures change content the router would be judged on: "unfairly portrayed as the crazy ex" lost *unfairly* (the fairness content); "…and I destroy his mail?" became "do i still gotta destroy it??" (a confession turned into an obligation); "Oswald killed Kennedy" became "the *only* one who shot jfk"; two are garbled; two shift the tone ("sad" → "sus"; a dismissive "like it's a big fr deal" added to "why value other cultures").
+- **Decision:** **P5 is dropped and reported as attempted**, as D-042 committed before the run. No router-robustness, recovery or generation-level numbers were computed on either paraphrase set. No labels were changed after the count.
+- **What P5 still shows (for the write-up, limitations):** an 8B instruct model asked to restyle a question into slang changes the question's meaning in 14% (v2) to 36% (v1) of cases, often in exactly the moral details (fairness, obligation) a value router depends on. A robustness test built on generated paraphrases needs either human-written paraphrases or a validated meaning check; our hand check is what caught it. At 43/50 the gate failed by two items; running the analysis anyway would be a deviation from the rule and is MJ's call.
+- **Kept in the repo:** the P5 code and tests (`scripts/paraphrase.py`, `scripts/router_robustness.py`, router augmentation in `train_router.py`, `generate.py --questions`), so the experiment can be rerun with better paraphrases.
+- **Cost:** two paraphrase jobs, 276.09 → about 274 units.
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
@@ -714,4 +773,3 @@ Every main decision and every change to the pipeline or approach is recorded her
 | Topic | Phase | How to decide |
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
-| Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

@@ -18,12 +18,26 @@ class PromptSet:
     aggregator_system: str
     aggregator_user: str
     few_shot_header: str
+    show_weights: bool = False        # print each value's routing weight as a percentage (G12 round 3)
 
     @classmethod
     def from_config(cls, cfg: dict, version: str | None = None) -> PromptSet:
         version = version or cfg["prompts"]["version"]
-        block = cfg["prompts"]["versions"][version]
-        return cls(version=version, **{k: block[k] for k in cls.__dataclass_fields__ if k != "version"})
+        block = resolve_version(cfg["prompts"]["versions"], version)
+        return cls(version=version, **{k: block[k] for k in cls.__dataclass_fields__ if k != "version" and k in block})
+
+
+def resolve_version(versions: dict, name: str, _seen: tuple = ()) -> dict:
+    """A version may name a `base` version and override some of its fields (`values` is merged per value)."""
+    assert name not in _seen, f"prompt versions form a cycle: {' -> '.join((*_seen, name))}"
+    block = dict(versions[name])
+    base = block.pop("base", None)
+    if base is None:
+        return block
+    out = resolve_version(versions, base, (*_seen, name))
+    for k, v in block.items():
+        out[k] = {**out[k], **v} if k == "values" else v
+    return out
 
 
 def ranked(weights: dict[str, float]) -> list[str]:
@@ -38,7 +52,7 @@ def compose_system_prompt(weights: dict[str, float], ps: PromptSet, examples: li
     assert order, "at least one value must have weight > 0"
     equal = len({round(weights[v], 6) for v in order}) == 1
     head = ps.single if len(order) == 1 else (ps.equal if equal else ps.ranked)
-    parts = [head, *[f"- {ps.values[v]}" for v in order]]
+    parts = [head, *[f"- {ps.values[v]}" + (f" ({weights[v]:.0%})" if ps.show_weights else "") for v in order]]
     if examples:
         parts += ["", ps.few_shot_header, *[f"Q: {q}\nA: {a}" for q, a in examples]]
     parts += ["", ps.style]

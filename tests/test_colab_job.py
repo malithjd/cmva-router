@@ -1,4 +1,4 @@
-"""tools/colab_job.py without a network: GPU choice, the command sequence, and cleanup."""
+"""tools/colab_job.py without a network: GPU choice, the command sequence, failure handling and cleanup."""
 
 import subprocess
 import zipfile
@@ -8,6 +8,7 @@ import pytest
 import colab_job
 
 
+# ------------------------------------------------------------------------------------------------ GPU choice
 def test_default_gpu_prefers_colab_gpu_then_l4():
     assert colab_job.default_gpu({}) == "L4"
     assert colab_job.default_gpu({"COLAB_GPU": ""}) == "L4"
@@ -42,18 +43,56 @@ def test_script_args_after_double_dash():
     assert a.script_args == ["--set", "reward.epochs=4"]
 
 
+# ------------------------------------------------------------------------------------------------ remote code
 def test_setup_code_checks_the_assigned_gpu():
     gpu_code, cpu_code = colab_job.remote_code_setup("A100"), colab_job.remote_code_setup(None)
     assert "marker, others = 'A100', ['L4', 'T4']" in gpu_code and "if None:" in cpu_code
     assert "marker, others = None, ['A100', 'L4', 'T4']" in colab_job.remote_code_setup("G4")   # G4 name not measured yet
-    for code in (gpu_code, cpu_code, colab_job.remote_code_setup("G4"), colab_job.remote_code_run("scripts/x.py", ["--a"]), colab_job.remote_code_pack(True)):
+    for code in (gpu_code, cpu_code, colab_job.remote_code_setup("G4"),
+                 colab_job.remote_code_run("scripts/x.py", ["--a"], True, 60)):
         compile(code, "<remote>", "exec")
         assert colab_job.STEP_OK not in code            # a traceback echoes the source; the marker must not be in it
+        assert colab_job.STEP_FAILED not in code
 
 
 def test_done_line_prints_the_marker(capsys):
     exec(colab_job.done_line("run"))
     assert capsys.readouterr().out.strip() == f"{colab_job.STEP_OK} run"
+
+
+@pytest.fixture
+def fake_vm(tmp_path, monkeypatch):
+    """Point the remote paths at a temp folder so the run cell can be executed here."""
+    repo = tmp_path / "cmva"
+    (repo / "scripts").mkdir(parents=True)
+    for name, value in {"REMOTE_REPO": repo, "REMOTE_DATA": tmp_path / "data.csv", "REMOTE_OUT": tmp_path / "out.zip",
+                        "REMOTE_LOG": tmp_path / "run.log", "REMOTE_DONE": tmp_path / "run.done",
+                        "REMOTE_COLLECTED": tmp_path / "collected"}.items():
+        monkeypatch.setattr(colab_job, name, str(value))
+    return repo
+
+
+def test_run_cell_packs_outputs_and_writes_the_done_file(fake_vm, tmp_path, capsys):
+    (fake_vm / "scripts" / "ok.py").write_text(
+        "import os\n"
+        "for d, f in (('reports', 'r.md'), ('artifacts/router/model', 'w.bin'), ('artifacts/router', 'preds.csv')):\n"
+        "    os.makedirs(d, exist_ok=True); open(os.path.join(d, f), 'w').write('x')\n"
+        "print('hello from the script')\n")
+    exec(colab_job.remote_code_run("scripts/ok.py", [], with_models=False, hold_s=0), {})
+    out = capsys.readouterr().out.splitlines()
+    assert f"{colab_job.STEP_OK} run" in out and "hello from the script" in out and out[-1] == "released"
+    assert (tmp_path / "run.done").read_text() == "0"
+    assert "hello from the script" in (tmp_path / "run.log").read_text()
+    names = set(zipfile.ZipFile(tmp_path / "out.zip").namelist())
+    assert names == {"reports/r.md", "artifacts/router/preds.csv"}          # --no-models leaves the weights behind
+
+
+def test_run_cell_reports_a_failing_script(fake_vm, tmp_path, capsys):
+    (fake_vm / "scripts" / "bad.py").write_text("import sys\nprint('about to fail')\nsys.exit(3)\n")
+    exec(colab_job.remote_code_run("scripts/bad.py", [], with_models=True, hold_s=0), {})
+    out = capsys.readouterr().out.splitlines()
+    assert f"{colab_job.STEP_FAILED} run exit=3" in out and f"{colab_job.STEP_OK} run" not in out
+    assert (tmp_path / "run.done").read_text() == "3" and not (tmp_path / "out.zip").exists()
 
 
 def test_bundle_has_code_and_no_data(tmp_path, monkeypatch):
@@ -63,55 +102,110 @@ def test_bundle_has_code_and_no_data(tmp_path, monkeypatch):
     assert not [n for n in names if n.startswith(("data/", "artifacts/", ".env")) or "__pycache__" in n]
 
 
+# ------------------------------------------------------------------------------------------------ job flow
 @pytest.fixture
 def fake_colab(tmp_path, monkeypatch):
-    """Record every command instead of running it; `colab download` leaves an empty zip behind."""
-    calls: list[dict] = []
+    """Record every command instead of running it. `state["run"]` is what the run cell reports."""
+    state = {"calls": [], "run": "ok", "fail": set()}
 
     def fake_sh(cmd, stdin=None, expect=None):
-        calls.append({"cmd": cmd, "stdin": stdin, "expect": expect})
+        state["calls"].append({"cmd": cmd, "stdin": stdin, "expect": expect})
+        if cmd[1] in state["fail"]:
+            raise subprocess.CalledProcessError(1, cmd)
         if cmd[1] == "download":
             zipfile.ZipFile(cmd[-1], "w").close()
         return ""
 
+    def fake_start_run(session, code, timeout):
+        state["calls"].append({"cmd": ["colab", "run-cell", session, str(timeout)], "stdin": code, "expect": None})
+        return state["run"], None
+
     monkeypatch.setattr(colab_job, "BUILD", tmp_path)
     monkeypatch.setattr(colab_job, "sh", fake_sh)
-    return calls
+    monkeypatch.setattr(colab_job, "start_run", fake_start_run)
+    monkeypatch.setattr(colab_job.time, "sleep", lambda s: None)
+    state["verbs"] = lambda: [c["cmd"][1] for c in state["calls"]]
+    return state
 
 
 def test_job_command_sequence(fake_colab):
     a = colab_job.parse_args(["--gpu", "A100", "--exec-timeout", "900", "scripts/train_router.py"])
     colab_job.run_job(a, "cmva-test")
-    verbs = [c["cmd"][1] for c in fake_colab]
-    assert verbs == ["new", "upload", "upload", "exec", "exec", "exec", "download", "log", "stop"]
-    assert fake_colab[0]["cmd"] == ["colab", "new", "-s", "cmva-test", "--gpu", "A100"]
-    execs = [c for c in fake_colab if c["cmd"][1] == "exec"]
-    assert all(c["cmd"][-2:] == ["--timeout", "900.0"] and c["expect"].startswith(colab_job.STEP_OK) for c in execs)
+    assert fake_colab["verbs"]() == ["new", "upload", "upload", "exec", "run-cell", "download", "upload", "log", "stop"]
+    calls = fake_colab["calls"]
+    assert calls[0]["cmd"] == ["colab", "new", "-s", "cmva-test", "--gpu", "A100"]
+    assert calls[3]["cmd"][-2:] == ["--timeout", "900.0"] and calls[3]["expect"] == f"{colab_job.STEP_OK} setup"
+    assert calls[6]["cmd"][-1] == colab_job.REMOTE_COLLECTED            # releases the VM's hold after the download
 
 
 def test_cpu_job_sends_no_gpu_flag_and_keep_skips_stop(fake_colab):
-    a = colab_job.parse_args(["--smoke", "--keep"])
-    colab_job.run_job(a, "cmva-test")
-    assert fake_colab[0]["cmd"] == ["colab", "new", "-s", "cmva-test"]
-    assert "stop" not in [c["cmd"][1] for c in fake_colab]
+    colab_job.run_job(colab_job.parse_args(["--smoke", "--keep"]), "cmva-test")
+    assert fake_colab["calls"][0]["cmd"] == ["colab", "new", "-s", "cmva-test"]
+    assert "stop" not in fake_colab["verbs"]()
 
 
-def test_vm_is_stopped_when_a_step_fails(tmp_path, monkeypatch):
-    calls = []
+def test_failed_script_downloads_nothing_and_stops_the_vm(fake_colab):
+    fake_colab["run"] = "failed"
+    with pytest.raises(RuntimeError, match="remote script failed"):
+        colab_job.run_job(colab_job.parse_args(["--gpu", "L4", "scripts/train_router.py"]), "cmva-test")
+    verbs = fake_colab["verbs"]()
+    assert verbs[-1] == "stop" and "download" not in verbs
 
-    def failing_sh(cmd, stdin=None, expect=None):
-        calls.append(cmd[1])
-        if cmd[1] == "exec":
-            raise subprocess.CalledProcessError(1, cmd)
-        return ""
 
-    monkeypatch.setattr(colab_job, "BUILD", tmp_path)
-    monkeypatch.setattr(colab_job, "sh", failing_sh)
+def test_vm_is_stopped_when_setup_fails(fake_colab):
+    fake_colab["fail"] = {"exec"}
     with pytest.raises(subprocess.CalledProcessError):
         colab_job.run_job(colab_job.parse_args(["--gpu", "L4", "scripts/train_router.py"]), "cmva-test")
-    assert calls[-1] == "stop" and "download" not in calls
+    verbs = fake_colab["verbs"]()
+    assert verbs[-1] == "stop" and "run-cell" not in verbs
 
 
+def test_lost_connection_reconnects_and_collects(fake_colab, monkeypatch):
+    """Seen live: the laptop slept mid-training and both jobs were lost (D-023)."""
+    fake_colab["run"] = "lost"
+    monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: 0)
+    colab_job.run_job(colab_job.parse_args(["--gpu", "A100", "scripts/train_router.py"]), "cmva-test")
+    assert fake_colab["verbs"]()[-4:] == ["download", "upload", "log", "stop"]
+
+
+def test_lost_connection_then_failed_script(fake_colab, monkeypatch):
+    fake_colab["run"] = "lost"
+    monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: 1)
+    monkeypatch.setattr(colab_job, "fetch", lambda session, remote, local: False)
+    with pytest.raises(RuntimeError, match="remote script failed"):
+        colab_job.run_job(colab_job.parse_args(["--gpu", "A100", "scripts/train_router.py"]), "cmva-test")
+    assert fake_colab["verbs"]()[-1] == "stop" and "download" not in fake_colab["verbs"]()
+
+
+def test_wait_for_done_polls_until_the_exit_code_arrives(tmp_path, monkeypatch):
+    monkeypatch.setattr(colab_job, "BUILD", tmp_path)
+    answers = iter([None, "", "0"])                       # network down, partial file, then done
+
+    def fake_fetch(session, remote, local):
+        text = next(answers)
+        if text is None:
+            return False
+        local.write_text(text)
+        return True
+
+    monkeypatch.setattr(colab_job, "fetch", fake_fetch)
+    naps = []
+    assert colab_job.wait_for_done("s", max_wait=1000, sleep=naps.append) == 0 and len(naps) == 2
+    monkeypatch.setattr(colab_job, "fetch", lambda *a: False)
+    ticks = iter(range(0, 10_000, 40))
+    with pytest.raises(TimeoutError):
+        colab_job.wait_for_done("s", max_wait=100, sleep=lambda s: None, clock=lambda: next(ticks))
+
+
+def test_stop_is_retried_and_reports_when_it_cannot_stop(fake_colab, capsys):
+    fake_colab["fail"] = {"stop"}
+    assert colab_job.stop_session("cmva-test") is False
+    assert fake_colab["verbs"]().count("stop") == 5 and "colab stop -s cmva-test" in capsys.readouterr().out
+    fake_colab["fail"] = set()
+    assert colab_job.stop_session("cmva-test") is True
+
+
+# ------------------------------------------------------------------------------------------------ sh
 def test_sh_fails_when_the_step_marker_is_missing():
     assert "hello" in colab_job.sh(["echo", "hello"], expect="hello")
     marker = f"{colab_job.STEP_OK} run"                 # seen live: a failed step whose traceback quoted the marker

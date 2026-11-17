@@ -22,6 +22,10 @@ generator:
     B3_router_top1: {setting: B, calls: 1}
     B4_router_g17: {setting: B, calls: 1}
     B5_router_g17_rag: {setting: B, calls: 1}
+  rag:                      # G11 / B5: few-shot examples from the train split (src/cmva/generation/retrieval.py)
+    k: 3
+    ngram_range: [1, 2]
+    min_df: 2
   pilot:                    # generator selection rule (D-031), fixed before the pilot; dev only
     runs: [qwen, gemma, ministral]       # artifacts/runs/pilot_<run>_<version>.jsonl
     versions: [v0, v1]

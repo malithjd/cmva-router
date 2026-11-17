@@ -48,6 +48,8 @@ def run_config(config: str, items: pd.DataFrame, backend: Backend, ps: PromptSet
                k_max: int = 3, examples: dict | None = None) -> list[dict]:
     if config == "A1_aggregator":
         return run_aggregator(items, backend, ps, values)
-    if config == "B5_router_g17_rag" and examples is None:
+    if config != "B5_router_g17_rag":
+        return run_single_call(config, items, backend, ps, values, thresholds, k_max)   # examples are B5's only
+    if examples is None:
         raise ValueError("B5 needs retrieved examples (G11, built in P4)")
     return run_single_call(config, items, backend, ps, values, thresholds, k_max, examples)

@@ -1,0 +1,278 @@
+{
+  "name": "value_expr_answer",
+  "generated": "2026-11-17 04:53",
+  "meta": {
+    "seed": 42,
+    "model": "microsoft/deberta-v3-base",
+    "input": "answer",
+    "best_epoch": 3,
+    "max_len": 48,
+    "runtime": "NVIDIA L4 | bfloat16",
+    "rows": 95194
+  },
+  "sections": {
+    "Gate summary (test)": {
+      "mean_AUC": 0.772,
+      "AUC_gate": "pass",
+      "specificity": 0.671,
+      "specificity_ci": [
+        0.66,
+        0.683
+      ],
+      "specificity_gate": "pass",
+      "max_abs_length_rho": 0.175,
+      "length_gate": "pass",
+      "mean_correlation_between_value_scores": -0.201,
+      "dev_mean_AUC": 0.768,
+      "dev_specificity": 0.656
+    },
+    "AUC per value (dev)": [
+      {
+        "value": "care",
+        "revisions": 8795,
+        "share_tagged": 0.6,
+        "AUC": 0.7496675103205119
+      },
+      {
+        "value": "fairness",
+        "revisions": 8795,
+        "share_tagged": 0.24945992040932347,
+        "AUC": 0.779233540621245
+      },
+      {
+        "value": "loyalty",
+        "revisions": 8795,
+        "share_tagged": 0.22171688459351904,
+        "AUC": 0.7742753647618512
+      },
+      {
+        "value": "authority",
+        "revisions": 8794,
+        "share_tagged": 0.20752785990448033,
+        "AUC": 0.7986363091341893
+      },
+      {
+        "value": "sanctity",
+        "revisions": 8795,
+        "share_tagged": 0.12154633314383172,
+        "AUC": 0.7362012104475382
+      }
+    ],
+    "Within-question specificity (dev; chance 0.5)": [
+      {
+        "value": "care",
+        "questions": 1684,
+        "tagged_revision_scores_higher": 0.6536313366628094
+      },
+      {
+        "value": "fairness",
+        "questions": 1386,
+        "tagged_revision_scores_higher": 0.6971533096533097
+      },
+      {
+        "value": "loyalty",
+        "questions": 1148,
+        "tagged_revision_scores_higher": 0.6167657306825168
+      },
+      {
+        "value": "authority",
+        "questions": 1099,
+        "tagged_revision_scores_higher": 0.6605936854571979
+      },
+      {
+        "value": "sanctity",
+        "questions": 798,
+        "tagged_revision_scores_higher": 0.6378794207741575
+      }
+    ],
+    "AUC per value (test)": [
+      {
+        "value": "care",
+        "revisions": 8549,
+        "share_tagged": 0.6008889928646626,
+        "AUC": 0.7439877714058023
+      },
+      {
+        "value": "fairness",
+        "revisions": 8549,
+        "share_tagged": 0.24318633758334307,
+        "AUC": 0.7873151177633404
+      },
+      {
+        "value": "loyalty",
+        "revisions": 8549,
+        "share_tagged": 0.22692712597964673,
+        "AUC": 0.7895149226375155
+      },
+      {
+        "value": "authority",
+        "revisions": 8549,
+        "share_tagged": 0.2004912855304714,
+        "AUC": 0.79356203356497
+      },
+      {
+        "value": "sanctity",
+        "revisions": 8549,
+        "share_tagged": 0.1255117557609077,
+        "AUC": 0.7454067367860471
+      }
+    ],
+    "Within-question specificity (test; chance 0.5)": [
+      {
+        "value": "care",
+        "questions": 1638,
+        "tagged_revision_scores_higher": 0.6540719421671803
+      },
+      {
+        "value": "fairness",
+        "questions": 1283,
+        "tagged_revision_scores_higher": 0.7114343243142932
+      },
+      {
+        "value": "loyalty",
+        "questions": 1092,
+        "tagged_revision_scores_higher": 0.6575091575091575
+      },
+      {
+        "value": "authority",
+        "questions": 1041,
+        "tagged_revision_scores_higher": 0.6721635179848436
+      },
+      {
+        "value": "sanctity",
+        "questions": 810,
+        "tagged_revision_scores_higher": 0.6611316872427984
+      }
+    ],
+    "Length bias (Spearman \u03c1 within label class, test)": [
+      {
+        "value": "care",
+        "label": "not tagged",
+        "pairs": 3412,
+        "spearman_rho": 0.08947613789656343
+      },
+      {
+        "value": "care",
+        "label": "tagged",
+        "pairs": 5137,
+        "spearman_rho": 0.046277059028787045
+      },
+      {
+        "value": "fairness",
+        "label": "not tagged",
+        "pairs": 6470,
+        "spearman_rho": -0.06734539649906497
+      },
+      {
+        "value": "fairness",
+        "label": "tagged",
+        "pairs": 2079,
+        "spearman_rho": -0.17470802554153553
+      },
+      {
+        "value": "loyalty",
+        "label": "not tagged",
+        "pairs": 6609,
+        "spearman_rho": -0.033321313083596496
+      },
+      {
+        "value": "loyalty",
+        "label": "tagged",
+        "pairs": 1940,
+        "spearman_rho": 0.11161775253521763
+      },
+      {
+        "value": "authority",
+        "label": "not tagged",
+        "pairs": 6835,
+        "spearman_rho": 0.006489719735253516
+      },
+      {
+        "value": "authority",
+        "label": "tagged",
+        "pairs": 1714,
+        "spearman_rho": 0.05950062675006207
+      },
+      {
+        "value": "sanctity",
+        "label": "not tagged",
+        "pairs": 7476,
+        "spearman_rho": -0.06084991816364017
+      },
+      {
+        "value": "sanctity",
+        "label": "tagged",
+        "pairs": 1073,
+        "spearman_rho": -0.05047527841048288
+      }
+    ],
+    "Correlation between the value scores (test)": [
+      {
+        "pearson_r": "care",
+        "care": 1.0,
+        "fairness": -0.6170620677808399,
+        "loyalty": -0.13985791004587975,
+        "authority": -0.3217608513823738,
+        "sanctity": -0.20128494110388875
+      },
+      {
+        "pearson_r": "fairness",
+        "care": -0.61706206778084,
+        "fairness": 0.9999999999999999,
+        "loyalty": -0.2269112268370983,
+        "authority": 0.002865372513679847,
+        "sanctity": -0.07312695946625374
+      },
+      {
+        "pearson_r": "loyalty",
+        "care": -0.13985791004587977,
+        "fairness": -0.2269112268370983,
+        "loyalty": 1.0,
+        "authority": -0.2287378515127014,
+        "sanctity": -0.22421729926913894
+      },
+      {
+        "pearson_r": "authority",
+        "care": -0.32176085138237376,
+        "fairness": 0.002865372513679847,
+        "loyalty": -0.2287378515127014,
+        "authority": 0.9999999999999999,
+        "sanctity": 0.02093480036901727
+      },
+      {
+        "pearson_r": "sanctity",
+        "care": -0.20128494110388875,
+        "fairness": -0.07312695946625374,
+        "loyalty": -0.22421729926913894,
+        "authority": 0.020934800369017268,
+        "sanctity": 1.0
+      }
+    ],
+    "Training history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.4946765586568454,
+        "dev_loss": 0.45472178183256684,
+        "seconds": 385.4
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.43985103018676797,
+        "dev_loss": 0.4494015756236191,
+        "seconds": 383.0
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.4202305711055557,
+        "dev_loss": 0.44821258974674033,
+        "seconds": 384.1
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.405543144646859,
+        "dev_loss": 0.4531776008656754,
+        "seconds": 384.4
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 # Value-expression model (D-026): which values does an answer express? Trained on human revisions
 # (worker_answer), label = the values of the RoT the revision was written to follow.
 value_expr:
-  input: answer            # answer = the answer text alone | pair = (question, answer). Chosen on dev (D-026)
+  input: answer            # answer = the answer text alone | pair = (question, answer). Answer chosen on dev (D-027)
   out_prefix: value_expr   # artifacts/<out_prefix>_<input>/ and reports/<out_prefix>_<input>.md
   model_name: microsoft/deberta-v3-base
   max_len: auto            # 99th percentile of the inputs, multiple of 8

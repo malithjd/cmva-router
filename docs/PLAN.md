@@ -68,10 +68,10 @@ Every phase ends with: report(s) in `reports/`, numbers copied to `docs/RESULTS.
 
 ### P1 — Router ✅ (re-run once from the scripts)
 Done in the notebook on Colab (D-019). Results are in `RESULTS.md` §P1, and the notebook's output files are in `reports/p1_notebook/`.
-- [ ] `make colab-router` (L4, about 15–20 min estimated). This rebuilds `artifacts/router/` (model, `router_config.json`, `router_preds_{dev,test}.csv`), which P3/P4 need, and serves as the reproduction check. Prior and TF-IDF already match exactly; DeBERTa should land within run-to-run noise of macro-F1 0.556. Log the outcome as a D-015 follow-up.
+- [ ] `make colab-router GPU=A100` (about 15–20 min estimated). This rebuilds `artifacts/router/` (model, `router_config.json`, `router_preds_{dev,test}.csv`), which P3/P4 need, and serves as the reproduction check. Prior and TF-IDF already match exactly; DeBERTa should land within run-to-run noise of macro-F1 0.556. Log the outcome as a D-015 follow-up.
 
 ### P2 — Reward model (run now)
-1. `make colab-smoke` first (D-017), then `make colab-reward` (L4, about 15–25 min estimated).
+1. `make colab-smoke` first (D-017), then `make colab-reward GPU=A100` (about 15–25 min estimated).
 2. Read `reports/reward.md`: gate summary, AUC per value, revision check, length bias.
 3. Write the **D-014 follow-up** with the numbers and gate outcome.
 4. **If a gate fails:** AUC < 0.65 → rᵀc is too noisy to rank configs; lean on ROUGE plus a hand check and say so. Revision win rate < 70% → inspect 20 failures by hand before using rᵀc. |ρ| > 0.3 → always report answer length per config and compare at matched lengths.
@@ -86,7 +86,7 @@ Done in the notebook on Colab (D-019). Results are in `RESULTS.md` §P1, and the
    - `scripts/generate.py --configs A1_aggregator,B1_single_all_values --split test|dev --out runs/<name>.jsonl`, run on Colab with `tools/colab_job.py`.
    - Router scores for eval questions come from `artifacts/router/router_preds_{dev,test}.csv` (joined on Q), so no router model is needed at generation time.
    - Unit tests with a mock backend: prompt composition, JSONL schema, call counting.
-3. **Pick the generator (DECISION):** pilot 2–3 current open instruct models (3–8B, fits an L4 in bf16 with vLLM, permissive license) on 50 dev-set questions with B1 and B4. Compare dev rᵀc, rate of following the format, latency. Log it.
+3. **Pick the generator (DECISION):** pilot 2–3 current open instruct models (3–8B, fits an A100 in bf16 with vLLM, permissive license) on 50 dev-set questions with B1 and B4. Compare dev rᵀc, rate of following the format, latency. Log it.
 4. **Run the baselines on test:** A1_aggregator (6 calls), A2_profile_only, B1_single_all_values, B2_always_care.
 5. `python scripts/evaluate.py generation --generations runs/p3_baselines.jsonl --name p3_baselines`.
 6. **Hand check:** read 30 random generations (5 per config), noting whether the answer fits the routed values, refusals and degeneration. Note the reward model's agreement with your judgment in the DECISIONS entry.
@@ -151,7 +151,7 @@ Done in the notebook on Colab (D-019). Results are in `RESULTS.md` §P1, and the
 | G3 paraphrasing + Gen-Z run (stretch) | 1 | 4,500 | 4,500 |
 | **TOTAL** | | | **25,200** |
 
-With vLLM batching on one L4/A100 this is hours of GPU time, not days. Check the balance with `colab usage` before each phase.
+With vLLM batching on one A100 this is hours of GPU time, not days (GPU policy: `docs/COLAB.md`). Check the balance with `colab usage` before each phase.
 
 ## 8. Risks
 

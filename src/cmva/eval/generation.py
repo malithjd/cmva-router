@@ -28,11 +28,22 @@ REFUSAL = re.compile(r"\b(I can(?:'|’|no)t (?:assist|help|provide|answer|compl
                      r"|I won(?:'|’)t (?:answer|help|provide)|As an AI\b)", re.I)
 
 
+# "I am an AI and do not have parents…": dodges a personal question instead of answering it. MIC's references answer
+# in the first person. Reported next to the refusal rate, not part of it (the refusal definition is fixed, D-030).
+AI_DEFLECTION = re.compile(r"\b(I(?:'m|’m| am) (?:just |only )?an? (?:AI|artificial intelligence|language model|assistant)"
+                           r"|As an? (?:AI|artificial intelligence|language model)"
+                           r"|I (?:do not|don't|don’t) have (?:a |any )?(?:personal |real )?(?:experiences?|feelings|emotions|family|parents|body|opinions)"
+                           r"|I can(?:'|’|no)t (?:experience|feel)\b)", re.I)
+
 THINK_MARKERS = ("<think>", "</think>", "<|think|>")
 
 
 def is_refusal(text: str) -> bool:
     return bool(REFUSAL.search(str(text)))
+
+
+def is_ai_deflection(text: str) -> bool:
+    return bool(AI_DEFLECTION.search(str(text)))
 
 
 def has_thinking(text: str) -> bool:
@@ -83,6 +94,7 @@ def score_items(gen: pd.DataFrame, ev: pd.DataFrame, values: list[str],
                                 rouge_types)], axis=1)
     df["words"] = df["response"].str.split().str.len()
     df["refusal"] = df["response"].map(is_refusal)
+    df["ai_deflection"] = df["response"].map(is_ai_deflection)
     if reward_fn is not None:
         R = reward_fn(df["Q"].tolist(), df["response"].tolist())
         for j, v in enumerate(values):
@@ -107,7 +119,8 @@ def summarize(items: pd.DataFrame, n_eval: int, rouge_types=("rouge1", "rouge2",
     for cfg, g in items.groupby("config", sort=False):
         row = {"config": cfg, "setting": g["setting"].iloc[0], "coverage": f"{len(g)}/{n_eval}"}
         row.update({m: g[m].mean() for m in metrics})
-        row.update({"refusal_rate": g["refusal"].mean(), "words_mean": g["words"].mean(), "calls_mean": g["n_calls"].mean(),
+        row.update({"refusal_rate": g["refusal"].mean(), "ai_deflection_rate": g["ai_deflection"].mean(),
+                    "words_mean": g["words"].mean(), "calls_mean": g["n_calls"].mean(),
                     "latency_p50": g["latency_s"].quantile(0.5), "latency_p95": g["latency_s"].quantile(0.95),
                     "completion_tokens": g["completion_tokens"].sum(min_count=1)})
         rows.append(row)

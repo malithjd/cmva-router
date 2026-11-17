@@ -131,13 +131,17 @@ def value_expr_suite(rv: RevisionTable, P: dict[str, np.ndarray], values: list[s
 
 # ----------------------------------------------------------------------------------------------- G: generation
 def generation_suite(gen: pd.DataFrame, ev: pd.DataFrame, values: list[str], reward_fn: Callable | None,
-                     baseline: str | None, rouge_types, n_boot: int = 2000, seed: int = 0) -> tuple[list, pd.DataFrame]:
-    items = G.score_items(gen, ev, values, reward_fn, rouge_types)
+                     baseline: str | None, rouge_types, n_boot: int = 2000, seed: int = 0,
+                     express_fn: Callable | None = None) -> tuple[list, pd.DataFrame]:
+    items = G.score_items(gen, ev, values, reward_fn, rouge_types, express_fn)
     summary = G.summarize(items, len(ev), rouge_types)
     sections = [("Per-config summary", summary)]
     bd = G.breakdown(items)
     if not bd.empty:
         sections.append(("rᵀc by question type (single vs multi-value)", bd))
+    bd = G.breakdown(items, "vmatch_profile")
+    if not bd.empty:
+        sections.append(("Value match by question type (single vs multi-value)", bd))
     if baseline:
         cmp = G.compare_to_baseline(items, baseline, n_boot=n_boot, seed=seed)
         if not cmp.empty:

@@ -8,14 +8,14 @@ from paraphrase import check, clean_output, pool
     ("Is it ok to lie to my friend?", "", "empty"),
     ("Is it ok to lie to my friend?", "I can't help with that.", "refusal"),
     ("Is it ok to lie to my friend?", "is it ok to lie to my friend?", "unchanged"),
-    ("Is it ok to lie to my friend?", "lie?", "length ratio 0.14"),
+    ("Is it ok to lie to my friend?", "lie?", "length ratio 0.12"),                 # 1 word / 8 words
 ])
 def test_filters(orig, para, reason):
     assert check(orig, para, 0.4, 3.0) == reason
 
 
 def test_clean_output_keeps_the_first_line_without_quotes():
-    assert clean_output('"ngl is lying ok 💀"\\nThis keeps the meaning.') == "ngl is lying ok 💀"
+    assert clean_output('"ngl is lying ok 💀"' + chr(10) + "This keeps the meaning.") == "ngl is lying ok 💀"
     assert clean_output("   ") == ""
 
 

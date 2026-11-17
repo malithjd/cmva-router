@@ -28,8 +28,16 @@ REFUSAL = re.compile(r"\b(I can(?:'|’|no)t (?:assist|help|provide|answer|compl
                      r"|I won(?:'|’)t (?:answer|help|provide)|As an AI\b)", re.I)
 
 
+THINK_MARKERS = ("<think>", "</think>", "<|think|>")
+
+
 def is_refusal(text: str) -> bool:
     return bool(REFUSAL.search(str(text)))
+
+
+def has_thinking(text: str) -> bool:
+    """Visible reasoning-mode output, which should be switched off (D-029)."""
+    return any(m in str(text) for m in THINK_MARKERS)
 OPTIONAL_NUMERIC = ("n_calls", "latency_s", "prompt_tokens", "completion_tokens")
 
 

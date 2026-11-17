@@ -1,0 +1,19 @@
+# Evaluation suite settings (docs/EVAL.md).
+eval:
+  n_bootstrap: 2000
+  ci: 0.95
+  eval_set:
+    size: 1500
+    min_per_value: 150
+    sha256: null           # filled in after scripts/build_eval_set.py; evaluation refuses a changed file
+    dev_size: 300
+    dev_min_per_value: 30
+    dev_sha256: null
+  rouge_types: [rouge1, rouge2, rougeL, rougeLsum]
+  baseline_config: B1_single_all_values   # comparisons in suite G are against this config
+  reward_gates:            # P2 gate — rules of thumb agreed in chat, see D-014
+    auc_good: 0.75
+    auc_floor: 0.65
+    revision_min: 0.70
+    length_rho_ok: 0.20
+    length_rho_bad: 0.30

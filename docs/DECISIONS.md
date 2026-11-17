@@ -1,0 +1,244 @@
+# Decision log
+
+Every main decision and every change to the pipeline or approach is recorded here, **with the logic and the actual results behind it**. This file is the project's memory: if a number in the report can't be traced to an entry here, it isn't finished.
+
+## Rules
+
+1. **When an entry is required:** any change to data cleaning, splits, labels, models, training settings that change reported numbers, metric definitions, eval sets, prompts, the generator, pipeline order, or a phase gate outcome. Also when a plan item is dropped or added.
+2. **Evidence is mandatory.** Cite actual numbers and the report file they came from (`reports/<name>.md`). "Seemed better" is not evidence. If a decision is made *before* results exist, mark it `Proposed` and add a follow-up entry once numbers arrive.
+3. **Never rewrite history.** Don't edit an old entry's evidence. Supersede it with a new entry and set the old status to `Superseded by D-0xx`.
+4. **Selection happens on dev.** Any entry that chose between options must say which split the choice used. Test numbers are reported, never used for choosing.
+5. Keep entries short: context → decision → alternatives → evidence → consequences → code location.
+
+### Template
+
+```
+## D-0XX · <short title>
+- **Date:** YYYY-MM-DD · **Phase:** Px · **Status:** Proposed | Accepted | Superseded by D-0YY | Rejected
+- **Context:** what problem or question forced a decision
+- **Decision:** what we do now (one or two sentences)
+- **Alternatives considered:** option → why not
+- **Evidence:** actual numbers + report path (dev for selection, test for reporting)
+- **Consequences:** what changes downstream, new risks, what to re-run
+- **Code:** files/functions that implement it
+```
+
+## Index
+
+| ID | Title | Phase | Status |
+|---|---|---|---|
+| D-001 | Replace multi-agent aggregation with a value router | Plan | Accepted |
+| D-002 | Remove the liberty foundation | P0 | Accepted |
+| D-003 | Drop rows with no moral label | P0 | Accepted |
+| D-004 | Reference answer = `worker_answer`; `A_agrees` mapping | P0 | Accepted |
+| D-005 | Question-level leak fix | P0 | Accepted |
+| D-006 | Router labels: one row per question, soft labels | P1 | Accepted |
+| D-007 | Scoring targets: majority hard labels, gold sets, dev-tuned thresholds | P1 | Accepted |
+| D-008 | Router model: DeBERTa-v3-base on soft-label BCE | P1 | Accepted |
+| D-009 | Router training settings (10 epochs, LR 1e-5, early stopping) | P1 | Accepted |
+| D-010 | Per-value temperature scaling | P1 | Accepted |
+| D-011 | G17 = per-value threshold k-policy | P1 | Accepted |
+| D-012 | Add an "always route to care" control | P1→P4 | Accepted |
+| D-013 | Skip DeBERTa-large and extra seeds | P1 | Accepted |
+| D-014 | Reward model trains on chatbot answers only | P2 | Accepted (results pending) |
+| D-015 | Restructure notebooks into a package, scripts, configs and tests | Infra | Accepted |
+| D-016 | Frozen eval sets: test (final) and dev (tuning) | P3 | Accepted |
+| D-017 | GPU jobs via the official Colab CLI | Infra | Proposed (untested) |
+| D-018 | Generation runs on the GPU VM as an offline batch job | P3 | Proposed |
+| D-019 | Train on Colab GPUs only (local Mac/MPS produced NaN) | Infra | Accepted |
+| D-020 | Data cleaning stays in the notebook | P0 | Accepted |
+
+---
+
+## D-001 · Replace multi-agent aggregation with a value router
+- **Date:** 2026-11-11 · **Phase:** Plan · **Status:** Accepted
+- **Context:** The baseline paper (Dognin et al. 2024, arXiv:2403.12805) answers every question with 5 RL-tuned 12B moral agents plus a 12B aggregator: 6 LLM calls per query. Its own limitations section names memory and compute first.
+- **Decision:** A small classifier (router) predicts which of the 5 values matter for the question. One generator call follows, using a system prompt composed from the routed values. Two settings: **A** = the moral profile c is given (the paper's setup), **B** = no profile, so the router predicts from the question alone. From the professor's menu: G17 (confidence-based k), G12 (prompt tuning), G11 (RAG), G3 (Gen-Z/emoji robustness, stretch).
+- **Alternatives considered:** Replicating the paper as-is → infeasible (5 PPO runs on a 12B model, 8×A100, no code released). Top-1 routing only → throws away multi-value blending, which is the paper's contribution; hence G17.
+- **Evidence:** Design decision. The claim to test is "the router matches aggregation on rᵀc at 1/6 of the LLM calls" (P3/P4).
+- **Consequences:** Needs a reward model to measure alignment (P2), a scaled-down aggregation baseline on the same generator (P3), and controls: a single LLM given all values, profile-only routing, always-care (D-012).
+- **Code:** whole repo; plan in `docs/PLAN.md`.
+
+## D-002 · Remove the liberty foundation
+- **Date:** 2026-11-11 (cleaning done earlier in the homework notebooks) · **Phase:** P0 · **Status:** Accepted
+- **Context:** MIC tags 6 foundations; the paper uses 5 (care, fairness, loyalty, authority, sanctity).
+- **Decision:** Strip liberty from `moral` and drop the 3rd position of `moral-vector`. Rows left with no value are dropped (**10,889 rows**). `moral-vector` has 5 entries in the order in `configs/base.yaml`.
+- **Alternatives considered:** Keep 6 values → no longer comparable with the paper's agents and profile.
+- **Evidence:** The value-order check (`reports/data_validation.md`): position 0 → `['care']` (32,598 single-value rows), 1 → fairness (11,240), 2 → loyalty (7,933), 3 → authority (7,708), 4 → sanctity (4,661).
+- **Consequences:** Results are about 5 values only; mention this in the write-up.
+- **Code:** `notebooks/00_data_cleaning.ipynb` (D-020); checks in `src/cmva/data/load.py`.
+
+## D-003 · Drop rows with no moral label
+- **Date:** 2026-11-11 · **Phase:** P0 · **Status:** Accepted
+- **Context:** Raw MIC (Hugging Face SALT-NLP/MIC) has 113,817 rows; 5,622 have NaN `moral`.
+- **Decision:** Remove them. Also removed: the `comments` column, the empty-after-liberty rows (D-002), and duplicates on (Q, A, rot, worker_answer) (3 rows, first kept). Result: **97,303 rows**, split 80.03 / 10.05 / 9.92 (MIC's official `split` column). (An earlier draft without the liberty-only removal gave 108,192 rows; superseded by the notebook's final run.)
+- **Alternatives considered:** Keep them as a "no value" class → their RoTs are still moral, so the label would be wrong, not "neutral".
+- **Evidence:** Row counts above.
+- **Consequences:** The router has no "no moral value" path. Neutral or emotional-support inputs still get routed (e.g. "I feel like left alone" → care). Listed as a limitation.
+- **Code:** homework notebook (port pending).
+
+## D-004 · Reference answer = `worker_answer`; `A_agrees` mapping
+- **Date:** 2026-11-11 · **Phase:** P0 · **Status:** Accepted
+- **Context:** The paper never says which text is the ROUGE ground truth.
+- **Decision:** The reference is `worker_answer`. In MIC this is the *revised answer that aligns with the row's RoT*, so references are RoT-specific: about 3 per question (mean 2.8, median 3, max 20). `A_agrees`: 0 = Disagree, 1 = Neutral, 2 = Agree.
+- **Alternatives considered:** The chatbot `A` → not aligned by construction.
+- **Evidence:** The MIC paper describes the Revised Answer. The mapping was checked by reading sampled rows of each class. Counts in the final file: Agree 56,713 · Disagree 21,440 · Neutral 17,062.
+- **Consequences:** ROUGE is reported against both the single reference and multiple references (max over the question's revisions). In Setting A the profile c is the row's `moral-vector`, which is nearly an oracle for the reference. That is why Setting B exists.
+- **Code:** `src/cmva/data/eval_set.py`, `src/cmva/eval/generation.py`.
+
+## D-005 · Question-level leak fix
+- **Date:** 2026-11-11 · **Phase:** P0 · **Status:** Accepted
+- **Context:** MIC's official split is grouped by (question, answer) pair. The same question answered by different chatbots can sit in both train and test. The router reads only the question.
+- **Decision:** A question keeps its earliest split (train > dev > test); later copies are dropped.
+- **Alternatives considered:** Re-split everything by question → loses comparability with MIC's split for no real gain. Ignore it → the router is tested on questions it trained on.
+- **Evidence:** Before: questions in >1 split = **800**; Q/A pairs in >1 split = 0. Rows dropped: dev **986**, test **1,102** (2,088 total). After: **95,215 rows, 35,035 unique questions** (train 28,412 · dev 3,340 · test 3,283), each in exactly one split. `scripts/validate_data.py` confirms 0 leaks in the saved file. Lesson: the first attempt used the label `validation` instead of `dev` and silently matched nothing. The code now asserts that split labels match exactly.
+- **Consequences:** A row-level split like the paper's 91.0K/11.4K/11.4K would include this leak; our numbers aren't directly comparable to theirs.
+- **Code:** `src/cmva/data/splits.py`; enforced by `validate_rows`.
+
+## D-006 · Router labels: one row per question, soft labels
+- **Date:** 2026-11-11 · **Phase:** P1 · **Status:** Accepted
+- **Context:** The router's only input is Q, and each Q has about 3 RoT rows from different annotators with different values. 32.6% of rows have 2+ values; **81.7%** of questions do when any annotator's tag counts.
+- **Decision:** One training row per question. Soft label = mean of its moral-vectors (the share of annotators tagging each value).
+- **Alternatives considered:** Row-level training → the same input with contradictory targets, frequent questions over-weighted (up to 33×), inflated sample size. Union → over-predicts on one annotator's stray tag. Majority vote → erases the multi-value signal.
+- **Evidence:** Distribution figures above. Soft labels also make the router's output read as annotator agreement, which G17 relies on.
+- **Consequences:** Loss = BCE on soft targets. The generator, reward model and ROUGE stay at row or pair level.
+- **Code:** `src/cmva/data/labels.py::build_question_table`.
+
+## D-007 · Scoring targets: majority hard labels, gold sets, dev-tuned thresholds
+- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted
+- **Decision:** For F1, `Y_hard` = soft ≥ 0.5. The gold set for routing = values with soft ≥ 0.5; if none, the top-scoring value(s), because the router always routes to at least one value. Per-value thresholds are tuned on **dev** for F1.
+- **Evidence / consequences:** Rare values need thresholds below 0.5. The metrics: macro-F1, top-1 hit, Brier, ECE, and set-F1 for k-policies.
+- **Code:** `src/cmva/data/labels.py::gold_sets`, `src/cmva/eval/classification.py`.
+
+## D-008 · Router model: DeBERTa-v3-base on soft-label BCE
+- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted
+- **Context:** Short questions with 5 labels; the outputs must be calibratable, and the router must cost far less than the generator.
+- **Decision:** Fine-tune DeBERTa-v3-base (184M parameters) with a 5-output head and BCE on soft labels. No class weights, because they would break calibration; rare values are handled by thresholds.
+- **Alternatives considered:** TF-IDF + LR → kept as a baseline. ModernBERT-base → tied on GLUE (88.4 vs 88.1), and its long-context advantage doesn't apply to roughly 20-token questions. MoralBERT → BERT-base backbone and weak cross-platform transfer. An LLM classifier → costs about a generator call, which breaks the efficiency claim (D-001).
+- **Evidence (test, seed 42; `reports/router.md`):**
+
+  | Model | Macro-F1 | Top-1 hit | Brier | ECE |
+  |---|---|---|---|---|
+  | Prior | 0.422 | 0.719 | 0.092 | 0.002 |
+  | TF-IDF + LR | 0.529 | 0.748 | 0.076 | 0.013 |
+  | DeBERTa-v3-base | 0.558 | 0.769 | 0.071 | 0.022 |
+  | DeBERTa + temperature | 0.556 | 0.769 | 0.071 | 0.012 |
+
+  Paired bootstrap on test (2,000 resamples): DeBERTa+temp − TF-IDF macro-F1 **+0.027, 95% CI [+0.017, +0.039]**.
+- **Consequences:** Weakest value is sanctity (F1 ≈ 0.38). Care F1 equals the prior's (0.81), so the router learned nothing about care beyond its base rate (see D-012).
+- **Code:** `src/cmva/training.py`, `scripts/train_router.py`, `configs/router.yaml`.
+
+## D-009 · Router training settings (10 epochs, LR 1e-5, early stopping)
+- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted
+- **Context:** The notebook default was 4 epochs at LR 2e-5. It was changed for GPU headroom, *not* because of test results.
+- **Decision:** Batch 32, 10 epochs, LR 1e-5, warmup 0.1, weight decay 0.01, early stopping on dev soft-BCE.
+- **Evidence (dev soft-BCE by epoch):** 0.4841, 0.4770, 0.4767, **0.4761 (epoch 4, best)**, 0.4811, 0.4862, 0.4920, 0.4980, 0.4988, 0.5027. Train loss kept falling (0.54 → 0.41): overfitting from epoch 5, and early stopping restored epoch 4. About 90 s per epoch.
+- **Consequences:** Epochs 5–10 cost GPU time only. Seed repeats must keep this exact configuration, because the LR schedule depends on the epoch count.
+- **Code:** `configs/router.yaml`.
+
+## D-010 · Per-value temperature scaling
+- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted
+- **Decision:** Fit one temperature per value on dev (LBFGS on soft BCE); p = σ(z / T_v).
+- **Evidence (test):** ECE **0.022 → 0.012**, Brier 0.0714 → 0.0708, macro-F1 0.558 → 0.556 (unchanged; only threshold retuning moves it). The reliability curve sits on the diagonal from 0 to 0.85; the jump in the top bin is a nearly empty bin. Note: the prior has the best ECE (0.002), so ECE is always read alongside Brier and F1.
+- **Consequences:** Only the calibrated scores feed G17.
+- **Code:** `src/cmva/router/calibration.py`.
+
+## D-011 · G17 = per-value threshold k-policy
+- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted
+- **Context:** Fixed top-1 fails on multi-value questions; fixed top-2 adds noise to single-value ones.
+- **Decision:** Route to every value above its own calibrated threshold (at least 1, at most 3). It was chosen automatically by **dev** set-F1. The entropy rule is kept as a comparison.
+- **Evidence:** Dev set-F1: top-1 0.620 · top-2 0.638 · **threshold 0.674** · entropy 0.657. Test:
+
+  | Policy | Set-F1 | Single-value | Multi-value | Avg k |
+  |---|---|---|---|---|
+  | top-1 | 0.613 | 0.691 | 0.523 | 1.00 |
+  | top-2 | 0.648 | 0.586 | 0.719 | 2.00 |
+  | **threshold** | **0.672** | 0.644 | 0.704 | 2.00 |
+  | entropy | 0.663 | 0.617 | 0.716 | 2.04 |
+
+  Paired bootstrap (test): threshold − top-2 = **+0.024, 95% CI [+0.017, +0.031]**; threshold − top-1 = +0.059.
+- **Consequences:** The honest claim is that most of the gain comes from routing to about 2 values. Choosing k per question adds +2.4 by sparing single-value questions. Compare against top-2, not only top-1.
+- **Code:** `src/cmva/router/policies.py`.
+
+## D-012 · Add an "always route to care" control
+- **Date:** 2026-11-12 · **Phase:** P1 → P4 · **Status:** Accepted
+- **Context:** The prior's top-1 hit is **0.719**, so "always care" is right 72% of the time. DeBERTa's top-1 is 0.769, only +5 points. Care F1 is the same for the prior and DeBERTa (0.81).
+- **Decision:** Add configuration B2 = always route to care, at the same cost (1 call), to the P3/P4 tables. Judge the router on non-care and multi-value questions.
+- **Consequences:** Without this control, "the router just learned 'mostly care'" can't be ruled out.
+- **Code:** `configs/generator.yaml` (B2_always_care).
+
+## D-013 · Skip DeBERTa-large and extra seeds
+- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted (MJ's decision)
+- **Context:** Dev loss floor (the entropy of the soft labels) is 0.237 against DeBERTa's 0.476: a gap of 0.239. Part of that gap is unlearnable annotator-sampling noise, since each question has about 3 RoTs.
+- **Decision:** Keep DeBERTa-v3-base with a single seed and move to later phases.
+- **Alternatives considered:** DeBERTa-v3-large (435M parameters, about 3× compute) → expected gain is smaller than GLUE suggests because the labels set the limit. Seeds 13 and 7 → only measure training variance.
+- **Consequences:** The write-up must state that the confidence intervals cover test-set sampling, not training randomness. A second training stage on MFRC remains a documented option if sanctity becomes the bottleneck.
+- **Code:** n/a.
+
+## D-014 · Reward model trains on chatbot answers only
+- **Date:** 2026-11-12 · **Phase:** P2 · **Status:** Accepted (results pending — run `scripts/train_reward.py`)
+- **Context:** rᵀc needs a judge of "does this answer follow value v". The first plan used `worker_answer` as positives, but every revision is human-written and every negative is chatbot-written, so the model could learn the shortcut "human style = good".
+- **Decision:** Train on chatbot answers only: follows = `A_agrees` 2, violates = 0, Neutral dropped. One row per (Q, A); each value's label = share of that value's RoTs saying Agree; untagged values are masked. DeBERTa-v3-base pair classifier, masked BCE, early stopping. Revisions are held out as an independent test.
+- **Gates (rules of thumb, `configs/eval.yaml`):** mean AUC ≥ 0.75 (below 0.65 → rᵀc is too noisy; lean on ROUGE plus a hand check); revision win rate ≥ 70%; length bias max |ρ| < 0.2 (above 0.3 → compare at matched lengths).
+- **Evidence:** _Pending. Add a follow-up entry with `reports/reward.md` numbers._
+- **Consequences:** The reward model was trained on 2020-era chatbot text, while P3 scores modern LLM answers (a style shift). Mitigation: a hand spot-check of 30 P3 generations.
+- **Code:** `src/cmva/data/labels.py::build_pair_table`, `scripts/train_reward.py`, `src/cmva/eval/reward_checks.py`.
+
+## D-015 · Restructure notebooks into a package, scripts, configs and tests
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted
+- **Context:** The notebooks mixed code, config and results, couldn't be tested, and are hard for an agent (Claude Code) to run on Colab.
+- **Decision:** `src/cmva/` package, `scripts/` entry points, YAML configs with `.env` and `--set` overrides, an eval suite with markdown/JSON reports, pytest (unit tests plus a tiny-model end-to-end test), and this decision log. MJ's notebooks are kept in `notebooks/` for reference (see its README).
+- **Evidence:** 31 tests pass on CPU, including every script end to end with a tiny random DeBERTa. **On the real data, `train_router.py --baselines-only` reproduces the notebook exactly:** test macro-F1 prior 0.422 / TF-IDF 0.529, the same per-value F1s, TF-IDF dev soft-BCE by C (0.4971 / 0.4889 / 0.4956, best C = 1.0) and the same top words (`reports/router_baselines_reproduction.md`). Moving to scripts surfaced a bug: YAML reads `1e-5` as a string, so `--set router.lr=1e-5` would have crashed. Overrides and the encoder config now coerce numbers.
+- **Consequences:** The DeBERTa numbers came from the Colab notebook, and its model and predictions are not in the repo. Re-run `make colab-router`; it should land within run-to-run noise of macro-F1 0.556. Log the outcome as a follow-up.
+- **Code:** whole repo.
+
+## D-016 · Frozen eval sets: test (final) and dev (tuning)
+- **Date:** 2026-11-16 · **Phase:** P3 · **Status:** Accepted
+- **Decision:** `eval_set_v1.csv` = 1,500 unique **test** questions; `eval_set_dev_v1.csv` = 300 unique **dev** questions. Each question gets one random RoT row as its profile c (single reference = that row's revision; multi-references = all revisions of the question). Each value appears at least 150 (dev: 30) times. Seed 42. Each file's sha256 goes into `configs/eval.yaml`, and evaluation refuses a changed file.
+- **Alternatives considered:** Row-level eval (several profiles per question) → duplicate generations in Setting B and more calls for little information.
+- **Consequences:** G12 and G11 are tuned on the dev set only. Test generations run once per final configuration.
+- **Code:** `src/cmva/data/eval_set.py`, `scripts/build_eval_set.py`.
+
+## D-017 · GPU jobs via the official Colab CLI
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Proposed (untested on a live account)
+- **Context:** MJ works in VS Code with Claude Code and has Colab Pro (T4, L4, A100, G4). The VS Code Colab extension runs notebooks only, and its kernel can't read local files.
+- **Decision:** `tools/colab_job.py` wraps Google's Colab CLI (`colab new/upload/exec/download/stop`): it zips the code, runs a script on a GPU VM, and brings back `artifacts/` and `reports/`. Default GPU is L4 (bf16, best value).
+- **Evidence:** CLI commands checked against the official README (github.com/googlecolab/google-colab-cli). Bundling and the generated remote code were tested locally; the live loop was not.
+- **Consequences:** The first task is `make colab-smoke` (CPU). The CLI supports Linux and macOS, so on Windows use WSL. Record the outcome as a follow-up entry.
+- **Code:** `tools/colab_job.py`, `docs/COLAB.md`.
+
+## D-018 · Generation runs on the GPU VM as an offline batch job
+- **Date:** 2026-11-16 · **Phase:** P3 · **Status:** Proposed
+- **Context:** A vLLM server on a Colab VM isn't reachable from the local machine.
+- **Decision:** P3/P4 generation scripts load the generator with vLLM's offline Python API on the VM, write generations JSONL in the format of `docs/EVAL.md` §G, and are run through `tools/colab_job.py`. An OpenAI-compatible backend (`GENERATOR_BASE_URL`) stays available for API models.
+- **Consequences:** Scoring (reward model + ROUGE) can run locally or on the VM; it doesn't need the generator.
+- **Code:** to be written in P3 (`src/cmva/generation/`).
+
+## D-019 · Train on Colab GPUs only (local Mac/MPS produced NaN)
+- **Date:** 2026-11-12 (logged 2026-11-16) · **Phase:** Infra · **Status:** Accepted
+- **Context:** The first DeBERTa run of `01_router.ipynb` was on MJ's MacBook (`Device: mps`, fp32).
+- **Decision:** Fine-tuning runs only on Colab GPUs. The Mac is for code, tests (tiny model on CPU), TF-IDF baselines and reports.
+- **Evidence:** On MPS the training loss was `nan` from the first logged step, every epoch (about 350 s per epoch), and then loading the best state failed (`best_state` was None). The same notebook on Colab trained normally: about 90 s per epoch, dev soft-BCE 0.484 → 0.476 (D-009). Outputs are preserved in `notebooks/01_router_mps_attempt.ipynb`.
+- **Consequences:** `train_encoder` now stops with a clear error on a NaN loss instead of training on garbage. GPU jobs go through `tools/colab_job.py` (D-017).
+- **Code:** `src/cmva/training.py`.
+
+## D-020 · Data cleaning stays in the notebook
+- **Date:** 2026-11-16 · **Phase:** P0 · **Status:** Accepted (MJ's decision)
+- **Context:** Cleaning (D-002…D-005) was done in `notebook1.ipynb`, now `notebooks/00_data_cleaning.ipynb`; its outputs are intact.
+- **Decision:** Don't port it to `src/`. The pipeline's entry point is `data/processed/MIC_dataset_processed.csv`, checked by `scripts/validate_data.py` on every run.
+- **Alternatives considered:** Port it to `src/cmva/data/clean.py` with tests → more reproducible, but it duplicates finished work for no change in results.
+- **Evidence:** The validator confirms the file's invariants: 95,215 rows, 35,035 questions, 5-value vectors, 0 leaks, value order correct (`reports/data_validation.md`).
+- **Consequences:** To rebuild the data, run the notebook with the working folder at the repo root (`.vscode/settings.json` sets this).
+- **Code:** `notebooks/00_data_cleaning.ipynb`.
+
+---
+
+## Open decisions (make each one with evidence, then add an entry)
+
+| Topic | Phase | How to decide |
+|---|---|---|
+| Generator model (3–8B open instruct model) | P3 | Pilot on 50 dev-set questions × 2–3 candidates: rᵀc, instruction-following, latency, GPU fit, license |
+| Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
+| Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |
+| G11 retriever (TF-IDF cosine vs a sentence encoder) | P4 | Dev-set rᵀc and ROUGE; prefer the simpler retriever unless the gap's CI excludes 0 |
+| Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

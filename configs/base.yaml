@@ -1,0 +1,14 @@
+# Shared settings. Paths are relative to the repo root; .env (CMVA_*) and --set key=value override them.
+seed: 42
+values: [care, fairness, loyalty, authority, sanctity]   # order of `moral-vector` after removing liberty (D-002)
+splits: [train, dev, test]
+
+paths:
+  data_csv: data/processed/MIC_dataset_processed.csv     # cleaned df_raw (D-002, D-003, D-005)
+  artifacts: artifacts                       # models + predictions (gitignored)
+  reports: reports                           # markdown/JSON eval reports (tracked)
+  eval_set: data/eval/eval_set_v1.csv        # frozen generation eval set, test split (D-016) — final numbers only
+  eval_set_dev: data/eval/eval_set_dev_v1.csv  # frozen tuning set, dev split — G12/G11 tuning
+
+runtime:
+  mixed_precision: true                      # bf16 on L4/A100/G4/H100, fp16 on T4, off on CPU/MPS

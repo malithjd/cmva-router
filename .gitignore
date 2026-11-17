@@ -1,0 +1,43 @@
+# --- secrets / local env
+.env
+.env.*
+!.env.example
+
+# --- data (MIC text stays out of git; see docs/PLAN.md "Data")
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# --- models, predictions, caches
+artifacts/
+build/
+runs/
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+*.npz
+wandb/
+mlruns/
+.cache/
+
+# --- python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# --- OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/

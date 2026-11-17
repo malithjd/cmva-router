@@ -1,0 +1,21 @@
+# Core (torch: Colab's preinstalled CUDA build already satisfies this; locally install the build for your machine)
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+torch>=2.3
+transformers>=4.44
+# DeBERTa-v3 tokenizer needs both of these
+sentencepiece>=0.2
+protobuf>=4.25
+matplotlib>=3.8
+pyyaml>=6.0
+python-dotenv>=1.0
+tqdm>=4.66
+# Evaluation suite
+rouge-score>=0.1.2
+# Generation client (Phase 3+): any OpenAI-compatible server such as vLLM
+openai>=1.40
+# Dev
+pytest>=8.0
+ruff>=0.5

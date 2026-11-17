@@ -1,0 +1,16 @@
+# Phase 3+ — generator. NOT DECIDED YET (see docs/PLAN.md P3 and docs/DECISIONS.md "Open decisions").
+# Endpoint/model come from .env: GENERATOR_BASE_URL, GENERATOR_API_KEY, GENERATOR_MODEL (OpenAI-compatible, e.g. vLLM).
+generator:
+  temperature: 0.0          # deterministic decoding so configs differ only by prompt/routing
+  max_tokens: 200
+  concurrency: 16
+  request_timeout_s: 60
+  configs:                  # config ids used in generations JSONL (docs/EVAL.md §G)
+    A1_aggregator: {setting: A, calls: 6}
+    A2_profile_only: {setting: A, calls: 1}
+    A3_router_profile_g17: {setting: A, calls: 1}
+    B1_single_all_values: {setting: B, calls: 1}
+    B2_always_care: {setting: B, calls: 1}
+    B3_router_top1: {setting: B, calls: 1}
+    B4_router_g17: {setting: B, calls: 1}
+    B5_router_g17_rag: {setting: B, calls: 1}

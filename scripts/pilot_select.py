@@ -29,6 +29,7 @@ def per_run_table(items: pd.DataFrame, max_words: int) -> pd.DataFrame:
     g = items.groupby(["run", "version", "config"], sort=False)
     return pd.DataFrame({
         "generator": g["generator"].first(), "n": g.size(), "refusal": g["refusal"].mean(),
+        "ai_deflection": g["ai_deflection"].mean(),
         f"over_{max_words}_words": g["words"].gt(max_words).mean(), "empty": g["words"].eq(0).mean(),
         "thinking": g["thinking"].mean(), "words_mean": g["words"].mean(), "vmatch_profile": g["vmatch_profile"].mean(),
         "rtc_profile": g["rtc_profile"].mean(), "rougeL_multi": g["rougeL_multi"].mean(),
@@ -93,7 +94,8 @@ def main(argv=None):
     excluded = exclusions(table, pc["runs"], version, pc, max_words)
     sel = items[(items["version"] == version) & ~items["run"].isin(list(excluded))]
     ranking = (sel.groupby("run").agg(generator=("generator", "first"), vmatch_profile=("vmatch_profile", "mean"),
-                                      refusal=("refusal", "mean"), rtc_profile=("rtc_profile", "mean"),
+                                      refusal=("refusal", "mean"), ai_deflection=("ai_deflection", "mean"),
+                                      rtc_profile=("rtc_profile", "mean"),
                                       latency_p50=("latency_s", "median"))
                .sort_values("vmatch_profile", ascending=False).reset_index())
     decision = {"prompt_version": version, "excluded": excluded or "none"}

@@ -5,10 +5,10 @@ eval:
   eval_set:
     size: 1500
     min_per_value: 150
-    sha256: null           # filled in after scripts/build_eval_set.py; evaluation refuses a changed file
+    sha256: 72827cbb90ceaea2b17307d9c0fa3823ed2529cbfef76c8db4e62e91ef4b1b7d   # frozen 2026-11-16 (D-028); evaluation refuses a changed file
     dev_size: 300
     dev_min_per_value: 30
-    dev_sha256: null
+    dev_sha256: 8ef37c51360fb13658d90486317aa1f5e03eee94fbd55690dce39016514ff9c8
   rouge_types: [rouge1, rouge2, rougeL, rougeLsum]
   baseline_config: B1_single_all_values   # comparisons in suite G are against this config
   reward_gates:            # P2 gate — rules of thumb agreed in chat, see D-014

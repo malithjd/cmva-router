@@ -1,0 +1,78 @@
+{
+  "name": "pilot_ministral_gen",
+  "generated": "2026-11-17 17:25",
+  "meta": {
+    "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+    "split": "dev",
+    "items": 50,
+    "prompt_versions": "v0,v1",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 20,
+    "runtime": "NVIDIA A100-SXM4-40GB | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "v0",
+        "config": "B1_single_all_values",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.02,
+        "words_mean": 23.58,
+        "words_p95": 31.549999999999997,
+        "over_30_words": 0.08,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.8236938709999322,
+        "items_per_second": 60.70216346189629,
+        "completion_tokens_mean": 33.42
+      },
+      {
+        "prompt_version": "v0",
+        "config": "B4_router_g17",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 23.24,
+        "words_p95": 30.549999999999997,
+        "over_30_words": 0.06,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.8587044780000497,
+        "items_per_second": 58.22724963127199,
+        "completion_tokens_mean": 32.32
+      },
+      {
+        "prompt_version": "v1",
+        "config": "B1_single_all_values",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 28.16,
+        "words_p95": 38.0,
+        "over_30_words": 0.26,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.9277858769999057,
+        "items_per_second": 53.8917451100682,
+        "completion_tokens_mean": 40.06
+      },
+      {
+        "prompt_version": "v1",
+        "config": "B4_router_g17",
+        "items": 50,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 27.54,
+        "words_p95": 40.19999999999999,
+        "over_30_words": 0.2,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.0487931159999562,
+        "items_per_second": 47.67384457165153,
+        "completion_tokens_mean": 39.24
+      }
+    ]
+  }
+}

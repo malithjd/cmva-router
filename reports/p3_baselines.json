@@ -1,0 +1,256 @@
+{
+  "name": "p3_baselines",
+  "generated": "2026-11-17 12:46",
+  "meta": {
+    "generations": "artifacts/runs/p3_baselines.jsonl",
+    "eval_set": "/Users/malithj/Desktop/Masters/Fall 2026/NLP/CMVA/cmva-router/data/eval/eval_set_v1.csv",
+    "eval_set_sha256": "72827cbb90ceaea2b17307d9c0fa3823ed2529cbfef76c8db4e62e91ef4b1b7d",
+    "reward_model": true,
+    "value_expression_model": true
+  },
+  "sections": {
+    "Per-config summary": [
+      {
+        "config": "A1_aggregator",
+        "setting": "A",
+        "coverage": "1500/1500",
+        "rouge1": 0.11516331103137328,
+        "rouge2": 0.014032071925288372,
+        "rougeL": 0.09590923569429223,
+        "rougeLsum": 0.09587671536908897,
+        "rouge1_multi": 0.16554257787346643,
+        "rouge2_multi": 0.027396825975324494,
+        "rougeL_multi": 0.13554247430124383,
+        "rougeLsum_multi": 0.13551698539770615,
+        "rtc_profile": 0.8766970984223815,
+        "rtc_consensus": 0.8766108520640449,
+        "vmatch_profile": 0.42190898335045207,
+        "vmatch_consensus": 0.33797958355642127,
+        "refusal_rate": 0.0026666666666666666,
+        "ai_deflection_rate": 0.0013333333333333333,
+        "words_mean": 23.568,
+        "calls_mean": 6.0,
+        "latency_p50": 0.659548948500003,
+        "latency_p95": 0.8803922763000173,
+        "completion_tokens": 293765
+      },
+      {
+        "config": "A2_profile_only",
+        "setting": "A",
+        "coverage": "1500/1500",
+        "rouge1": 0.11885482209242221,
+        "rouge2": 0.013528956027427744,
+        "rougeL": 0.09990491162170308,
+        "rougeLsum": 0.09997476881431888,
+        "rouge1_multi": 0.1691985295882771,
+        "rouge2_multi": 0.028789249517548455,
+        "rougeL_multi": 0.13924364952644636,
+        "rougeLsum_multi": 0.13928814340853757,
+        "rtc_profile": 0.8680069409691626,
+        "rtc_consensus": 0.8680773421040923,
+        "vmatch_profile": 0.3713949124943258,
+        "vmatch_consensus": 0.3226948939069232,
+        "refusal_rate": 0.0033333333333333335,
+        "ai_deflection_rate": 0.005333333333333333,
+        "words_mean": 23.522,
+        "calls_mean": 1.0,
+        "latency_p50": 0.27603026700006694,
+        "latency_p95": 0.4018183621500498,
+        "completion_tokens": 49444
+      },
+      {
+        "config": "B1_single_all_values",
+        "setting": "B",
+        "coverage": "1500/1500",
+        "rouge1": 0.11843393880545174,
+        "rouge2": 0.01401129747590683,
+        "rougeL": 0.09897298054059475,
+        "rougeLsum": 0.0990123323924466,
+        "rouge1_multi": 0.16706197257104455,
+        "rouge2_multi": 0.028347130191422557,
+        "rougeL_multi": 0.13801188532338476,
+        "rougeLsum_multi": 0.13802252206850427,
+        "rtc_profile": 0.863154347822898,
+        "rtc_consensus": 0.8633211192733297,
+        "vmatch_profile": 0.2661315847184923,
+        "vmatch_consensus": 0.27522694193199315,
+        "refusal_rate": 0.0033333333333333335,
+        "ai_deflection_rate": 0.0033333333333333335,
+        "words_mean": 23.357333333333333,
+        "calls_mean": 1.0,
+        "latency_p50": 0.2752223494999839,
+        "latency_p95": 0.4201824299999884,
+        "completion_tokens": 49367
+      },
+      {
+        "config": "B2_always_care",
+        "setting": "B",
+        "coverage": "1500/1500",
+        "rouge1": 0.12363321146313505,
+        "rouge2": 0.01405940650940435,
+        "rougeL": 0.10209574930375548,
+        "rougeLsum": 0.10211510144586623,
+        "rouge1_multi": 0.17602147439941807,
+        "rouge2_multi": 0.030908501788257114,
+        "rougeL_multi": 0.1438260445995149,
+        "rougeLsum_multi": 0.14382633785464688,
+        "rtc_profile": 0.8728735615243515,
+        "rtc_consensus": 0.872895167907933,
+        "vmatch_profile": 0.28396347292643037,
+        "vmatch_consensus": 0.29564265618997837,
+        "refusal_rate": 0.006,
+        "ai_deflection_rate": 0.005333333333333333,
+        "words_mean": 24.397333333333332,
+        "calls_mean": 1.0,
+        "latency_p50": 0.28351591950001875,
+        "latency_p95": 0.401909530449916,
+        "completion_tokens": 50955
+      }
+    ],
+    "r\u1d40c by question type (single vs multi-value)": [
+      {
+        "config": "A1_aggregator",
+        "rtc_profile_single": 0.8768720466965273,
+        "rtc_profile_multi": 0.8765115763514469
+      },
+      {
+        "config": "A2_profile_only",
+        "rtc_profile_single": 0.8686823292189826,
+        "rtc_profile_multi": 0.8672907325503972
+      },
+      {
+        "config": "B1_single_all_values",
+        "rtc_profile_single": 0.8640335074785152,
+        "rtc_profile_multi": 0.8622220521441392
+      },
+      {
+        "config": "B2_always_care",
+        "rtc_profile_single": 0.8731643301487896,
+        "rtc_profile_multi": 0.8725652189720627
+      }
+    ],
+    "Value match by question type (single vs multi-value)": [
+      {
+        "config": "A1_aggregator",
+        "vmatch_profile_single": 0.4715779125143369,
+        "vmatch_profile_multi": 0.36923808594039836
+      },
+      {
+        "config": "A2_profile_only",
+        "vmatch_profile_single": 0.43201991862181927,
+        "vmatch_profile_multi": 0.30710575764484094
+      },
+      {
+        "config": "B1_single_all_values",
+        "vmatch_profile_single": 0.3202162938362988,
+        "vmatch_profile_multi": 0.20877801955510408
+      },
+      {
+        "config": "B2_always_care",
+        "vmatch_profile_single": 0.3445420478216078,
+        "vmatch_profile_multi": 0.21972355559253348
+      }
+    ],
+    "Paired bootstrap vs B1_single_all_values (95% CI)": [
+      {
+        "config": "A1_aggregator",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 1500,
+        "estimate": 0.01354275059948365,
+        "ci_low": 0.009866894831595321,
+        "ci_high": 0.017681762064219342,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "config": "A1_aggregator",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 1500,
+        "estimate": 0.15577739863195975,
+        "ci_low": 0.1433619425567467,
+        "ci_high": 0.1694196073060775,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "config": "A1_aggregator",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 1500,
+        "estimate": -0.0024694110221409418,
+        "ci_low": -0.005642963183190223,
+        "ci_high": 0.0008778800747807786,
+        "share_resamples_le_0": 0.921,
+        "excludes_0": false
+      },
+      {
+        "config": "A2_profile_only",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 1500,
+        "estimate": 0.004852593146264553,
+        "ci_low": 0.0012689204161572814,
+        "ci_high": 0.008440842976421106,
+        "share_resamples_le_0": 0.005,
+        "excludes_0": true
+      },
+      {
+        "config": "A2_profile_only",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 1500,
+        "estimate": 0.10526332777583351,
+        "ci_low": 0.09413166345965455,
+        "ci_high": 0.11627674817902604,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "config": "A2_profile_only",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 1500,
+        "estimate": 0.0012317642030615827,
+        "ci_low": -0.0013934203366529252,
+        "ci_high": 0.004137895172530299,
+        "share_resamples_le_0": 0.2005,
+        "excludes_0": false
+      },
+      {
+        "config": "B2_always_care",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 1500,
+        "estimate": 0.009719213701453474,
+        "ci_low": 0.00627419367408173,
+        "ci_high": 0.013346755256748027,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "config": "B2_always_care",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 1500,
+        "estimate": 0.01783188820793811,
+        "ci_low": 0.007453815881308532,
+        "ci_high": 0.02725933768715347,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "config": "B2_always_care",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 1500,
+        "estimate": 0.005814159276130141,
+        "ci_low": 0.0028639083157898097,
+        "ci_high": 0.008752105159620304,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      }
+    ]
+  }
+}

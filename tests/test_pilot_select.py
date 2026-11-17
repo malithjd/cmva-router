@@ -2,7 +2,7 @@
 
 import numpy as np
 import pandas as pd
-from pilot_select import choose_version, exclusions
+from pilot_select import choose_version, exclusions, per_run_table
 
 PC = {"max_refusal": 0.10, "max_over_words": 0.20, "max_empty": 0.01, "max_thinking": 0.0}
 
@@ -19,6 +19,16 @@ def test_v1_wins_only_if_it_refuses_less_without_losing_value_match():
     assert choose_version(_items(0.20, 0.05, 0.50, 0.49), ["v0", "v1"], 0.02)[0] == "v1"
     assert choose_version(_items(0.20, 0.05, 0.50, 0.45), ["v0", "v1"], 0.02)[0] == "v0"    # loses 0.05 value match
     assert choose_version(_items(0.05, 0.05, 0.50, 0.60), ["v0", "v1"], 0.02)[0] == "v0"    # does not refuse less
+
+
+def test_per_run_table():
+    items = pd.DataFrame({"run": ["a"] * 4, "version": ["v0"] * 4, "config": ["B1", "B1", "B4", "B4"], "generator": "m",
+                          "refusal": [True, False, False, False], "ai_deflection": False, "words": [0, 40, 10, 12],
+                          "thinking": False, "vmatch_profile": [0.1, 0.3, 0.5, 0.7], "rtc_profile": 0.8,
+                          "rougeL_multi": 0.2, "latency_s": [0.1, None, 0.3, 0.5]})
+    t = per_run_table(items, 30).set_index("config")
+    assert t.loc["B1", "over_30_words"] == 0.5 and t.loc["B1", "empty"] == 0.5 and t.loc["B1", "refusal"] == 0.5
+    assert t.loc["B4", "vmatch_profile"] == 0.6 and t.loc["B4", "latency_p50"] == 0.4 and t.loc["B1", "n"] == 2
 
 
 def test_exclusions_by_limit_and_missing_run():

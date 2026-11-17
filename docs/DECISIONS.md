@@ -43,10 +43,11 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-014 | Reward model trains on chatbot answers only | P2 | Accepted (results pending) |
 | D-015 | Restructure notebooks into a package, scripts, configs and tests | Infra | Accepted |
 | D-016 | Frozen eval sets: test (final) and dev (tuning) | P3 | Accepted |
-| D-017 | GPU jobs via the official Colab CLI | Infra | Proposed (untested) |
+| D-017 | GPU jobs via the official Colab CLI | Infra | Accepted (verified live, D-021) |
 | D-018 | Generation runs on the GPU VM as an offline batch job | P3 | Proposed |
 | D-019 | Train on Colab GPUs only (local Mac/MPS produced NaN) | Infra | Accepted |
 | D-020 | Data cleaning stays in the notebook | P0 | Accepted |
+| D-021 | Colab loop verified live; GPU selection and CLI guards (follow-up to D-017) | Infra | Accepted |
 
 ---
 
@@ -200,7 +201,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/data/eval_set.py`, `scripts/build_eval_set.py`.
 
 ## D-017 · GPU jobs via the official Colab CLI
-- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Proposed (untested on a live account)
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted (verified on a live runtime the same day; outcome and fixes in D-021)
 - **Context:** I work in VS Code and have Colab Pro (T4, L4, A100, G4). The VS Code Colab extension runs notebooks only, and its kernel can't read local files.
 - **Decision:** `tools/colab_job.py` wraps Google's Colab CLI (`colab new/upload/exec/download/stop`): it zips the code, runs a script on a GPU VM, and brings back `artifacts/` and `reports/`. Default GPU is L4 (bf16, best value).
 - **Evidence:** CLI commands checked against the official README (github.com/googlecolab/google-colab-cli). Bundling and the generated remote code were tested locally; the live loop was not.
@@ -230,6 +231,36 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Evidence:** The validator confirms the file's invariants: 95,215 rows, 35,035 questions, 5-value vectors, 0 leaks, value order correct (`reports/data_validation.md`).
 - **Consequences:** To rebuild the data, run the notebook with the working folder at the repo root (`.vscode/settings.json` sets this).
 - **Code:** `notebooks/00_data_cleaning.ipynb`.
+
+## D-021 · Colab loop verified live; GPU selection and CLI guards (follow-up to D-017)
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted
+- **Context:** D-017's tool had never met a live runtime, and Malith's edit for per-job GPU selection left it unable to start. GPU policy also changed: Malith's GPU hours are free, so A100 is the default unless it is overkill; H100 is not available.
+- **Decision:** Keep the Colab CLI loop (`tools/colab_job.py`) and harden it against what the live CLI (v0.8.0) actually does. GPU precedence: `--gpu` / `make … GPU=` > `COLAB_GPU` (shell or `.env`) > `L4`; allowed T4, L4, A100, G4, none. The trunk branch was renamed `mail` → `main` (Malith's decision) so the "PR into main" rule has a target.
+- **Alternatives considered:** `colab run` (one-shot new + exec + stop, and it does propagate exit codes) → it runs a single file and can't upload the data or bring artifacts back. VS Code Colab extension + runner notebook → stays the fallback in `docs/COLAB.md`; not needed.
+- **Evidence:**
+
+  | Problem found | How it showed | Fix |
+  |---|---|---|
+  | Tool did not compile | `import os` above `from __future__ import annotations` → `SyntaxError`; `make lint` F404 | Import order |
+  | `COLAB_GPU` in `.env` had no effect | Tool never read `.env`; Makefile always passed `--gpu L4` | `load_dotenv`; Makefile passes `--gpu` only when `GPU=` is given |
+  | `colab exec` stops after 30 s of silence | `colab exec --help`: `--timeout` default 30.0 | Every exec gets `--timeout 1800` (`--exec-timeout`) |
+  | `colab exec` exits **0** when the remote code raises | Probe `raise RuntimeError` → `raise_exit=0` on A100 and L4 | Each remote step prints `CMVA_STEP_OK <step>`; missing marker fails the job |
+  | Unknown `--gpu` silently becomes an A100 | CLI's bundled skill doc | Names validated locally; H100 rejected |
+  | Assigned GPU was printed, never checked | Code review | Setup step asserts cuda + device name before training |
+
+  **Smoke** (`make colab-smoke`, CPU, about 2.5 min wall, 0.08 units/h): all steps passed and the session was stopped. The returned `reports/router.md` equals `reports/router_baselines_reproduction.md` row for row (test macro-F1 prior 0.422, TF-IDF 0.529; TF-IDF dev soft-BCE by C 0.4971 / 0.4889 / 0.4956), so upload, run and download are intact. VM libraries: Python 3.13.18, torch 2.14.1, transformers 5.22.1, pandas 2.2.3 (local: pandas 3.1.1, transformers 5.23.0) — same baseline numbers under both.
+
+  **GPU check** (`make colab-gpucheck`, log in `build/colab/gpucheck.log`):
+
+  | Requested | Reported device | bf16 | Memory | Units / hour | Result |
+  |---|---|---|---|---|---|
+  | A100 | NVIDIA A100-SXM4-40GB | yes | 42.4 GB | 6.73 | pass |
+  | L4 | NVIDIA L4 | yes | 23.7 GB | about 1.94 | pass |
+  | G4 | — | — | — | — | **failed: 503 Service Unavailable** after 3 min (capacity, not entitlement) |
+
+  Balance before and after: 300.00 compute units (the checks cost less than the display's rounding). 45 tests pass (14 new in `tests/test_colab_job.py`), lint clean.
+- **Consequences:** A100 at 6.73 units/h gives about 44 A100-hours on the current balance. **G4 is unverified**: its device name is unknown, so for G4 the tool only requires a CUDA device that is not a T4/L4/A100. Re-run `make colab-gpucheck GPUS=G4` before the first job that needs it and put the reported name into `GPU_MARKERS`. Nothing planned needs G4 unless a generator does not fit 40 GB. Every later entry with training or generation numbers records GPU and precision.
+- **Code:** `tools/colab_job.py`, `tools/colab_gpucheck.sh`, `tests/test_colab_job.py`, `Makefile` (`GPU=`, `colab-gpucheck`), `docs/COLAB.md`.
 
 ---
 

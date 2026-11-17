@@ -4,7 +4,7 @@ You write and run code locally in VS Code. Only the GPU-heavy steps (P1/P2 train
 
 ## Option 1 (recommended): Colab CLI from the terminal
 
-Google's official **Colab CLI** (released June 2026, github.com/googlecolab/google-colab-cli) connects your local terminal to Colab runtimes. Commands this repo relies on: `colab new [-s NAME] [--gpu GPU]`, `colab upload`, `colab exec` (code from stdin or `-f file`), `colab download`, `colab log`, `colab stop`, `colab usage`. GPUs offered: T4, L4, G4, A100, H100.
+Google's official **Colab CLI** (released June 2026, github.com/googlecolab/google-colab-cli) connects your local terminal to Colab runtimes. Commands this repo relies on: `colab new [-s NAME] [--gpu GPU]`, `colab upload`, `colab exec` (code from stdin or `-f file`), `colab download`, `colab log`, `colab stop`, `colab usage`. GPUs on this account: **T4, L4, A100, G4**. H100 is not available; `tools/colab_job.py` rejects it.
 
 **Setup (once):**
 ```bash
@@ -16,13 +16,23 @@ The CLI supports **Linux and macOS only**. On Windows, run it inside **WSL** (VS
 **Run a job:**
 ```bash
 make colab-smoke                                         # CPU, baselines only — verifies the whole loop
-python tools/colab_job.py --gpu L4 scripts/train_reward.py
-python tools/colab_job.py --gpu L4 scripts/train_router.py -- --set router.epochs=10
-python tools/colab_job.py --gpu L4 --no-models scripts/train_router.py   # skip downloading ~0.7 GB of weights
+make colab-gpucheck                                      # requested GPU = assigned GPU? (A100, G4, L4)
+make colab-router GPU=A100                               # P1
+make colab-reward GPU=A100                               # P2
+python tools/colab_job.py --gpu A100 scripts/train_router.py -- --set router.epochs=10
+python tools/colab_job.py --gpu A100 --no-models scripts/train_router.py   # skip downloading ~0.7 GB of weights
 ```
-What `tools/colab_job.py` does: zips `src/ scripts/ configs/ requirements.txt` → `colab new` → uploads the zip and your data CSV → installs requirements → runs the script with paths pointed at the VM → zips `artifacts/` and `reports/` → downloads and unpacks them into your repo → saves the session log to `build/colab/` → `colab stop` (unless `--keep`).
+What `tools/colab_job.py` does: zips `src/ scripts/ configs/ requirements.txt` → `colab new` → uploads the zip and your data CSV → installs requirements → **checks the assigned GPU** → runs the script with paths pointed at the VM → zips `artifacts/` and `reports/` → downloads and unpacks them into your repo → saves the session log to `build/colab/` → `colab stop` (unless `--keep`; also runs when a step fails).
 
-> ⚠️ **Status: untested against a live account** (D-017). It was written from the CLI's documented commands; bundling and the remote code were tested locally. Run `make colab-smoke` first and record the outcome in `DECISIONS.md`. If a command's flags differ in your CLI version, check `colab --help` and fix `tools/colab_job.py`.
+**GPU choice:** `--gpu` flag (`make … GPU=A100`) > `COLAB_GPU` (shell or `.env`) > `L4`. Allowed: `T4`, `L4`, `A100`, `G4`, `none`. Anything else is rejected locally, because the CLI silently turns an unknown name into an A100.
+
+**Three things the tool guards against (all seen on the live CLI, D-021):**
+
+| CLI behaviour | What the tool does |
+|---|---|
+| `colab exec` gives up after **30 s without output** by default | Passes `--timeout 1800` (change with `--exec-timeout`) |
+| `colab exec` **exits 0 even when the remote code raises** | Every remote step prints a final marker (`CMVA_STEP_OK <step>`); a missing marker fails the job |
+| The GPU you get is not checked by the CLI | The setup step asserts `cuda` is available and the device name matches the requested type, before any training |
 
 ## Option 2 (fallback): VS Code Colab extension
 
@@ -39,12 +49,27 @@ The official **Colab** extension (`google.colab`) connects a *notebook* in VS Co
 
 ## Which GPU for which job
 
+Malith's GPU hours are free, so the rule is: **A100 unless it is overkill.** Never H100.
+
 | Job | GPU | Why |
 |---|---|---|
-| P1 router / P2 reward (DeBERTa-base) | **L4** | 24 GB, bf16 (no fp16 NaN risk), fewest compute units per hour of the bf16 GPUs |
-| Same, in a hurry | A100 | Faster, burns units faster |
-| P3–P5 generation, 3–8B model with vLLM | L4 (≤ 8B in bf16), A100/G4 for headroom | KV cache for batching; G4 has about 96 GB |
-| Debug / smoke | none (CPU) or T4 | Cheapest |
+| Smoke test, anything CPU-sized | none (CPU) | Tests the loop, not the hardware |
+| Quick GPU debugging (does it import, one batch) | T4 | An A100 would be overkill. T4 has no bf16, so the code falls back to fp16 |
+| P1 router / P2 reward (DeBERTa-base) | **A100** | bf16 (no fp16 NaN risk), fastest turnaround |
+| P3–P5 generation, 3–8B model with vLLM | **A100** | KV-cache headroom for batching. Same GPU type for every config, so latency is comparable |
+| A model or batch that does not fit 40 GB | G4 | Only then |
+| A100 not available when requested | L4 (training) · G4 (generation) | Fallback; say so in the DECISIONS entry |
+
+**Measured on this account (2026-11-16, `make colab-gpucheck`, D-021):**
+
+| Requested | Device reported by torch | bf16 | Memory | Units / hour | Result |
+|---|---|---|---|---|---|
+| A100 | `NVIDIA A100-SXM4-40GB` | yes | 42.4 GB | 6.73 | pass |
+| L4 | `NVIDIA L4` | yes | 23.7 GB | about 1.94 (2.02 with a CPU session also open) | pass |
+| G4 | — | — | — | — | **not assigned**: `503 Service Unavailable` after 3 min (no capacity) |
+| CPU | cpu | — | — | 0.08 | pass (smoke job) |
+
+**Verify every GPU job.** The setup output must show `device | <name matching the request>`, and the report header's `runtime` line must agree (e.g. `NVIDIA A100-SXM4-40GB | bfloat16`). The tool stops the job on a mismatch. Record the GPU and precision in every DECISIONS entry that cites training or generation numbers. Run `colab usage` before each GPU phase and `colab sessions` after it (must be empty).
 
 ## Data and outputs
 

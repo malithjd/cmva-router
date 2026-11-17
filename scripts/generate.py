@@ -21,6 +21,7 @@ import pandas as pd
 import _bootstrap  # noqa: F401
 from cmva.config import load_config, resolve
 from cmva.data.eval_set import load_eval_set
+from cmva.eval.generation import is_refusal
 from cmva.eval.report import write_report
 from cmva.generation.backends import Backend, MockBackend, OpenAICompatible, VLLMOffline
 from cmva.generation.pipelines import run_config
@@ -65,7 +66,8 @@ def measure_latency(config: str, items: pd.DataFrame, n: int, **kw) -> dict[str,
 def format_stats(config: str, rows: list[dict], seconds: float, max_words: int) -> dict:
     words = pd.Series([len(r["response"].split()) for r in rows])
     return {"config": config, "items": len(rows), "calls_per_item": rows[0]["n_calls"],
-            "empty": float((words == 0).mean()), "words_mean": float(words.mean()), "words_p95": float(words.quantile(0.95)),
+            "empty": float((words == 0).mean()), "refusal": float(pd.Series([is_refusal(r["response"]) for r in rows]).mean()),
+            "words_mean": float(words.mean()), "words_p95": float(words.quantile(0.95)),
             f"over_{max_words}_words": float((words > max_words).mean()),
             "thinking_markers": float(pd.Series([any(m in r["response"] for m in THINK_MARKERS) for r in rows]).mean()),
             "batch_seconds": seconds, "items_per_second": len(rows) / seconds if seconds > 0 else float("nan"),

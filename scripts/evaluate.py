@@ -19,7 +19,7 @@ from cmva.data.load import REWARD_COLUMNS, ROUTER_COLUMNS, load_rows
 from cmva.eval.generation import load_generations
 from cmva.eval.report import write_report
 from cmva.eval.suites import generation_suite, reward_suite, router_suite
-from cmva.reward.scorer import RewardModel
+from cmva.reward.scorer import RewardModel, ValueExpressionModel
 from cmva.utils import get_logger, load_json
 
 
@@ -47,20 +47,33 @@ def run_reward(cfg, log):
     return write_report("reward_eval", sections, cfg["paths"]["reports"], {"artifacts": str(art)})
 
 
-def run_generation(cfg, log, generations: str, name: str, baseline: str | None, use_reward: bool, dev: bool = False):
+def load_value_expr(cfg, log):
+    """The value-expression scorer chosen in configs/value_expr.yaml, or None (with a warning) if it is not trained."""
+    vc = cfg["value_expr"]
+    path = resolve(cfg["paths"]["artifacts"]) / f"{vc['out_prefix']}_{vc['input']}"
+    if not (path / ValueExpressionModel.CONFIG_NAME).exists():
+        log.warning(f"no value-expression model at {path}: the report will have no value match (D-026)")
+        return None
+    return ValueExpressionModel.from_dir(path).score
+
+
+def run_generation(cfg, log, generations: str, name: str, baseline: str | None, use_reward: bool, dev: bool = False,
+                   use_value_expr: bool = True):
     values, ec = cfg["values"], cfg["eval"]
     path, sha = (cfg["paths"]["eval_set_dev"], ec["eval_set"].get("dev_sha256")) if dev else \
         (cfg["paths"]["eval_set"], ec["eval_set"].get("sha256"))
     ev = load_eval_set(path, values, sha)
     gen = load_generations(generations)
     reward_fn = RewardModel.from_dir(resolve(cfg["paths"]["artifacts"]) / cfg["reward"]["out_subdir"]).score if use_reward else None
+    express_fn = load_value_expr(cfg, log) if use_value_expr else None
     sections, items = generation_suite(gen, ev, values, reward_fn, baseline or ec["baseline_config"], ec["rouge_types"],
-                                       ec["n_bootstrap"], cfg["seed"])
+                                       ec["n_bootstrap"], cfg["seed"], express_fn)
     items_dir = resolve(cfg["paths"]["artifacts"]) / "eval"
     items_dir.mkdir(parents=True, exist_ok=True)
     items.drop(columns=["references"]).to_csv(items_dir / f"{name}_items.csv", index=False)
     return write_report(name, sections, cfg["paths"]["reports"],
-                        {"generations": generations, "eval_set": path, "eval_set_sha256": sha, "reward_model": use_reward})
+                        {"generations": generations, "eval_set": path, "eval_set_sha256": sha, "reward_model": use_reward,
+                         "value_expression_model": express_fn is not None})
 
 
 def main(argv=None):
@@ -70,10 +83,11 @@ def main(argv=None):
     ap.add_argument("--name", default=None, help="report name (suite generation)")
     ap.add_argument("--baseline", default=None, help="config id to compare against (default from configs/eval.yaml)")
     ap.add_argument("--no-reward", action="store_true", help="skip rᵀc (no reward model available)")
+    ap.add_argument("--no-value-expr", action="store_true", help="skip the value match (D-026)")
     ap.add_argument("--dev", action="store_true", help="score against the dev tuning set (G12/G11 tuning)")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     args = ap.parse_args(argv)
-    cfg, log = load_config("router", "reward", "eval", overrides=args.set), get_logger()
+    cfg, log = load_config("router", "reward", "value_expr", "eval", overrides=args.set), get_logger()
     if args.suite == "router":
         path = run_router(cfg, log)
     elif args.suite == "reward":
@@ -81,7 +95,7 @@ def main(argv=None):
     else:
         assert args.generations, "--generations is required for suite generation"
         path = run_generation(cfg, log, args.generations, args.name or Path(args.generations).stem, args.baseline,
-                              not args.no_reward, args.dev)
+                              not args.no_reward, args.dev, not args.no_value_expr)
     log.info(f"report: {path}")
 
 

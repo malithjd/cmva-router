@@ -61,6 +61,27 @@ def test_generation_suite_end_to_end(tmp_path):
     assert row["estimate"] == pytest.approx(0.5) and row["excludes_0"]
 
 
+def fake_express(questions, responses):
+    """'be kind' expresses care (value 0) only; anything else expresses every value equally."""
+    return np.array([[0.9, 0.1, 0.1, 0.1, 0.1] if "kind" in r else [0.5] * 5 for r in responses])
+
+
+def test_value_match_in_the_generation_suite(tmp_path):
+    ev = _eval_set()
+    gen = load_generations(_gens(tmp_path, ev))
+    sections, items = generation_suite(gen, ev, VALUES, fake_reward, "B1_single_all_values", ("rougeL",), n_boot=200,
+                                       express_fn=fake_express)
+    assert {"e_care", "vmatch_profile", "vmatch_consensus"} <= set(items.columns)
+    kind = items[items.config == "B4_router_g17"].set_index("eval_id")
+    assert kind.loc["e0000", "vmatch_profile"] == pytest.approx(0.8)        # profile = care: 0.9 - 0.1
+    assert kind.loc["e0001", "vmatch_profile"] == pytest.approx(0.1 - 0.3)  # profile = fairness: expressed the wrong value
+    assert (items[items.config == "B1_single_all_values"]["vmatch_profile"].abs() < 1e-9).all()   # "everything" earns 0
+    titles = [t for t, _ in sections]
+    assert any("Value match by question type" in t for t in titles)
+    cmp = compare_to_baseline(items, "B1_single_all_values", n_boot=200)
+    assert "vmatch_profile" in set(cmp.metric)
+
+
 def test_generation_file_validation(tmp_path):
     p = tmp_path / "bad.jsonl"
     p.write_text(json.dumps({"eval_id": "e0", "config": "x"}))

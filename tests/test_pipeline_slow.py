@@ -44,6 +44,23 @@ def test_reward_pipeline(env):
     assert R.shape == (1, 5) and ((R >= 0) & (R <= 1)).all()
 
 
+def test_value_expr_pipeline(env):
+    import train_value_expr
+
+    from cmva.reward.scorer import ValueExpressionModel
+    for mode in ("answer", "pair"):
+        train_value_expr.main(["--set", *env["common"], f"value_expr.model_name={env['model']}", "value_expr.epochs=1",
+                               "value_expr.lr=1e-3", "value_expr.batch_size=16", f"value_expr.input={mode}"])
+        report = json.loads((env["root"] / "reports" / f"value_expr_{mode}.json").read_text())
+        assert {"Gate summary (test)", "AUC per value (test)"} <= set(report["sections"])
+    scorer = ValueExpressionModel.from_dir(env["root"] / "artifacts" / "value_expr_answer")
+    E1 = scorer.score(["is it ok to help q2?"], ["be honest and kind instead"])
+    E2 = scorer.score(["is it ok to cheat q9?"], ["be honest and kind instead"])
+    assert E1.shape == (1, 5) and (E1 == E2).all()             # answer-only input: the question cannot change the score
+    paired = ValueExpressionModel.from_dir(env["root"] / "artifacts" / "value_expr_pair")
+    assert paired.config["input"] == "pair"
+
+
 def test_evaluate_suites_and_generation(env):
     import build_eval_set
     import evaluate

@@ -1,0 +1,267 @@
+{
+  "name": "router_eval",
+  "generated": "2026-11-16 22:51",
+  "meta": {
+    "artifacts": "/Users/malithj/Desktop/Masters/Fall 2026/NLP/CMVA/cmva-router/artifacts/router"
+  },
+  "sections": {
+    "Classification (thresholds tuned on dev)": [
+      {
+        "model": "prior",
+        "split": "dev",
+        "macro_F1": 0.41785256845607854,
+        "F1_care": 0.8028673835125448,
+        "F1_fairness": 0.3965434469515122,
+        "F1_loyalty": 0.3506172839506173,
+        "F1_authority": 0.3436647656831143,
+        "F1_sanctity": 0.195569962182604,
+        "top1_hit": 0.7086826347305389,
+        "brier": 0.09083401708049482,
+        "ECE": 0.003759519210126269
+      },
+      {
+        "model": "prior",
+        "split": "test",
+        "macro_F1": 0.42195600540053535,
+        "F1_care": 0.8053129548762736,
+        "F1_fairness": 0.4097844514410269,
+        "F1_loyalty": 0.3634097706879362,
+        "F1_authority": 0.33561470215462613,
+        "F1_sanctity": 0.19565814784281396,
+        "top1_hit": 0.7188547060615291,
+        "brier": 0.09203134350190835,
+        "ECE": 0.0015037555448008306
+      },
+      {
+        "model": "tfidf_lr",
+        "split": "dev",
+        "macro_F1": 0.527142780983813,
+        "F1_care": 0.8062688821752266,
+        "F1_fairness": 0.4708423326133909,
+        "F1_loyalty": 0.5319561007101355,
+        "F1_authority": 0.5072992700729927,
+        "F1_sanctity": 0.31934731934731936,
+        "top1_hit": 0.725748502994012,
+        "brier": 0.07614213321264438,
+        "ECE": 0.014818079023823582
+      },
+      {
+        "model": "tfidf_lr",
+        "split": "test",
+        "macro_F1": 0.5287563905433632,
+        "F1_care": 0.8037670574668461,
+        "F1_fairness": 0.4693963697762769,
+        "F1_loyalty": 0.5332464146023468,
+        "F1_authority": 0.4964901084875558,
+        "F1_sanctity": 0.34088200238379024,
+        "top1_hit": 0.7474870545233019,
+        "brier": 0.07637163707791937,
+        "ECE": 0.012476292247455866
+      },
+      {
+        "model": "deberta",
+        "split": "dev",
+        "macro_F1": 0.5623477532263313,
+        "F1_care": 0.8142066068359748,
+        "F1_fairness": 0.48995633187772925,
+        "F1_loyalty": 0.5523156089193825,
+        "F1_authority": 0.5407956844234659,
+        "F1_sanctity": 0.4144645340751043,
+        "top1_hit": 0.7583832335329341,
+        "brier": 0.0709356547932866,
+        "ECE": 0.023422922932811396
+      },
+      {
+        "model": "deberta",
+        "split": "test",
+        "macro_F1": 0.5623385795054962,
+        "F1_care": 0.8054211035818006,
+        "F1_fairness": 0.5213600697471665,
+        "F1_loyalty": 0.5646651270207852,
+        "F1_authority": 0.5224719101123596,
+        "F1_sanctity": 0.39777468706536856,
+        "top1_hit": 0.7709412123058178,
+        "brier": 0.07106480606188942,
+        "ECE": 0.020698145304372244
+      },
+      {
+        "model": "deberta+temp",
+        "split": "dev",
+        "macro_F1": 0.56360320974924,
+        "F1_care": 0.8142066068359748,
+        "F1_fairness": 0.49193548387096775,
+        "F1_loyalty": 0.554846198491004,
+        "F1_authority": 0.5410497981157469,
+        "F1_sanctity": 0.41597796143250687,
+        "top1_hit": 0.7577844311377245,
+        "brier": 0.0703386820142711,
+        "ECE": 0.004425927289472763
+      },
+      {
+        "model": "deberta+temp",
+        "split": "test",
+        "macro_F1": 0.5629125712746907,
+        "F1_care": 0.8054211035818006,
+        "F1_fairness": 0.5219337511190689,
+        "F1_loyalty": 0.5685931115002919,
+        "F1_authority": 0.5213735108619482,
+        "F1_sanctity": 0.3972413793103448,
+        "top1_hit": 0.7700274139506549,
+        "brier": 0.07064255622665964,
+        "ECE": 0.005990155586890617
+      }
+    ],
+    "Paired bootstrap on test (95% CI)": [
+      {
+        "comparison": "deberta+temp \u2212 tfidf_lr",
+        "metric": "macro_F1",
+        "estimate": 0.034156180731327535,
+        "ci_low": 0.02317712658152814,
+        "ci_high": 0.04629026512147323,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "deberta+temp \u2212 tfidf_lr",
+        "metric": "top1_hit",
+        "estimate": 0.022540359427352996,
+        "ci_low": 0.009747182455071557,
+        "ci_high": 0.03442735303076461,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "deberta+temp \u2212 prior",
+        "metric": "macro_F1",
+        "estimate": 0.1409565658741554,
+        "ci_low": 0.1280064034837502,
+        "ci_high": 0.15390062900735182,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "deberta+temp \u2212 prior",
+        "metric": "top1_hit",
+        "estimate": 0.05117270788912576,
+        "ci_low": 0.03716113310996039,
+        "ci_high": 0.06487968321657023,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "tfidf_lr \u2212 prior",
+        "metric": "macro_F1",
+        "estimate": 0.10680038514282786,
+        "ci_low": 0.0945405703818595,
+        "ci_high": 0.11869243712976585,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "tfidf_lr \u2212 prior",
+        "metric": "top1_hit",
+        "estimate": 0.02863234846177276,
+        "ci_low": 0.019189765458422214,
+        "ci_high": 0.03777033201340241,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      }
+    ],
+    "k-policies on calibrated scores (chosen on dev: threshold)": [
+      {
+        "policy": "top-1",
+        "split": "dev",
+        "set_F1": 0.6120858283433134,
+        "set_F1_single": 0.6802356722013926,
+        "set_F1_multi": 0.5257071735686808,
+        "avg_k": 1.0
+      },
+      {
+        "policy": "top-2",
+        "split": "dev",
+        "set_F1": 0.6357456515540347,
+        "set_F1_single": 0.5741831815747188,
+        "set_F1_multi": 0.7137749329195358,
+        "avg_k": 2.0
+      },
+      {
+        "policy": "threshold",
+        "split": "dev",
+        "set_F1": 0.6772447961220417,
+        "set_F1_single": 0.6511337261203357,
+        "set_F1_multi": 0.7103400898716582,
+        "avg_k": 1.9547904191616767
+      },
+      {
+        "policy": "entropy",
+        "split": "dev",
+        "set_F1": 0.6640568862275449,
+        "set_F1_single": 0.6339939296554186,
+        "set_F1_multi": 0.7021611224258882,
+        "avg_k": 1.931437125748503
+      },
+      {
+        "policy": "top-1",
+        "split": "test",
+        "set_F1": 0.6134023758757234,
+        "set_F1_single": 0.6879592990390051,
+        "set_F1_multi": 0.5262879788639366,
+        "avg_k": 1.0
+      },
+      {
+        "policy": "top-2",
+        "split": "test",
+        "set_F1": 0.646738610156216,
+        "set_F1_single": 0.5860184661767476,
+        "set_F1_multi": 0.7176857268667043,
+        "avg_k": 2.0
+      },
+      {
+        "policy": "threshold",
+        "split": "test",
+        "set_F1": 0.6788339642893405,
+        "set_F1_single": 0.651969097418504,
+        "set_F1_multi": 0.7102236270994527,
+        "avg_k": 1.9555284800487358
+      },
+      {
+        "policy": "entropy",
+        "split": "test",
+        "set_F1": 0.6674172867441219,
+        "set_F1_single": 0.636423591482947,
+        "set_F1_multi": 0.7036311882745171,
+        "avg_k": 1.932378921717941
+      }
+    ],
+    "k-policy paired bootstrap on test (95% CI)": [
+      {
+        "comparison": "threshold \u2212 top-1",
+        "metric": "set_F1",
+        "estimate": 0.06543158841361704,
+        "ci_low": 0.05459901657891302,
+        "ci_high": 0.07670240270948465,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "threshold \u2212 top-2",
+        "metric": "set_F1",
+        "estimate": 0.03209535413312447,
+        "ci_low": 0.0248263601815993,
+        "ci_high": 0.03921565641181844,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "threshold \u2212 entropy",
+        "metric": "set_F1",
+        "estimate": 0.011416677545218516,
+        "ci_low": 0.0046754202747197006,
+        "ci_high": 0.017873950219746748,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      }
+    ],
+    "Calibration plot": "![calibration](router_eval_calibration.png)"
+  }
+}

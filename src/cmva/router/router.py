@@ -6,9 +6,10 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers import AutoTokenizer
 
 from cmva.router.policies import make_policies, select
+from cmva.training import load_encoder
 from cmva.utils import Runtime, get_runtime, load_json, sigmoid
 
 
@@ -24,7 +25,7 @@ class Router:
         path = Path(path)
         rt = rt or get_runtime()
         tok = AutoTokenizer.from_pretrained(path / "model")
-        model = AutoModelForSequenceClassification.from_pretrained(path / "model")
+        model = load_encoder(str(path / "model"))
         return cls(model, tok, load_json(path / "router_config.json"), rt)
 
     @torch.no_grad()

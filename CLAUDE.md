@@ -9,7 +9,7 @@ make test             # fast unit tests (CPU, seconds)   |  make test-all  # + e
 make lint             # ruff
 make validate         # check data/processed/MIC_dataset_processed.csv
 make colab-smoke      # verify the Colab CLI loop (CPU)
-make colab-router | make colab-reward                 # GPU training on a Colab L4
+make colab-router GPU=A100 | make colab-reward GPU=A100   # GPU training on Colab (T4 | L4 | A100 | G4)
 python scripts/evaluate.py {router|reward|generation} # evaluation suite
 ```
 Overrides: `--set key=value` (e.g. `--set router.epochs=4 seed=13`). Paths and secrets: `.env` (copy from `.env.example`).

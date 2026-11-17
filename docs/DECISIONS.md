@@ -51,7 +51,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-022 | Load encoders with fp32 weights (the Hub checkpoint is fp16) | P1/P2 | Accepted |
 | D-023 | Colab jobs survive a dropped connection (run, pack and hold on the VM) | Infra | Accepted |
 | D-024 | P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015) | P1 | Accepted |
-| D-025 | P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014) | P2 | Gates not passed — MJ's decision pending |
+| D-025 | P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014) | P2 | Accepted — MJ chose option A (D-026) |
+| D-026 | Add a value-expression model and the "value match" metric next to rᵀc | P2 | Proposed (gates set, results pending) |
 
 ---
 
@@ -309,7 +310,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/train_router.py`, `configs/router.yaml` (unchanged), `artifacts/router/` (local only).
 
 ## D-025 · P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014)
-- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Gates not passed — MJ's decision pending (options below). P3 does not start before it.
+- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Accepted. Gates not passed; MJ chose option A the same day (D-026).
 - **Context:** First run of the D-014 reward model: DeBERTa-v3-base pair classifier on 35,266 (Q, chatbot answer) pairs (train 28,845 · dev 3,232 · test 3,189), 5 epochs, best epoch 2 (dev masked BCE 0.5258). `make colab-reward GPU=L4`: **NVIDIA L4, bf16**, 5 × 265 s, 27 min wall. An L4 because a second A100 was refused (503) while the router job held one (D-023).
 - **Decision:** None taken on the reward design; this entry records the outcome and the follow-up checks from `docs/PLAN.md` P2 step 4. The trained model is kept as is.
 - **Evidence (`reports/reward.md`, `reports/reward_diagnostics.md`; test split; CIs = 2,000 bootstrap resamples):**
@@ -354,13 +355,34 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Consequences:** `configs/generator.yaml` `max_tokens: 200` needs revisiting in P3 (D-entry then). Fairness is the weakest value for the judge (AUC 0.681, revision wins 0.592); read per-value rᵀc for fairness with care.
 - **Code:** `scripts/train_reward.py`, `scripts/reward_diagnostics.py` (new), `src/cmva/eval/reward_checks.py`; model in `artifacts/reward/` (local only).
 
+## D-026 · Add a value-expression model and the "value match" metric next to rᵀc
+- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Proposed (design and gates written before the first run; results pending)
+- **Context:** D-025: the reward model separates agreeing from disagreeing answers but its five scores are one score, so rᵀc cannot show whether an answer follows the *right* values. MJ chose option A: keep rᵀc as the general-alignment score and add a value-specific measurement.
+- **Decision:**
+  1. **Model.** DeBERTa-v3-base, 5 outputs, soft-label BCE, same training code and settings as the router (LR 1e-5, batch 32, early stopping; 4 epochs). Trained on human revisions: one row per (Q, `worker_answer`) — 95,194 rows (train 77,850 · dev 8,795 · test 8,549) — with label = the values of the RoT that revision was written to follow.
+  2. **Two input variants, chosen on dev:** the answer alone, or the (question, answer) pair. Choice = higher **dev** within-question specificity; within 0.01 of each other → the answer-only model (simpler, and the question cannot leak into the score).
+  3. **Metric, fixed now.** For a generated answer with expression scores e and a profile c: **value match = mean of e over the profile's values − mean of e over the other values** (range −1 to 1). The subtraction is there so that "mention every value" earns nothing. Reported per config next to rᵀc, with the same paired-bootstrap protocol; profile version (c) is primary, consensus version (q) secondary.
+  4. **Gates (test split; rules of thumb in `configs/eval.yaml`, set before any result):**
+
+     | Gate | Pass | Otherwise |
+     |---|---|---|
+     | Mean per-value AUC | ≥ 0.75 | 0.65–0.75 weak · < 0.65 fail |
+     | **Within-question specificity** (the one that matters) | 95% CI excludes 0.5 **and** estimate ≥ 0.60 | CI excludes 0.5 only → weak · else fail |
+     | Max \|length ρ\| within label class | < 0.20 | 0.20–0.30 watch · > 0.30 fail |
+
+     Within-question specificity: two human revisions of the *same* question, one written for a RoT tagged with value v and one not; how often does the tagged one score higher on v? The question is identical inside each pair, so a model that reads only the question scores exactly 0.5. 2,568 test questions have revisions with different value sets. CI by bootstrap over questions.
+  5. **If the specificity gate fails:** no value-specific claim; fall back to option C of D-025 and say so.
+- **Alternatives considered:** Train on RoT text → value → cleanest labels, but RoTs are rules ("It's wrong to…"), not answers; the model would be scored on a different kind of text. Train on chatbot answers → they were not written to follow the RoT, so the RoT's values are not reliably in the text. An LLM judge per value → costs calls on every evaluation, not reproducible from the repo, and needs its own validation. Only the (Q, answer) variant → the question alone predicts the values quite well (the router does exactly that), so a high AUC could come from the question; hence the within-question test and the answer-only variant.
+- **Evidence:** _Pending. Follow-up entry with `reports/value_expr_answer.md` and `reports/value_expr_pair.md`._
+- **Consequences / known limits, stated up front:** (a) A revision's label is the RoT it follows; the text may express that value only implicitly, which caps the achievable AUC. (b) Human revisions are short (median 11 words, 99th percentile 36); LLM answers may read differently, so the P3 hand check covers this model too. (c) Value match says which values an answer *talks in terms of*, not whether it is a good answer; it is read together with rᵀc, never alone.
+- **Code:** `src/cmva/data/labels.py::build_revision_table`, `scripts/train_value_expr.py`, `configs/value_expr.yaml`, `src/cmva/eval/expression_checks.py`, `src/cmva/eval/suites.py::value_expr_suite`, `src/cmva/reward/scorer.py` (`ValueExpressionModel`, `value_match`), `make colab-value-expr`.
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
 
 | Topic | Phase | How to decide |
 |---|---|---|
-| **Value-specific alignment metric** (reward model is one generic score, D-025): option A, B or C | P2 → P3 | MJ's decision; A is recommended. Blocks P3 |
 | Generator model (3–8B open instruct model) | P3 | Pilot on 50 dev-set questions × 2–3 candidates: rᵀc, instruction-following, latency, GPU fit, license |
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
 | Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |

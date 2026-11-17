@@ -17,3 +17,9 @@ eval:
     revision_min: 0.70
     length_rho_ok: 0.20
     length_rho_bad: 0.30
+  value_expr_gates:        # written before the first run, see D-026
+    auc_good: 0.75         # mean per-value AUC on test: >= pass · 0.65-0.75 weak · < 0.65 fail
+    auc_floor: 0.65
+    specificity_min: 0.60  # within-question specificity: pass = CI excludes 0.5 and estimate >= this
+    length_rho_ok: 0.20
+    length_rho_bad: 0.30

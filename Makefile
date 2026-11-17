@@ -3,7 +3,7 @@ PY ?= python
 # Colab GPU for the colab-* targets: make colab-router GPU=A100. Empty -> COLAB_GPU (shell or .env), else L4.
 GPU ?=
 GPU_FLAG = $(if $(GPU),--gpu $(GPU))
-.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward
+.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -55,3 +55,6 @@ colab-router: ## P1 on Colab: make colab-router GPU=A100 (T4 | L4 | A100 | G4)
 
 colab-reward: ## P2 on Colab: make colab-reward GPU=A100
 	$(PY) tools/colab_job.py $(GPU_FLAG) scripts/train_reward.py
+
+colab-value-expr: ## value-expression model on Colab: make colab-value-expr GPU=A100 INPUT=answer|pair
+	$(PY) tools/colab_job.py $(GPU_FLAG) scripts/train_value_expr.py -- --set value_expr.input=$(or $(INPUT),answer)

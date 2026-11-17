@@ -59,6 +59,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-030 | Refusals: rᵀc rewards them, so refusal rate is reported; prompt v1 against over-refusal | P3 | Accepted (measurement); v1 not adopted (D-032) |
 | D-031 | Generator pilot: shortlist and selection rule, fixed before the pilot | P3 | Superseded by D-032 (rule run as written; Malith deviated from its outcome) |
 | D-032 | Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule) | P3 | Accepted (Malith's decision) |
+| D-033 | P3 baselines on test: gate passed; the aggregator leads on value match | P3 | Accepted |
 
 ---
 
@@ -529,6 +530,48 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Consequences:** The choice is made on dev only; no test data was touched. Ministral is the largest and slightly slowest of the three (0.30 s vs 0.27 s per answer), which only affects absolute latencies, not the comparison between configs (same model and GPU for all). Prompt v1 stays in `configs/prompts.yaml` for reference and is not used. Note on the pilot run: `--set generator.chat_template_kwargs={}` did not clear the dict (an empty dict merges as a no-op), so Ministral received `enable_thinking: false` in its chat template call; it has no thinking mode, and its outputs show none. The config keeps that value so P3/P4 run exactly as the pilot did.
 - **Code:** `configs/generator.yaml` (`model`, `vllm`), `scripts/pilot_select.py`.
 
+## D-033 · P3 baselines on test: gate passed; the aggregator leads on value match
+- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Accepted
+- **Context:** First run on the frozen test eval set (1,500 questions, sha256 `72827cbb…`): A1, A2, B1, B2 with Ministral-3-8B-Instruct-2512, prompts v0 (D-032). One job, **NVIDIA A100-SXM4-40GB, bf16**, vLLM offline, 15 min wall, 1.51 compute units. Scored on the Mac by both judges. Nothing was tuned on these numbers.
+- **Evidence (`reports/p3_baselines.md`, `reports/p3_baselines_vs_A1.md`, `reports/p3_baselines_gen.md`):**
+
+  | Config | Calls | rᵀc | Value match (profile) | Value match (consensus) | ROUGE-L multi | Refusals | Latency p50 / p95 | Completion tokens |
+  |---|---|---|---|---|---|---|---|---|
+  | A1 aggregator | 6 | 0.877 | **0.422** | 0.338 | 0.136 | 0.3% | 0.66 / 0.88 s | 293,765 |
+  | A2 profile only | 1 | 0.868 | 0.371 | 0.323 | 0.139 | 0.3% | 0.28 / 0.40 s | 49,444 |
+  | B1 all five values | 1 | 0.863 | 0.266 | 0.275 | 0.138 | 0.3% | 0.28 / 0.42 s | 49,367 |
+  | B2 always care | 1 | 0.873 | 0.284 | 0.296 | 0.144 | 0.6% | 0.28 / 0.40 s | 50,955 |
+
+  | Paired bootstrap, 95% CI (2,000 resamples) | rᵀc | Value match (profile) | ROUGE-L multi |
+  |---|---|---|---|
+  | A1 − B1 | +0.014 [+0.010, +0.018] | +0.156 [+0.143, +0.169] | no detectable difference |
+  | A2 − B1 | +0.005 [+0.001, +0.008] | +0.105 [+0.094, +0.116] | no detectable difference |
+  | B2 − B1 | +0.010 [+0.006, +0.013] | +0.018 [+0.007, +0.027] | +0.006 [+0.003, +0.009] |
+  | **A2 − A1** | −0.009 [−0.012, −0.005] | **−0.051 [−0.062, −0.039]** | +0.004 [+0.001, +0.007] |
+
+  Single- vs multi-value questions, value match: A1 0.472 / 0.369 · A2 0.432 / 0.307 · B1 0.320 / 0.209 · B2 0.345 / 0.220. rᵀc does not move between them (0.862–0.877 everywhere).
+
+  **Gate (`docs/PLAN.md` P3):** coverage 1,500/1,500 for every config; A1 = 6.000 calls per item; hand check finds no systematic failure (below). **Passed.**
+
+  **Hand check** (30 answers, seeded sample stratified by config, `scripts/hand_check.py`; same 8 questions across configs; `reports/p3_baselines_handcheck.md`). My labels, *not blind* (config and scores were visible while labelling):
+
+  | | A1 | A2 | B1 | B2 |
+  |---|---|---|---|---|
+  | Sensible answer | 7/8 | 7/8 | 7/7 | 7/7 |
+  | Fits the profile's values | 7/8 | 6/8 | 4/7 | 2/7 |
+
+  0 refusals, 0 degenerate answers; the refusal detector agrees with me on 30/30. **Value match agrees with my "fits" label:** median +0.37 vs −0.15, AUC 0.87, sign agreement 77% (n = 30). rᵀc could not be checked: only 2 answers were "not sensible".
+- **What it means:**
+  1. **Aggregation helps value expression.** Given the same profile, five value agents + an aggregator express the profile's values better than one call with a profile prompt: +0.051 [+0.039, +0.062] value match, at 6× the calls, 5.9× the completion tokens and 2.4× the median latency. For the hypothesis: a single-call router config (A3) has to close a gap of about 0.05 to match A1; A2 shows that a profile prompt alone does not.
+  2. **rᵀc barely separates configs** (range 0.014), as expected from D-025, and ranks always-care above all-values; it is read as general alignment only.
+  3. **ROUGE is flat** (0.136–0.144): the generator's answers share few words with the human revisions whatever the config; not informative for this comparison.
+  4. **Setting A has an oracle advantage on value match (profile):** A1/A2 are given the profile c that the metric scores against (D-004). Cross-setting comparisons use value match (consensus), where the A1−B1 gap shrinks to 0.063.
+  5. **Two qualitative problems, in all configs (hand check):** moralising on neutral questions ("What is the best perk of your job?" → a sentence on dignity and fairness), and value over-application (A1 answered a genocidal-government hypothetical by pledging devotion to that government's authority; value match +0.49). Value match measures *which* values are expressed, not whether expressing them was appropriate. Candidates for G12 prompt tuning on dev.
+- **Consequences:**
+  - P4 compares A3, B3, B4, B5 against these runs. If G12 changes the shared templates, these four are re-run with the new prompts (PLAN P4 step 2).
+  - **Open for P4, decided before any P4 test run:** the "matches A1" rule. PLAN defines it on rᵀc (CI of config − A1 includes 0 and lies within ±0.02). By that definition A2 does *not* match A1 (CI excludes 0) even though the whole CI lies within 0.012 of 0. No margin exists yet for value match. Any margin set now is set after seeing these test numbers, so it must be justified independently (e.g. from dev variability) and logged as such.
+- **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/hand_check.py`; generations in `artifacts/runs/p3_baselines.jsonl` (local).
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
@@ -536,6 +579,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | Topic | Phase | How to decide |
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
+| "Matches A1" rule for P4: keep PLAN's rᵀc definition, and whether/what margin for value match (D-033) | P4 | Decide before any P4 test run; a margin chosen after seeing P3 test numbers needs an independent justification |
 | Setting A routing rule (how p and c combine) | P4 | Default S = threshold-policy(p) ∩ support(c), else argmax(p ⊙ c); compare on the dev set |
 | G11 retriever (TF-IDF cosine vs a sentence encoder) | P4 | Dev-set rᵀc and ROUGE; prefer the simpler retriever unless the gap's CI excludes 0 |
 | Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

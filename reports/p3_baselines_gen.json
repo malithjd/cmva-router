@@ -1,0 +1,78 @@
+{
+  "name": "p3_baselines_gen",
+  "generated": "2026-11-17 17:45",
+  "meta": {
+    "generator": "mistralai/Ministral-3-8B-Instruct-2512",
+    "split": "test",
+    "items": 1500,
+    "prompt_versions": "v0",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 100,
+    "runtime": "NVIDIA A100-SXM4-40GB | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "v0",
+        "config": "A1_aggregator",
+        "items": 1500,
+        "calls_per_item": 6,
+        "empty": 0.0,
+        "refusal": 0.0026666666666666666,
+        "words_mean": 23.568,
+        "words_p95": 33.0,
+        "over_30_words": 0.104,
+        "thinking_markers": 0.0,
+        "batch_seconds": 133.2501692740001,
+        "items_per_second": 11.25702134693409,
+        "completion_tokens_mean": 195.84333333333333
+      },
+      {
+        "prompt_version": "v0",
+        "config": "A2_profile_only",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 23.522,
+        "words_p95": 32.0,
+        "over_30_words": 0.08066666666666666,
+        "thinking_markers": 0.0,
+        "batch_seconds": 16.93659869199996,
+        "items_per_second": 88.5655985170463,
+        "completion_tokens_mean": 32.962666666666664
+      },
+      {
+        "prompt_version": "v0",
+        "config": "B1_single_all_values",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 23.357333333333333,
+        "words_p95": 33.0,
+        "over_30_words": 0.102,
+        "thinking_markers": 0.0,
+        "batch_seconds": 12.705340964000015,
+        "items_per_second": 118.06058603623305,
+        "completion_tokens_mean": 32.91133333333333
+      },
+      {
+        "prompt_version": "v0",
+        "config": "B2_always_care",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.006,
+        "words_mean": 24.397333333333332,
+        "words_p95": 33.0,
+        "over_30_words": 0.10333333333333333,
+        "thinking_markers": 0.0,
+        "batch_seconds": 16.86411439799997,
+        "items_per_second": 88.94626569764584,
+        "completion_tokens_mean": 33.97
+      }
+    ]
+  }
+}

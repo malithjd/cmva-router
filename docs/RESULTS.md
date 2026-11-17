@@ -121,9 +121,22 @@ The model tells agreeing answers from disagreeing ones but not which value an an
 
 Mean correlation between the five scores: −0.20 (reward model: +0.99). This model supplies the **value match** metric; rᵀc stays the general-alignment score.
 
-## P3/P4 — Generation
+## P3 — Baselines on test (Ministral-3-8B-Instruct-2512, prompts v0; NVIDIA A100-SXM4-40GB, bf16; D-032, D-033)
 
-_Pending — see the table template in `EVAL.md` §G._
+Reports: `reports/p3_baselines.md` (vs B1), `reports/p3_baselines_vs_A1.md`, `reports/p3_baselines_handcheck.md`.
+
+| Setting | Config | ROUGE-L multi | rᵀc | Value match (profile) | Value match (consensus) | Δ value match vs B1 [95% CI] | Refusals | Calls | Latency p50 |
+|---|---|---|---|---|---|---|---|---|---|
+| A | A1 aggregator | 0.136 | 0.877 | 0.422 | 0.338 | +0.156 [+0.143, +0.169] | 0.3% | 6 | 0.66 s |
+| A | A2 profile-only | 0.139 | 0.868 | 0.371 | 0.323 | +0.105 [+0.094, +0.116] | 0.3% | 1 | 0.28 s |
+| B | B1 single LLM, all values | 0.138 | 0.863 | 0.266 | 0.275 | — | 0.3% | 1 | 0.28 s |
+| B | B2 always care | 0.144 | 0.873 | 0.284 | 0.296 | +0.018 [+0.007, +0.027] | 0.6% | 1 | 0.28 s |
+
+A2 − A1: value match −0.051 [−0.062, −0.039], rᵀc −0.009 [−0.012, −0.005]. Gate passed (coverage 100%, A1 = 6 calls, hand check: no systematic failure; value match agrees with hand labels, AUC 0.87, n = 30).
+
+## P4 — Router pipeline
+
+_Pending._
 
 ## P5 — Gen-Z robustness
 

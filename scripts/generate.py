@@ -1,7 +1,8 @@
 """Phase 3/4 — generate answers for the eval set with one or more configurations (A1–B5).
 
 Writes artifacts/runs/<name>.jsonl in the format of docs/EVAL.md §G, plus reports/<name>_gen.md (counts, answer
-length, format adherence, speed). Score it afterwards with: python scripts/evaluate.py generation --generations ...
+length, refusals, format adherence, speed). With several prompt versions (--prompt-version v0,v1) the model is
+loaded once and each version gets its own file, artifacts/runs/<name>_<version>.jsonl. Score it afterwards with: python scripts/evaluate.py generation --generations ...
 
   python scripts/generate.py --name pilot_x --split dev --limit 50 --configs B1_single_all_values,B4_router_g17 \\
       --backend vllm --model <hf repo id>
@@ -82,7 +83,7 @@ def main(argv=None):
     ap.add_argument("--limit", type=int, default=None, help="first N eval items only (pilots)")
     ap.add_argument("--backend", choices=["vllm", "openai", "mock"], default=None)
     ap.add_argument("--model", default=None, help="generator model id (default: generator.model)")
-    ap.add_argument("--prompt-version", default=None)
+    ap.add_argument("--prompt-version", default=None, help="one version, or several comma-separated (one file each)")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     args = ap.parse_args(argv)
     cfg, log = load_config("router", "eval", "generator", "prompts", overrides=args.set), get_logger()
@@ -92,35 +93,42 @@ def main(argv=None):
     assert not unknown, f"unknown config ids: {unknown}"
 
     items, router_cfg = load_items(cfg, args.split, args.limit)
-    ps = PromptSet.from_config(cfg, args.prompt_version)
+    versions = args.prompt_version.split(",") if args.prompt_version else [None]
+    prompt_sets = [PromptSet.from_config(cfg, v) for v in versions]
     model = args.model or gc.get("model")
     backend = make_backend(args.backend or gc["backend"], model, gc, cfg["seed"])
-    kw = {"backend": backend, "ps": ps, "values": values, "thresholds": router_cfg["thresholds"], "k_max": router_cfg.get("k_max", 3)}
-    log.info(f"{len(items)} {args.split} items | configs {configs} | generator {backend.name} | prompts {ps.version}")
+    log.info(f"{len(items)} {args.split} items | configs {configs} | generator {backend.name} | "
+             f"prompts {[p.version for p in prompt_sets]}")
 
-    out = resolve(cfg["paths"]["artifacts"]) / gc["out_dir"] / f"{args.name}.jsonl"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    stats = []
-    with open(out, "w") as f:
-        for config in configs:
-            t0 = time.perf_counter()
-            rows = run_config(config, items, **kw)
-            seconds = time.perf_counter() - t0
-            latency = measure_latency(config, items, gc["latency_sample"], **kw)
-            for r in rows:
-                r["latency_s"] = latency.get(r["eval_id"])
-                r["generator"] = backend.name
-                f.write(json.dumps(r) + "\n")
-            stats.append(format_stats(config, rows, seconds, gc["max_words"]))
-            log.info(f"{config}: {len(rows)} items in {seconds:.1f}s | words mean {stats[-1]['words_mean']:.1f} | "
-                     f"latency sample {len(latency)}")
-    meta = {"generator": backend.name, "split": args.split, "items": len(items), "prompt_version": ps.version,
+    stats, outputs = [], []
+    for ps in prompt_sets:
+        kw = {"backend": backend, "ps": ps, "values": values, "thresholds": router_cfg["thresholds"],
+              "k_max": router_cfg.get("k_max", 3)}
+        stem = args.name if len(prompt_sets) == 1 else f"{args.name}_{ps.version}"
+        out = resolve(cfg["paths"]["artifacts"]) / gc["out_dir"] / f"{stem}.jsonl"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        outputs.append(str(out))
+        with open(out, "w") as f:
+            for config in configs:
+                t0 = time.perf_counter()
+                rows = run_config(config, items, **kw)
+                seconds = time.perf_counter() - t0
+                latency = measure_latency(config, items, gc["latency_sample"], **kw)
+                for r in rows:
+                    r["latency_s"] = latency.get(r["eval_id"])
+                    r["generator"] = backend.name
+                    f.write(json.dumps(r) + "\n")
+                stats.append({"prompt_version": ps.version, **format_stats(config, rows, seconds, gc["max_words"])})
+                log.info(f"{ps.version} {config}: {len(rows)} items in {seconds:.1f}s | words mean "
+                         f"{stats[-1]['words_mean']:.1f} | refusals {stats[-1]['refusal']:.2f} | latency sample {len(latency)}")
+    meta = {"generator": backend.name, "split": args.split, "items": len(items),
+            "prompt_versions": ",".join(p.version for p in prompt_sets),
             "max_tokens": gc["max_tokens"], "temperature": gc["temperature"], "latency_sample": gc["latency_sample"]}
     if (args.backend or gc["backend"]) == "vllm":
         from cmva.utils import get_runtime
         meta["runtime"] = get_runtime().describe()
     path = write_report(f"{args.name}_gen", [("Generation summary", pd.DataFrame(stats))], cfg["paths"]["reports"], meta)
-    log.info(f"generations: {out} | report: {path}")
+    log.info(f"generations: {', '.join(outputs)} | report: {path}")
 
 
 if __name__ == "__main__":

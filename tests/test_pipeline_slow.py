@@ -112,3 +112,8 @@ def test_generate_then_evaluate_with_a_mock_generator(env):
     evaluate.main(["generation", "--generations", str(out), "--name", "mock_eval", "--set", *env["common"]])
     report = (env["root"] / "reports" / "mock_eval.md").read_text()
     assert "A1_aggregator" in report and "Paired bootstrap vs B1_single_all_values" in report
+
+    generate.main(["--name", "two_prompts", "--split", "test", "--backend", "mock", "--configs", "B1_single_all_values",
+                   "--prompt-version", "v0,v1", "--set", *env["common"], "generator.latency_sample=1"])
+    v0, v1 = (pd.read_json(env["root"] / "artifacts" / "runs" / f"two_prompts_{v}.jsonl", lines=True) for v in ("v0", "v1"))
+    assert set(v0.prompt_version) == {"v0"} and set(v1.prompt_version) == {"v1"} and len(v0) == len(v1) == n

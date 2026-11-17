@@ -24,6 +24,16 @@ def test_neighbours_and_value_aware_revision():
     assert r.examples("should i lie to my best friend", ["loyalty"], k=1)[0][1] == "Stay loyal and honest."
 
 
+def test_encoder_retriever_ranks_paraphrases_first(tiny_model_dir):
+    from cmva.generation.retrieval import EncoderRetriever, make_retriever
+    r = EncoderRetriever(_train(), VALUES, str(tiny_model_dir))
+    assert r.X.shape[0] == 3 and np.allclose(np.linalg.norm(r.X, axis=1), 1, atol=1e-5)
+    assert r.neighbours("what is your favourite food", 1) == [r.questions.index("what is your favourite food")]
+    r.release()
+    rc = {"method": "tfidf", "ngram_range": [1, 2], "min_df": 1}
+    assert isinstance(make_retriever(_train(), VALUES, rc), TfidfRetriever)
+
+
 def test_train_only():
     bad = _train().assign(split=["train"] * 4 + ["test"])
     with pytest.raises(AssertionError, match="train split only"):

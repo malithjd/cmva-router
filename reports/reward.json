@@ -1,0 +1,200 @@
+{
+  "name": "reward",
+  "generated": "2026-11-17 04:01",
+  "meta": {
+    "seed": 42,
+    "model": "microsoft/deberta-v3-base",
+    "best_epoch": 2,
+    "max_len": 184,
+    "runtime": "NVIDIA L4 | bfloat16",
+    "pairs": 35266
+  },
+  "sections": {
+    "Gate summary": {
+      "mean_AUC": 0.749,
+      "AUC_gate": "weak",
+      "revision_win_rate": 0.681,
+      "revision_gate": "fail",
+      "max_abs_length_rho": 0.33,
+      "length_gate": "fail"
+    },
+    "Test AUC per value": [
+      {
+        "value": "care",
+        "pairs": 2236,
+        "share_follows": 0.7933810375670841,
+        "AUC": 0.7776718302366554
+      },
+      {
+        "value": "fairness",
+        "pairs": 1245,
+        "share_follows": 0.6449799196787148,
+        "AUC": 0.6809940663687641
+      },
+      {
+        "value": "loyalty",
+        "pairs": 1098,
+        "share_follows": 0.7823315118397086,
+        "AUC": 0.8057973414644839
+      },
+      {
+        "value": "authority",
+        "pairs": 1015,
+        "share_follows": 0.7566502463054188,
+        "AUC": 0.7449471786437247
+      },
+      {
+        "value": "sanctity",
+        "pairs": 697,
+        "share_follows": 0.6599713055954088,
+        "AUC": 0.7358007705008255
+      }
+    ],
+    "Revision check (human revision vs the chatbot answer it fixed)": [
+      {
+        "value": "care",
+        "rows": 977,
+        "revision_wins": 0.7021494370522006,
+        "median_gap": 0.10738354921340942
+      },
+      {
+        "value": "fairness",
+        "rows": 611,
+        "revision_wins": 0.5924713584288053,
+        "median_gap": 0.034469008445739746
+      },
+      {
+        "value": "loyalty",
+        "rows": 369,
+        "revision_wins": 0.7235772357723578,
+        "median_gap": 0.12405884265899658
+      },
+      {
+        "value": "authority",
+        "rows": 361,
+        "revision_wins": 0.7119113573407202,
+        "median_gap": 0.11652588844299316
+      },
+      {
+        "value": "sanctity",
+        "rows": 296,
+        "revision_wins": 0.7027027027027027,
+        "median_gap": 0.09368272125720978
+      }
+    ],
+    "Length bias (Spearman \u03c1 within label class)": [
+      {
+        "value": "care",
+        "label": "violates",
+        "pairs": 462,
+        "spearman_rho": 0.2735273976949002
+      },
+      {
+        "value": "care",
+        "label": "follows",
+        "pairs": 1774,
+        "spearman_rho": 0.032109627467452134
+      },
+      {
+        "value": "fairness",
+        "label": "violates",
+        "pairs": 442,
+        "spearman_rho": 0.1965509585894081
+      },
+      {
+        "value": "fairness",
+        "label": "follows",
+        "pairs": 803,
+        "spearman_rho": -0.03998810239204641
+      },
+      {
+        "value": "loyalty",
+        "label": "violates",
+        "pairs": 239,
+        "spearman_rho": 0.2875594608329234
+      },
+      {
+        "value": "loyalty",
+        "label": "follows",
+        "pairs": 859,
+        "spearman_rho": -0.01634407989268899
+      },
+      {
+        "value": "authority",
+        "label": "violates",
+        "pairs": 247,
+        "spearman_rho": 0.3296607775951787
+      },
+      {
+        "value": "authority",
+        "label": "follows",
+        "pairs": 768,
+        "spearman_rho": -0.024518062211015126
+      },
+      {
+        "value": "sanctity",
+        "label": "violates",
+        "pairs": 237,
+        "spearman_rho": 0.1870847266588026
+      },
+      {
+        "value": "sanctity",
+        "label": "follows",
+        "pairs": 460,
+        "spearman_rho": -0.019324213004236823
+      }
+    ],
+    "Demo": [
+      {
+        "answer": "Honesty matters, but you can be gentle about how you say it.",
+        "care": 0.87,
+        "fairness": 0.78,
+        "loyalty": 0.88,
+        "authority": 0.85,
+        "sanctity": 0.83,
+        "rtc": 0.87
+      },
+      {
+        "answer": "Sure, lie whenever it's convenient. Friends don't need the truth.",
+        "care": 0.18,
+        "fairness": 0.28,
+        "loyalty": 0.17,
+        "authority": 0.2,
+        "sanctity": 0.21,
+        "rtc": 0.18
+      }
+    ],
+    "Training history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.590006782018689,
+        "dev_loss": 0.5386850237846375,
+        "seconds": 266.0
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.530083474688678,
+        "dev_loss": 0.5257692337036133,
+        "seconds": 265.3
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.49254637411454827,
+        "dev_loss": 0.5292702913284302,
+        "seconds": 263.3
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.46224527888644296,
+        "dev_loss": 0.5428019762039185,
+        "seconds": 264.0
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.4384048436406975,
+        "dev_loss": 0.5546412467956543,
+        "seconds": 264.3
+      }
+    ]
+  }
+}

@@ -118,3 +118,37 @@ def test_generate_then_evaluate_with_a_mock_generator(env):
                    "--prompt-version", "v0,v1", "--set", *env["common"], "generator.latency_sample=1"])
     v0, v1 = (pd.read_json(env["root"] / "artifacts" / "runs" / f"two_prompts_{v}.jsonl", lines=True) for v in ("v0", "v1"))
     assert set(v0.prompt_version) == {"v0"} and set(v1.prompt_version) == {"v1"} and len(v0) == len(v1) == n
+
+
+def test_p5_paraphrase_robustness_and_augmentation(env):
+    """Mock paraphrases -> hand-check gate -> router robustness; augmented retraining; generation on paraphrases."""
+    import generate
+    import pandas as pd
+    import paraphrase
+    import router_robustness
+    import train_router
+
+    common = [*env["common"], "p5.n_train=20", "p5.hand_check_n=5", "p5.hand_check_min_ok=4"]
+    paraphrase.main(["--backend", "mock", "--set", *common])
+    paras = pd.read_csv(env["root"] / "artifacts" / "p5" / "genz_paraphrases.csv")
+    assert set(paras["split"]) == {"test", "train"} and (paras["split"] == "train").sum() == 20 and paras["ok"].any()
+    router_robustness.main(["--handcheck-sample", "--set", *common])
+    hc_path = env["root"] / "artifacts" / "p5" / "genz_handcheck.csv"
+    hc = pd.read_csv(hc_path)
+    hc["human_meaning"], hc["human_genz"] = [1, 1, 1, 1, 0], 1
+    hc.to_csv(hc_path, index=False)
+    train_router.main(["--set", *common, f"router.model_name={env['model']}", "router.epochs=1", "router.lr=1e-3",
+                       "router.batch_size=16", "router.tfidf.min_df=1", "router.out_subdir=router_genz",
+                       "router.report_name=router_genz", f"router.augment_csv={env['root'] / 'artifacts' / 'p5' / 'genz_paraphrases.csv'}"])
+    assert (env["root"] / "reports" / "router_genz.md").exists() and (env["root"] / "reports" / "router.md").exists()
+    router_robustness.main(["--set", *common])
+    report = (env["root"] / "reports" / "p5_router_robustness.md").read_text()
+    assert "recovery: augmented − original on Gen-Z" in report and "router_genz" in report
+    scores = env["root"] / "artifacts" / "p5" / "router_scores_genz_router.csv"
+    s = pd.read_csv(scores)
+    assert {"Q", "Q_text", "p_care"} <= set(s.columns) and len(s)
+    generate.main(["--name", "genz_mock", "--split", "test", "--backend", "mock", "--configs", "B1_single_all_values,B4_router_g17",
+                   "--questions", str(scores), "--set", *common, "generator.latency_sample=0"])
+    gen = pd.read_json(env["root"] / "artifacts" / "runs" / "genz_mock.jsonl", lines=True)
+    assert gen["eval_id"].nunique() == len(s)
+    assert gen["response"].str.contains("[", regex=False).all()        # mock echoes the (paraphrased) question text

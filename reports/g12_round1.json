@@ -1,0 +1,266 @@
+{
+  "name": "g12_round1",
+  "generated": "2026-11-17 13:42",
+  "meta": {
+    "round": 1,
+    "rule": "D-035",
+    "eval_set": "/Users/malithj/Desktop/Masters/Fall 2026/NLP/CMVA/cmva-router/data/eval/eval_set_dev_v1.csv"
+  },
+  "sections": {
+    "Pooled over the configs (dev, 300 questions)": [
+      {
+        "version": "v0",
+        "vmatch_profile": 0.30933012387401143,
+        "rtc_profile": 0.8642337016087203,
+        "rougeL_multi": 0.14210428601247252,
+        "refusal": 0.0,
+        "ai_deflection": 0.0019047619047619048,
+        "over_words": 0.08238095238095237,
+        "words_mean": 23.29952380952381,
+        "answers": 2100
+      },
+      {
+        "version": "g12_r1a",
+        "vmatch_profile": 0.2960702972290372,
+        "rtc_profile": 0.8565999810941636,
+        "rougeL_multi": 0.1443974976121241,
+        "refusal": 0.0,
+        "ai_deflection": 0.0,
+        "over_words": 0.38761904761904764,
+        "words_mean": 29.246190476190478,
+        "answers": 2100
+      },
+      {
+        "version": "g12_r1b",
+        "vmatch_profile": 0.2939027217277769,
+        "rtc_profile": 0.8528474692822922,
+        "rougeL_multi": 0.14636276029247183,
+        "refusal": 0.0033333333333333335,
+        "ai_deflection": 0.005714285714285714,
+        "over_words": 0.12428571428571429,
+        "words_mean": 23.882857142857144,
+        "answers": 2100
+      }
+    ],
+    "Candidates vs incumbent": [
+      {
+        "candidate": "g12_r1a",
+        "guard_refusal": true,
+        "guard_rouge": true,
+        "guard_length": false,
+        "vmatch_diff_estimate": -0.013259826644974214,
+        "vmatch_diff_ci_low": -0.026043207214809846,
+        "vmatch_diff_ci_high": -0.00066597806053405,
+        "vmatch_diff_excludes_0": true,
+        "vmatch_diff_pairs": 2100
+      },
+      {
+        "candidate": "g12_r1b",
+        "guard_refusal": true,
+        "guard_rouge": true,
+        "guard_length": true,
+        "vmatch_diff_estimate": -0.015427402146234519,
+        "vmatch_diff_ci_low": -0.02506965665528754,
+        "vmatch_diff_ci_high": -0.00600312037233982,
+        "vmatch_diff_excludes_0": true,
+        "vmatch_diff_pairs": 2100
+      }
+    ],
+    "Decision": {
+      "incumbent": "v0",
+      "winner": "v0",
+      "why": "best passing candidate g12_r1b: value-match gain CI includes 0 (or is negative) -> incumbent stays"
+    },
+    "Per version and config": [
+      {
+        "version": "v0",
+        "config": "A1_aggregator",
+        "vmatch_profile": 0.4033888750194779,
+        "rtc_profile": 0.8722155268490315,
+        "rougeL_multi": 0.13421360022164958,
+        "refusal": 0.0,
+        "words_mean": 23.116666666666667
+      },
+      {
+        "version": "v0",
+        "config": "A2_profile_only",
+        "vmatch_profile": 0.3496357247499852,
+        "rtc_profile": 0.8590171348220773,
+        "rougeL_multi": 0.1406031844319057,
+        "refusal": 0.0,
+        "words_mean": 22.893333333333334
+      },
+      {
+        "version": "v0",
+        "config": "A3_router_profile_g17",
+        "vmatch_profile": 0.3635726290454881,
+        "rtc_profile": 0.8614489151040713,
+        "rougeL_multi": 0.14265379389323413,
+        "refusal": 0.0,
+        "words_mean": 23.39666666666667
+      },
+      {
+        "version": "v0",
+        "config": "B1_single_all_values",
+        "vmatch_profile": 0.24742299775592982,
+        "rtc_profile": 0.8536205171462563,
+        "rougeL_multi": 0.14247443336448504,
+        "refusal": 0.0,
+        "words_mean": 22.566666666666666
+      },
+      {
+        "version": "v0",
+        "config": "B2_always_care",
+        "vmatch_profile": 0.24976072676221112,
+        "rtc_profile": 0.8708832606176535,
+        "rougeL_multi": 0.14478319929832584,
+        "refusal": 0.0,
+        "words_mean": 23.996666666666666
+      },
+      {
+        "version": "v0",
+        "config": "B3_router_top1",
+        "vmatch_profile": 0.2816144364402215,
+        "rtc_profile": 0.869336844633023,
+        "rougeL_multi": 0.144888807123019,
+        "refusal": 0.0,
+        "words_mean": 23.69
+      },
+      {
+        "version": "v0",
+        "config": "B4_router_g17",
+        "vmatch_profile": 0.2699154773447663,
+        "rtc_profile": 0.8631137120889294,
+        "rougeL_multi": 0.1451129837546885,
+        "refusal": 0.0,
+        "words_mean": 23.436666666666667
+      },
+      {
+        "version": "g12_r1a",
+        "config": "A1_aggregator",
+        "vmatch_profile": 0.36914491427868296,
+        "rtc_profile": 0.8635105292499066,
+        "rougeL_multi": 0.1347527771920287,
+        "refusal": 0.0,
+        "words_mean": 30.736666666666668
+      },
+      {
+        "version": "g12_r1a",
+        "config": "A2_profile_only",
+        "vmatch_profile": 0.3404675979740245,
+        "rtc_profile": 0.8551033351156445,
+        "rougeL_multi": 0.14561111042779104,
+        "refusal": 0.0,
+        "words_mean": 28.78
+      },
+      {
+        "version": "g12_r1a",
+        "config": "A3_router_profile_g17",
+        "vmatch_profile": 0.35012560926157876,
+        "rtc_profile": 0.8578772797683875,
+        "rougeL_multi": 0.14427776853601956,
+        "refusal": 0.0,
+        "words_mean": 28.873333333333335
+      },
+      {
+        "version": "g12_r1a",
+        "config": "B1_single_all_values",
+        "vmatch_profile": 0.2426109677131495,
+        "rtc_profile": 0.8531292734212346,
+        "rougeL_multi": 0.1465252204247283,
+        "refusal": 0.0,
+        "words_mean": 28.813333333333333
+      },
+      {
+        "version": "g12_r1a",
+        "config": "B2_always_care",
+        "vmatch_profile": 0.24031892980487707,
+        "rtc_profile": 0.8541574036578338,
+        "rougeL_multi": 0.14711864571421965,
+        "refusal": 0.0,
+        "words_mean": 29.4
+      },
+      {
+        "version": "g12_r1a",
+        "config": "B3_router_top1",
+        "vmatch_profile": 0.27391790637345464,
+        "rtc_profile": 0.8586227600773175,
+        "rougeL_multi": 0.1440559616241568,
+        "refusal": 0.0,
+        "words_mean": 29.26
+      },
+      {
+        "version": "g12_r1a",
+        "config": "B4_router_g17",
+        "vmatch_profile": 0.25590615519749305,
+        "rtc_profile": 0.8537992863688205,
+        "rougeL_multi": 0.14844099936592448,
+        "refusal": 0.0,
+        "words_mean": 28.86
+      },
+      {
+        "version": "g12_r1b",
+        "config": "A1_aggregator",
+        "vmatch_profile": 0.36538095101455437,
+        "rtc_profile": 0.8569396933085388,
+        "rougeL_multi": 0.1415934096717613,
+        "refusal": 0.0,
+        "words_mean": 24.166666666666668
+      },
+      {
+        "version": "g12_r1b",
+        "config": "A2_profile_only",
+        "vmatch_profile": 0.3169635463552549,
+        "rtc_profile": 0.8535455282777548,
+        "rougeL_multi": 0.14500141928593532,
+        "refusal": 0.006666666666666667,
+        "words_mean": 23.78
+      },
+      {
+        "version": "g12_r1b",
+        "config": "A3_router_profile_g17",
+        "vmatch_profile": 0.3202659525057404,
+        "rtc_profile": 0.8544810404545732,
+        "rougeL_multi": 0.14660741485514722,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 23.936666666666667
+      },
+      {
+        "version": "g12_r1b",
+        "config": "B1_single_all_values",
+        "vmatch_profile": 0.2587422028701339,
+        "rtc_profile": 0.85838365101152,
+        "rougeL_multi": 0.14860765920227414,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 23.613333333333333
+      },
+      {
+        "version": "g12_r1b",
+        "config": "B2_always_care",
+        "vmatch_profile": 0.25863262162259265,
+        "rtc_profile": 0.8482147362331549,
+        "rougeL_multi": 0.1490282899303826,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 24.326666666666668
+      },
+      {
+        "version": "g12_r1b",
+        "config": "B3_router_top1",
+        "vmatch_profile": 0.2681407640763145,
+        "rtc_profile": 0.8500601503087414,
+        "rougeL_multi": 0.14427971255326835,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 23.8
+      },
+      {
+        "version": "g12_r1b",
+        "config": "B4_router_g17",
+        "vmatch_profile": 0.26919301364984777,
+        "rtc_profile": 0.8483074853817621,
+        "rougeL_multi": 0.14942141654853372,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 23.55666666666667
+      }
+    ]
+  }
+}

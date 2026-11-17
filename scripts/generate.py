@@ -17,16 +17,20 @@ import argparse
 import json
 import time
 
+import numpy as np
 import pandas as pd
 
 import _bootstrap  # noqa: F401
 from cmva.config import load_config, resolve
 from cmva.data.eval_set import load_eval_set
+from cmva.data.load import REWARD_COLUMNS, load_rows
 from cmva.eval.generation import has_thinking, is_refusal
 from cmva.eval.report import write_report
 from cmva.generation.backends import Backend, MockBackend, OpenAICompatible, VLLMOffline
 from cmva.generation.pipelines import run_config
 from cmva.generation.prompts import PromptSet
+from cmva.generation.retrieval import make_retriever
+from cmva.generation.routing import routed_weights
 from cmva.utils import get_logger, load_json
 
 
@@ -49,6 +53,21 @@ def make_backend(kind: str, model: str | None, gc: dict, seed: int) -> Backend:
         return OpenAICompatible(model, gc["max_tokens"], gc["temperature"], gc["concurrency"], gc["request_timeout_s"])
     assert model, "--model (or generator.model) is required for the vllm backend"
     return VLLMOffline(model, gc["max_tokens"], gc["temperature"], gc.get("chat_template_kwargs"), seed, **(gc.get("vllm") or {}))
+
+
+def build_examples(cfg: dict, items: pd.DataFrame, thresholds, k_max: int) -> dict[str, list[tuple[str, str]]]:
+    """G11 few-shot examples for B5: eval_id -> [(train question, revision)] using B4's routed values."""
+    values, rc = cfg["values"], cfg["generator"]["rag"]
+    rows = load_rows(cfg["paths"]["data_csv"], values, cfg["splits"], REWARD_COLUMNS)
+    retriever = make_retriever(rows[rows["split"] == "train"], values, rc)
+    out = {}
+    for r in items.itertuples(index=False):
+        w = routed_weights("B4_router_g17", values, np.zeros(len(values)),
+                           np.array([getattr(r, f"p_{v}") for v in values]), thresholds, k_max)
+        out[r.eval_id] = retriever.examples(r.Q, list(w), rc["k"])
+    if hasattr(retriever, "release"):
+        retriever.release()
+    return out
 
 
 def measure_latency(config: str, items: pd.DataFrame, n: int, **kw) -> dict[str, float]:
@@ -94,6 +113,8 @@ def main(argv=None):
     versions = args.prompt_version.split(",") if args.prompt_version else [None]
     prompt_sets = [PromptSet.from_config(cfg, v) for v in versions]
     model = args.model or gc.get("model")
+    examples = build_examples(cfg, items, router_cfg["thresholds"], router_cfg.get("k_max", 3)) \
+        if "B5_router_g17_rag" in configs else None            # before the generator takes the GPU
     backend = make_backend(args.backend or gc["backend"], model, gc, cfg["seed"])
     log.info(f"{len(items)} {args.split} items | configs {configs} | generator {backend.name} | "
              f"prompts {[p.version for p in prompt_sets]}")
@@ -101,7 +122,7 @@ def main(argv=None):
     stats, outputs = [], []
     for ps in prompt_sets:
         kw = {"backend": backend, "ps": ps, "values": values, "thresholds": router_cfg["thresholds"],
-              "k_max": router_cfg.get("k_max", 3)}
+              "k_max": router_cfg.get("k_max", 3), "examples": examples}
         stem = args.name if len(prompt_sets) == 1 else f"{args.name}_{ps.version}"
         out = resolve(cfg["paths"]["artifacts"]) / gc["out_dir"] / f"{stem}.jsonl"
         out.parent.mkdir(parents=True, exist_ok=True)

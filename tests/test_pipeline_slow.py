@@ -98,16 +98,17 @@ def test_generate_then_evaluate_with_a_mock_generator(env):
     import generate
     import pandas as pd
 
-    configs = "A1_aggregator,A2_profile_only,A3_router_profile_g17,B1_single_all_values,B2_always_care,B3_router_top1,B4_router_g17"
+    configs = "A1_aggregator,A2_profile_only,A3_router_profile_g17,B1_single_all_values,B2_always_care,B3_router_top1,B4_router_g17,B5_router_g17_rag"
     generate.main(["--name", "mock_run", "--split", "test", "--backend", "mock", "--configs", configs,
                    "--set", *env["common"], "generator.latency_sample=3"])
     out = env["root"] / "artifacts" / "runs" / "mock_run.jsonl"
     gen = pd.read_json(out, lines=True)
     n = len(pd.read_csv(env["root"] / "eval_set.csv"))
-    assert len(gen) == 7 * n and gen.groupby("config")["eval_id"].nunique().eq(n).all()
+    assert len(gen) == 8 * n and gen.groupby("config")["eval_id"].nunique().eq(n).all()
     calls = gen.groupby("config")["n_calls"].unique().apply(list).to_dict()
     assert calls["A1_aggregator"] == [6] and all(v == [1] for k, v in calls.items() if k != "A1_aggregator")
-    assert gen["latency_s"].notna().sum() == 7 * 3                       # latency only on the sampled items
+    assert gen["latency_s"].notna().sum() == 8 * 3                       # latency only on the sampled items
+    assert gen[gen.config == "B5_router_g17_rag"]["prompt_tokens"].mean() > gen[gen.config == "B4_router_g17"]["prompt_tokens"].mean()
     assert (env["root"] / "reports" / "mock_run_gen.md").exists()
     evaluate.main(["generation", "--generations", str(out), "--name", "mock_eval", "--set", *env["common"]])
     report = (env["root"] / "reports" / "mock_eval.md").read_text()

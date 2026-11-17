@@ -41,12 +41,16 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-012 | Add an "always route to care" control | P1→P4 | Accepted |
 | D-013 | Skip DeBERTa-large and extra seeds | P1 | Accepted |
 | D-014 | Reward model trains on chatbot answers only | P2 | Accepted (results pending) |
-| D-015 | Restructure notebooks into a package, scripts, configs and tests | Infra | Accepted |
+| D-015 | Restructure notebooks into a package, scripts, configs and tests | Infra | Accepted (P1 reproduced from scripts, D-024) |
 | D-016 | Frozen eval sets: test (final) and dev (tuning) | P3 | Accepted |
-| D-017 | GPU jobs via the official Colab CLI | Infra | Proposed (untested) |
+| D-017 | GPU jobs via the official Colab CLI | Infra | Accepted (verified live, D-021) |
 | D-018 | Generation runs on the GPU VM as an offline batch job | P3 | Proposed |
-| D-019 | Train on Colab GPUs only (local Mac/MPS produced NaN) | Infra | Accepted |
+| D-019 | Train on Colab GPUs only (local Mac/MPS produced NaN) | Infra | Accepted (NaN cause revisited in D-022) |
 | D-020 | Data cleaning stays in the notebook | P0 | Accepted |
+| D-021 | Colab loop verified live; GPU selection and CLI guards (follow-up to D-017) | Infra | Accepted |
+| D-022 | Load encoders with fp32 weights (the Hub checkpoint is fp16) | P1/P2 | Accepted |
+| D-023 | Colab jobs survive a dropped connection (run, pack and hold on the VM) | Infra | Accepted |
+| D-024 | P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015) | P1 | Accepted |
 
 ---
 
@@ -200,7 +204,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/data/eval_set.py`, `scripts/build_eval_set.py`.
 
 ## D-017 · GPU jobs via the official Colab CLI
-- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Proposed (untested on a live account)
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted (verified on a live runtime the same day; outcome and fixes in D-021)
 - **Context:** I work in VS Code and have Colab Pro (T4, L4, A100, G4). The VS Code Colab extension runs notebooks only, and its kernel can't read local files.
 - **Decision:** `tools/colab_job.py` wraps Google's Colab CLI (`colab new/upload/exec/download/stop`): it zips the code, runs a script on a GPU VM, and brings back `artifacts/` and `reports/`. Default GPU is L4 (bf16, best value).
 - **Evidence:** CLI commands checked against the official README (github.com/googlecolab/google-colab-cli). Bundling and the generated remote code were tested locally; the live loop was not.
@@ -230,6 +234,78 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Evidence:** The validator confirms the file's invariants: 95,215 rows, 35,035 questions, 5-value vectors, 0 leaks, value order correct (`reports/data_validation.md`).
 - **Consequences:** To rebuild the data, run the notebook with the working folder at the repo root (`.vscode/settings.json` sets this).
 - **Code:** `notebooks/00_data_cleaning.ipynb`.
+
+## D-021 · Colab loop verified live; GPU selection and CLI guards (follow-up to D-017)
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted
+- **Context:** D-017's tool had never met a live runtime, and Malith's edit for per-job GPU selection left it unable to start. GPU policy also changed: Malith's GPU hours are free, so A100 is the default unless it is overkill; H100 is not available.
+- **Decision:** Keep the Colab CLI loop (`tools/colab_job.py`) and harden it against what the live CLI (v0.8.0) actually does. GPU precedence: `--gpu` / `make … GPU=` > `COLAB_GPU` (shell or `.env`) > `L4`; allowed T4, L4, A100, G4, none. The trunk branch was renamed `mail` → `main` (Malith's decision) so the "PR into main" rule has a target.
+- **Alternatives considered:** `colab run` (one-shot new + exec + stop, and it does propagate exit codes) → it runs a single file and can't upload the data or bring artifacts back. VS Code Colab extension + runner notebook → stays the fallback in `docs/COLAB.md`; not needed.
+- **Evidence:**
+
+  | Problem found | How it showed | Fix |
+  |---|---|---|
+  | Tool did not compile | `import os` above `from __future__ import annotations` → `SyntaxError`; `make lint` F404 | Import order |
+  | `COLAB_GPU` in `.env` had no effect | Tool never read `.env`; Makefile always passed `--gpu L4` | `load_dotenv`; Makefile passes `--gpu` only when `GPU=` is given |
+  | `colab exec` stops after 30 s of silence | `colab exec --help`: `--timeout` default 30.0 | Every exec gets `--timeout 1800` (`--exec-timeout`) |
+  | `colab exec` exits **0** when the remote code raises | Probe `raise RuntimeError` → `raise_exit=0` on A100 and L4 | Each remote step prints `CMVA_STEP_OK <step>`; missing marker fails the job |
+  | First version of that marker check passed a **failed** job | The first A100 router run died (D-022) but the tool went on to download and exited 0: the notebook traceback echoes the source line that contains the marker | The marker must be a whole output line, and its text is assembled at run time so it never appears in the code sent; regression test added |
+  | Unknown `--gpu` silently becomes an A100 | CLI's bundled skill doc | Names validated locally; H100 rejected |
+  | Assigned GPU was printed, never checked | Code review | Setup step asserts cuda + device name before training |
+
+  **Smoke** (`make colab-smoke`, CPU, about 2.5 min wall, 0.08 units/h): all steps passed and the session was stopped. The returned `reports/router.md` equals `reports/router_baselines_reproduction.md` row for row (test macro-F1 prior 0.422, TF-IDF 0.529; TF-IDF dev soft-BCE by C 0.4971 / 0.4889 / 0.4956), so upload, run and download are intact. VM libraries: Python 3.13.18, torch 2.14.1, transformers 5.22.1, pandas 2.2.3 (local: pandas 3.1.1, transformers 5.23.0) — same baseline numbers under both.
+
+  **GPU check** (`make colab-gpucheck`, log in `build/colab/gpucheck.log`):
+
+  | Requested | Reported device | bf16 | Memory | Units / hour | Result |
+  |---|---|---|---|---|---|
+  | A100 | NVIDIA A100-SXM4-40GB | yes | 42.4 GB | 6.73 | pass |
+  | L4 | NVIDIA L4 | yes | 23.7 GB | about 1.94 | pass |
+  | G4 | — | — | — | — | **failed: 503 Service Unavailable** after 3 min (capacity, not entitlement) |
+
+  Balance before and after: 300.00 compute units (the checks cost less than the display's rounding). 15 new tests in `tests/test_colab_job.py`, lint clean.
+- **Consequences:** A100 at 6.73 units/h gives about 44 A100-hours on the current balance. **G4 is unverified**: its device name is unknown, so for G4 the tool only requires a CUDA device that is not a T4/L4/A100. Re-run `make colab-gpucheck GPUS=G4` before the first job that needs it and put the reported name into `GPU_MARKERS`. Nothing planned needs G4 unless a generator does not fit 40 GB. Every later entry with training or generation numbers records GPU and precision.
+- **Code:** `tools/colab_job.py`, `tools/colab_gpucheck.sh`, `tests/test_colab_job.py`, `Makefile` (`GPU=`, `colab-gpucheck`), `docs/COLAB.md`.
+
+## D-022 · Load encoders with fp32 weights (the Hub checkpoint is fp16)
+- **Date:** 2026-11-16 · **Phase:** P1/P2 · **Status:** Accepted
+- **Context:** The first run of `scripts/train_router.py` on a GPU (A100, bf16 autocast) stopped in the first steps with `FloatingPointError: loss is NaN/inf`. The script's training path had only ever run on a tiny random model on CPU.
+- **Decision:** All encoders are loaded through `cmva.training.load_encoder`, which casts the weights to fp32 (`.float()`). Mixed precision stays a run-time choice (autocast: bf16 on A100/L4/G4, fp16 on T4); weights are never kept in half precision.
+- **Alternatives considered:** Turn mixed precision off → does not help: the NaN appears with autocast off too. Pass `dtype=torch.float32` to `from_pretrained` → the argument name differs between transformers 4 (`torch_dtype`) and 5 (`dtype`); `.float()` works on both and gives the same weights. Pin transformers < 5 on the VM → fights Colab's preinstalled stack on every job.
+- **Evidence:** `microsoft/deberta-v3-base` is stored in fp16 on the Hub, and transformers ≥ 5 (VM 5.22.1, local 5.23.0) keeps a checkpoint's stored precision by default. Diagnostic on an A100 (`build/colab/diag_amp.py`, one session): a single forward pass is finite in fp16 and bf16 autocast; training with autocast **off** gives NaN at step 2; and `GradScaler` reports "Attempting to unscale FP16 gradients", i.e. the parameters themselves are fp16. Reproduced locally in seconds with a tiny DeBERTa saved in half precision: default load → all parameters `float16`, loss 0.6931 at step 1, `nan` at step 2; with `.float()` → `float32` and finite. Cause of the NaN: AdamW's update on fp16 weights (its ε of 1e-8 is below fp16's smallest value). After the fix the same A100 job trains normally: epoch 1 train 0.5404 / dev soft-BCE 0.4827 (notebook: 0.5421 / 0.4841).
+- **Consequences:** Would have hit P2 as well (same loader). **D-019 revisited:** the MPS run's "NaN from the first logged step" matches this cause, so MPS itself may be innocent; not re-tested on MPS. D-019's rule (train on Colab) stays, for speed. Whether MPS is safe for local rᵀc scoring gets checked in P3 before any local scoring.
+- **Code:** `src/cmva/training.py::load_encoder` (used by `train_encoder`, `Router.from_dir`, `RewardModel.from_dir`), `tests/test_training.py`.
+
+## D-023 · Colab jobs survive a dropped connection (run, pack and hold on the VM)
+- **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted
+- **Context:** After D-022, the router (A100) and reward (A100) jobs were both training when the laptop went to sleep on battery (lid closed, 20:56–22:25 in `pmset -g log`). The CLI's live connection dropped (`RuntimeError: Connection was lost`, then DNS failures), `colab stop` failed for the same reason, and nothing was downloaded: router lost after epoch 3 of 10, reward after epoch 1 of 5. Colab released both VMs by itself about 15 minutes later.
+- **Decision:** A job no longer depends on an unbroken connection. One remote cell runs the script, zips the outputs, writes a done file with the exit code, and then keeps the kernel busy until a "collected" flag appears or `--hold` (default 30 min) passes. Locally, if the connection drops, the tool polls for the done file (up to `--max-wait`, default 6 h), downloads the outputs, uploads the flag, and stops the VM; `colab stop` and the transfers are retried.
+- **Alternatives considered:** Only keep the Mac awake (`caffeinate`) → cannot stop a lid-close sleep or a Wi-Fi drop; used as an extra, not as the fix. Detach the script from the kernel (`nohup`) and poll → an idle kernel is exactly what Colab releases, so the VM could vanish mid-training. Mount Drive and write outputs there → `colab drivemount` needs a person at the terminal each time.
+- **Evidence:** Probe on a CPU session (`build/colab/probe_busy.sh`): with the kernel busy, `colab download` and `colab upload` both work; after killing the local client, the cell kept running (counter 4 → 15 → 21 over 30 s) and `colab status` stayed BUSY. Live test of the new path: a CPU baselines job, local client killed 1 s into the script → tool printed "connection … lost … Reconnecting", collected the outputs 2 min later (test macro-F1 prior 0.422 / TF-IDF 0.529, as expected), stopped the VM, exit 0. Cost of the lost runs: balance 300.00 → 294.29 for everything up to that point. 22 tests in `tests/test_colab_job.py`, including the run cell executed locally (success and failing script) and the lost-connection paths.
+- **Consequences:** A finished job waits at most 30 min for collection, i.e. at most about 3.4 units on an A100, then the VM is released and its outputs are lost; raise `--hold` for a job you cannot afford to repeat. Second finding of the same evening: a second A100 was refused (`503`) while one was running, so parallel jobs use an L4.
+- **Code:** `tools/colab_job.py` (`remote_code_run`, `start_run`, `wait_for_done`, `collect`, `stop_session`), `docs/COLAB.md`.
+
+## D-024 · P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015)
+- **Date:** 2026-11-16 · **Phase:** P1 · **Status:** Accepted
+- **Context:** The P1 numbers (D-008…D-011) came from a notebook whose model and predictions were not kept. P3/P4 need `artifacts/router/`, and the script version had never trained on a GPU.
+- **Decision:** `make colab-router GPU=A100` with the frozen D-009 settings (nothing tuned). Criterion written down before the run: reproduced ⇔ DeBERTa + temperature test macro-F1 within ±0.01 of 0.556 **and** the same k-policy chosen on dev. Both hold, so the script run's model, thresholds and predictions are the router for P3/P4.
+- **Alternatives considered:** Keep quoting only the notebook numbers → they describe a model that no longer exists; every downstream number comes from the script-run router. Re-run until closer to 0.556, or pick the better of several runs → that is tuning on test; not done. One run, reported as it came.
+- **Evidence (`reports/router.md`; test; GPU NVIDIA A100-SXM4-40GB, bf16; 10 epochs × 86 s; 23 min wall including 3 min provisioning; seed 42):**
+
+  | Metric (test) | Notebook (fp16) | Script (A100, bf16) | Δ |
+  |---|---|---|---|
+  | DeBERTa + temp macro-F1 | 0.556 | 0.563 | +0.007 (band ±0.01: **reproduced**) |
+  | Top-1 hit | 0.769 | 0.770 | +0.001 |
+  | Brier / ECE | 0.071 / 0.012 | 0.071 / 0.006 | — |
+  | F1 care · fairness · loyalty · authority · sanctity | 0.806 · 0.499 · 0.570 · 0.526 · 0.381 | 0.805 · 0.522 · 0.569 · 0.521 · 0.397 | fairness +0.023, sanctity +0.016, others ≤ 0.005 |
+  | k-policy chosen on dev (dev set-F1) | threshold (0.674) | threshold (0.677) | same |
+  | Threshold set-F1 (single / multi) | 0.672 (0.644 / 0.704) | 0.679 (0.652 / 0.710) | +0.007 |
+  | Threshold − top-2, 95% CI | +0.024 [+0.017, +0.031] | +0.032 [+0.025, +0.039] | same conclusion |
+  | DeBERTa + temp − TF-IDF, 95% CI | +0.027 [+0.017, +0.039] | +0.034 [+0.023, +0.046] | same conclusion |
+  | Best epoch (dev soft-BCE) | 4 (0.4761) | 2 (0.4760) | same loss, earlier |
+
+  Prior and TF-IDF rows are identical to the notebook's. Thresholds (care 0.38, fairness 0.25, loyalty 0.23, authority 0.29, sanctity 0.20) and temperatures (1.18, 1.13, 1.17, 1.17, 1.05) are in `artifacts/router/router_config.json`. An interrupted earlier attempt of the same job (D-023) logged the same first three epochs to four decimals, so the script run is repeatable on this stack. The downloaded model loads on the Mac and gives the report's demo scores on both MPS and CPU; `scripts/evaluate.py router` re-scored locally (pandas 3.1 vs 2.2 on the VM) returns the same table (`reports/router_eval.md`).
+- **Consequences:** Every qualitative P1 finding stands: care F1 equals the prior's (D-012), sanctity is the weakest value, G17 beats top-2 with a CI excluding 0. The differences between the two runs are run-to-run variation (precision, library versions, stopping epoch), **not an improvement**; with a single seed neither run is "the true" number. `docs/RESULTS.md` shows both; the write-up should quote the script run, because it is the router in the pipeline, and mention the notebook run as the first measurement. MPS gave correct inference here, which supports D-022's reading of D-019.
+- **Code:** `scripts/train_router.py`, `configs/router.yaml` (unchanged), `artifacts/router/` (local only).
 
 ---
 

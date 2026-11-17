@@ -67,7 +67,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
 | D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
 | D-040 | P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level | P5 | Accepted (protocol) |
-| D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — Malith's decision pending |
+| D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — Malith chose option A (D-042) |
+| D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (Malith); gate result pending |
 
 ---
 
@@ -723,7 +724,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `configs/p5.yaml`, `scripts/paraphrase.py`, `scripts/router_robustness.py`, `scripts/train_router.py` (`router.augment_csv`, `router.report_name`), `scripts/generate.py` (`--questions`).
 
 ## D-041 · P5 paraphrase hand-check gate failed (32/50 preserve the meaning)
-- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Gate failed — Malith's decision pending; no robustness analysis has been run
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Gate failed; Malith chose option A (D-042). No robustness analysis was run on these paraphrases
 - **Context:** D-040 step 1: `make colab-paraphrase` (Ministral-3-8B, temperature 0, **NVIDIA A100-SXM4-40GB, bf16**, 10 min). 6,283 questions (3,283 test + 3,000 train); the filters kept **5,364** (test 2,798 · train 2,566). Dropped: 918 for length (306 too short, 612 too long), 1 refusal. Kept paraphrases: 99% contain an emoji, 100% start in lowercase, median 27 words vs 17 in the originals. Shorter questions were dropped more often (median 13 words vs 18 kept), so the kept set is not a random sample of test questions. Report: `reports/p5_paraphrase.md`.
 - **Hand check (D-040 step 3; 50 random kept test paraphrases, seed 42; labels in `artifacts/p5/genz_handcheck.csv`, local):**
 
@@ -738,6 +739,13 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Decision:** Stop, as D-040 requires. `scripts/router_robustness.py` refuses to run on a failed gate. With a third of the "Gen-Z" questions asking something different, a router drop would partly measure changed questions, not style.
 - **Options (Malith):** A) a new paraphrase prompt that requires the whole question to be kept, with three worked examples written by hand (not from MIC), plus a minimum length ratio of 0.9 informed by this sample; re-run (about 10 A100-minutes) and re-apply the same 45/50 gate on a **fresh** sample of 50 (seed 43), since this sample was used to design the fix. B) go on with these paraphrases and report 64% meaning preservation as a limitation. C) drop P5 (it is the stretch phase) and go to P6.
 - **Code:** `scripts/paraphrase.py`, `scripts/router_robustness.py` (gate check), `configs/p5.yaml`.
+
+## D-042 · P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (Malith's decision, option A of D-041); gate result in a follow-up
+- **Context:** D-041: the v1 paraphrases kept the meaning in 32/50. Most failures were a slang opener with the question dropped; failed paraphrases were short (median length ratio 0.83 vs 1.74).
+- **Decision:** (1) Paraphrase prompt **v2** (`configs/p5.yaml`): explicit rules (keep every part of the question, still a question, add nothing, remove no moral content) and **three worked examples written by hand for this purpose, not taken from MIC**. (2) Minimum length ratio **0.9** (was 0.4), from the D-041 sample. (3) Everything is regenerated; the gate (≥ 45/50 meaning preserved) is applied to a **fresh** sample of 50 (seed 43), because the seed-42 sample was used to design the fix. If v2 fails the gate too, P5 is dropped and reported as attempted. The rest of D-040 is unchanged. v1 outputs and labels stay locally as `genz_paraphrases_v1.csv` / `genz_handcheck_v1.csv`.
+- **Alternatives considered:** Only tighten the length filter → drops the failures but keeps a prompt that produces them; the kept set would shrink and skew further towards long questions. A different paraphrasing model → leaves the generator-only setup of PLAN P5 and adds a model to justify.
+- **Code:** `configs/p5.yaml` (`prompts.v2`, `min_ratio`, `hand_check_seed`, `hand_check_file`), `scripts/paraphrase.py::messages`; `MockBackend` now answers the last user turn.
 
 ---
 

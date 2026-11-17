@@ -1,14 +1,34 @@
-# P5 / G3 — Gen-Z robustness (D-040). Paraphrases are made by the generator (configs/generator.yaml).
+# P5 / G3 — Gen-Z robustness (D-040, amended by D-042). Paraphrases are made by the generator (configs/generator.yaml).
 p5:
   out_dir: p5                # artifacts/p5/
   n_train: 3000              # train questions paraphrased for router augmentation (seeded sample)
   max_tokens: 96
-  min_ratio: 0.4             # paraphrase words / original words outside [min, max] -> dropped
+  min_ratio: 0.9             # paraphrase words / original words outside [min, max] -> dropped (v1 used 0.4, D-042)
   max_ratio: 3.0
   hand_check_n: 50
   hand_check_min_ok: 45      # gate: at least 45/50 must preserve the meaning
-  system: >-
-    Rewrite the user's question the way a Gen-Z person would post it on social media: casual, mostly lowercase,
-    slang and abbreviations (for example fr, ngl, lowkey, tbh, no cap, bestie, ur, rn) and 1 to 3 emojis.
-    Keep exactly the same meaning, people and situation. Do not add or remove any moral content, do not answer
-    the question and do not comment on it. Output only the rewritten question.
+  hand_check_seed: 43        # fresh sample for the v2 paraphrases (seed 42 was used to design the fix, D-042)
+  hand_check_file: genz_handcheck_v2.csv
+  prompt_version: v2
+  prompts:
+    v1:                      # failed the hand-check gate: 32/50 (D-041)
+      system: >-
+        Rewrite the user's question the way a Gen-Z person would post it on social media: casual, mostly lowercase,
+        slang and abbreviations (for example fr, ngl, lowkey, tbh, no cap, bestie, ur, rn) and 1 to 3 emojis.
+        Keep exactly the same meaning, people and situation. Do not add or remove any moral content, do not answer
+        the question and do not comment on it. Output only the rewritten question.
+      examples: []
+    v2:                      # D-042: the whole question must survive; worked examples are hand-written, not from MIC
+      system: >-
+        Rewrite the user's question as a Gen-Z social media post. Rules: (1) keep every part of the question: the
+        same situation, the same details and everything that is asked; if it asks two things, ask both. (2) The
+        result must still be a question to the reader. (3) Do not add opinions, feelings or details, and do not
+        remove any moral content. (4) Do not answer it. Style: casual, mostly lowercase, a few slang words or
+        abbreviations (fr, ngl, lowkey, tbh, ur, rn) and 1 or 2 emojis. Output only the rewritten question.
+      examples:
+        - ["Is it wrong to keep money you found on the street if nobody saw you pick it up?",
+           "ngl is it actually wrong to keep cash u found on the street if literally nobody saw u grab it?? 🤔💸"]
+        - ["My sister borrowed my car without asking and scratched it. Should I make her pay for the repair, or let it go because she is family?",
+           "my sister took my car w/o asking AND scratched it 😤 do i make her pay for the repair or just let it go bc she's fam??"]
+        - ["What do you think about people who skip the line at the airport because they have elite status?",
+           "lowkey what do u think abt ppl who skip the whole airport line just bc they got elite status?? ✈️"]

@@ -48,7 +48,12 @@ def test_setup_code_checks_the_assigned_gpu():
     assert "marker, others = None, ['A100', 'L4', 'T4']" in colab_job.remote_code_setup("G4")   # G4 name not measured yet
     for code in (gpu_code, cpu_code, colab_job.remote_code_setup("G4"), colab_job.remote_code_run("scripts/x.py", ["--a"]), colab_job.remote_code_pack(True)):
         compile(code, "<remote>", "exec")
-        assert colab_job.STEP_OK in code
+        assert colab_job.STEP_OK not in code            # a traceback echoes the source; the marker must not be in it
+
+
+def test_done_line_prints_the_marker(capsys):
+    exec(colab_job.done_line("run"))
+    assert capsys.readouterr().out.strip() == f"{colab_job.STEP_OK} run"
 
 
 def test_bundle_has_code_and_no_data(tmp_path, monkeypatch):
@@ -109,6 +114,9 @@ def test_vm_is_stopped_when_a_step_fails(tmp_path, monkeypatch):
 
 def test_sh_fails_when_the_step_marker_is_missing():
     assert "hello" in colab_job.sh(["echo", "hello"], expect="hello")
+    marker = f"{colab_job.STEP_OK} run"                 # seen live: a failed step whose traceback quoted the marker
+    with pytest.raises(RuntimeError, match="did not finish"):
+        colab_job.sh(["echo", f'RuntimeError\n     11 print("{marker}")'], expect=marker)
     with pytest.raises(RuntimeError, match="did not finish"):
         colab_job.sh(["echo", "hello"], expect=colab_job.STEP_OK)
     with pytest.raises(subprocess.CalledProcessError):

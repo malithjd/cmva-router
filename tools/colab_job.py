@@ -37,7 +37,14 @@ DEFAULT_GPU = "L4"
 # tools/colab_gpucheck.sh (D-021). None = not measured yet: the job only requires that it is none of the others.
 GPU_MARKERS: dict[str, str | None] = {"T4": "T4", "L4": "L4", "A100": "A100", "G4": None}
 CPU_NAMES = ("NONE", "CPU")
-STEP_OK = "CMVA_STEP_OK"      # each remote step prints this last; a missing marker means the step did not finish
+STEP_OK = "CMVA_STEP_OK"      # each remote step prints "<STEP_OK> <step>" last; no such line = the step did not finish
+
+
+def done_line(step: str) -> str:
+    """Python statement that prints the step marker. The marker is assembled at run time: a notebook traceback
+    echoes the failing cell's source, so the literal marker must never appear in the code we send."""
+    head, tail = STEP_OK.rsplit("_", 1)
+    return f'print("{head}" + "_{tail} {step}")'
 
 
 def default_gpu(env: Mapping[str, str] | None = None) -> str:
@@ -64,7 +71,8 @@ def load_env() -> None:
 
 
 def sh(cmd: list[str], stdin: str | None = None, expect: str | None = None) -> str:
-    """Run a command, echo its output live and return it. Fails on a non-zero exit code or if `expect` is missing."""
+    """Run a command, echo its output live and return it. Fails on a non-zero exit code, or if no output line
+    equals `expect` (`colab exec` exits 0 even when the remote code raises)."""
     print("$", " ".join(cmd), flush=True)
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -79,8 +87,8 @@ def sh(cmd: list[str], stdin: str | None = None, expect: str | None = None) -> s
     if code != 0:
         raise subprocess.CalledProcessError(code, cmd)
     out = "".join(lines)
-    if expect and expect not in out:
-        raise RuntimeError(f"remote step did not finish: {expect!r} missing from the output above")
+    if expect and not any(line.strip() == expect for line in lines):
+        raise RuntimeError(f"remote step did not finish: no line {expect!r} in the output above")
     return out
 
 
@@ -119,7 +127,7 @@ if {gpu!r}:
     assert cuda, "GPU job but cuda is not available"
     assert marker is None or marker in name, "requested {gpu} but Colab assigned " + name
     assert marker or not any(o in name for o in others), "requested {gpu} but Colab assigned " + name
-print("{STEP_OK} setup")
+{done_line("setup")}
 """
 
 
@@ -135,7 +143,7 @@ for line in p.stdout:
 p.wait()
 if p.returncode != 0:
     raise RuntimeError(f"remote script failed with exit code {{p.returncode}}")
-print("{STEP_OK} run")
+{done_line("run")}
 """
 
 
@@ -152,7 +160,7 @@ with zipfile.ZipFile("/content/out.zip", "w", zipfile.ZIP_DEFLATED) as z:
                 full = os.path.join(d, f)
                 z.write(full, os.path.relpath(full, root))
 print("packed", os.path.getsize("/content/out.zip") // 1_000_000, "MB")
-print("{STEP_OK} pack")
+{done_line("pack")}
 """
 
 

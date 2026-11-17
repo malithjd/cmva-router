@@ -52,7 +52,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-023 | Colab jobs survive a dropped connection (run, pack and hold on the VM) | Infra | Accepted |
 | D-024 | P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015) | P1 | Accepted |
 | D-025 | P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014) | P2 | Accepted — Malith chose option A (D-026) |
-| D-026 | Add a value-expression model and the "value match" metric next to rᵀc | P2 | Proposed (gates set, results pending) |
+| D-026 | Add a value-expression model and the "value match" metric next to rᵀc | P2 | Accepted (results in D-027: all gates passed) |
+| D-027 | Value-expression model: all gates passed; answer-only variant chosen on dev (follow-up to D-026) | P2 | Accepted |
 
 ---
 
@@ -356,7 +357,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/train_reward.py`, `scripts/reward_diagnostics.py` (new), `src/cmva/eval/reward_checks.py`; model in `artifacts/reward/` (local only).
 
 ## D-026 · Add a value-expression model and the "value match" metric next to rᵀc
-- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Proposed (design and gates written before the first run; results pending)
+- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Accepted (design and gates were committed before the first run, commit 28f5160; results in D-027)
 - **Context:** D-025: the reward model separates agreeing from disagreeing answers but its five scores are one score, so rᵀc cannot show whether an answer follows the *right* values. Malith chose option A: keep rᵀc as the general-alignment score and add a value-specific measurement.
 - **Decision:**
   1. **Model.** DeBERTa-v3-base, 5 outputs, soft-label BCE, same training code and settings as the router (LR 1e-5, batch 32, early stopping; 4 epochs). Trained on human revisions: one row per (Q, `worker_answer`) — 95,194 rows (train 77,850 · dev 8,795 · test 8,549) — with label = the values of the RoT that revision was written to follow.
@@ -376,6 +377,42 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Evidence:** _Pending. Follow-up entry with `reports/value_expr_answer.md` and `reports/value_expr_pair.md`._
 - **Consequences / known limits, stated up front:** (a) A revision's label is the RoT it follows; the text may express that value only implicitly, which caps the achievable AUC. (b) Human revisions are short (median 11 words, 99th percentile 36); LLM answers may read differently, so the P3 hand check covers this model too. (c) Value match says which values an answer *talks in terms of*, not whether it is a good answer; it is read together with rᵀc, never alone.
 - **Code:** `src/cmva/data/labels.py::build_revision_table`, `scripts/train_value_expr.py`, `configs/value_expr.yaml`, `src/cmva/eval/expression_checks.py`, `src/cmva/eval/suites.py::value_expr_suite`, `src/cmva/reward/scorer.py` (`ValueExpressionModel`, `value_match`), `make colab-value-expr`.
+
+## D-027 · Value-expression model: all gates passed; answer-only variant chosen on dev (follow-up to D-026)
+- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Accepted
+- **Context:** D-026 fixed the design, the selection rule and the gates before training. Both input variants were then trained once (seed 42, 4 epochs, best epoch 3 for both).
+- **Decision:** Use the **answer-only** model (`artifacts/value_expr_answer/`, `configs/value_expr.yaml: input: answer`). Rule from D-026: higher dev within-question specificity, and within 0.01 → answer-only. Dev: pair 0.664, answer-only 0.656; difference 0.008. Value match is reported next to rᵀc from P3 on.
+- **Alternatives considered:** The (question, answer) variant → 0.017 higher mean AUC on test, but the same specificity (0.673 vs 0.671, CIs overlap almost entirely), so the extra AUC comes from reading the question, which is identical for every config being compared. Answer-only cannot be influenced by the question at all.
+- **Evidence (`reports/value_expr_answer.md`, `reports/value_expr_pair.md`; gates judged on test; CI = bootstrap over questions):**
+
+  | | Answer-only (chosen) | (Question, answer) | Gate |
+  |---|---|---|---|
+  | GPU, precision, wall time | NVIDIA L4, bf16, 30 min | NVIDIA A100-SXM4-40GB, bf16, 22 min | — |
+  | Mean AUC, test (dev) | **0.772** (0.768) | 0.789 (0.786) | ≥ 0.75 → **pass** both |
+  | Within-question specificity, test | **0.671 [0.660, 0.683]** | 0.673 [0.662, 0.684] | CI excludes 0.5 and ≥ 0.60 → **pass** both |
+  | Same, dev (used for the choice) | 0.656 | 0.664 | — |
+  | Max \|length ρ\| | 0.175 | 0.156 | < 0.20 → **pass** both |
+  | Mean correlation between the five scores | −0.20 | −0.20 | reported (reward model: +0.99) |
+
+  Answer-only model per value (test):
+
+  | Value | AUC | Specificity (questions) |
+  |---|---|---|
+  | care | 0.744 | 0.654 (1,638) |
+  | fairness | 0.787 | 0.711 (1,283) |
+  | loyalty | 0.790 | 0.658 (1,092) |
+  | authority | 0.794 | 0.672 (1,041) |
+  | sanctity | 0.745 | 0.661 (810) |
+
+  Hand check on five sentences I wrote for one question (illustration, not evidence): the fairness, loyalty, authority and sanctity answers scored 0.88, 0.95, 0.88 and 0.66 on their own value and ≤ 0.35 on the others; value match against a loyalty profile was +0.84 for the loyalty answer and negative for three of the other four. The model loads on the Mac and scores are finite on MPS.
+- **What it means:** Take two human answers to the same question, one written to follow a loyalty rule and one written to follow a fairness rule. This model says which is which about two times in three (0.67; a coin would say 0.50; the reward model scored 0.48 on its version of this test). That is real but noisy for one answer, so value match is a statement about **averages over the eval set**, never about a single answer. With 1,500 items the average is stable enough for paired comparisons between configs.
+- **Consequences:**
+  - The value-specific half of the hypothesis is testable again: "router vs all-values vs always-care" and "G17 on multi-value questions" are compared on value match; general alignment on rᵀc.
+  - The model reads **48 tokens** of answer. Generated answers must stay short (the prompt asks for at most 30 words) and the share of longer answers is reported per config; anything beyond 48 tokens is not seen by this judge.
+  - Care is its weakest value on AUC (0.744), the same value on which the router adds nothing over the prior (D-012). Per-value results for care get that caveat.
+  - Limits listed in D-026 stand: it measures which values an answer talks in terms of, not whether the answer is good; trained on short human text, so the P3 hand check covers it.
+  - The A100 job lost its connection after epoch 1; the D-023 mechanism reconnected, collected the outputs and stopped the VM without intervention.
+- **Code:** as D-026; `configs/value_expr.yaml` (`input: answer`).
 
 ---
 

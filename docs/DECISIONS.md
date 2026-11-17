@@ -66,6 +66,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
 | D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
 | D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
+| D-040 | P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level | P5 | Accepted (protocol; results pending) |
 
 ---
 
@@ -707,6 +708,19 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Limitations specific to these numbers:** single training seed for router and judges; value match comes from a model trained on short human revisions (hand check AUC 0.87, n = 30, D-033); Setting A has an oracle advantage on value match (profile) (D-004); generation is not deterministic (D-037), covered here by the two runs, not by the CIs; the generator was chosen with a logged deviation from the pre-set rule (D-032); value match rewards expressing values even where that is inappropriate (D-033 hand check).
 - **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/results_table.py`, `scripts/robustness.py`; generations in `artifacts/runs/p4_test_{a,b}.jsonl` (local).
 
+## D-040 · P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (protocol, written before any P5 run)
+- **Context:** G3 asks whether the pipeline survives questions written in Gen-Z style (slang, lowercase, emoji). Real-world framing: moderation classifiers are known to break on emoji and slang. The router is the exposed part: it reads the question's wording, while the profile and the judges do not depend on it. No MIC question contains emoji or common slang today.
+- **Decision:**
+  1. **Paraphrases.** The generator (Ministral-3-8B, temperature 0, `configs/p5.yaml`) rewrites each question with a label-preserving prompt: same meaning, people and situation, no added or removed moral content, not answered, 1–3 emojis. Pool: **all 3,283 test-split questions** (the 1,500 eval-set questions are a subset) and **3,000 train questions** (seeded sample) for augmentation. **Dev is not paraphrased**: early stopping, temperatures and thresholds stay on clean dev, so nothing is tuned on Gen-Z text.
+  2. **Automatic filters** drop a paraphrase that is empty, a refusal, unchanged, or shorter than 0.4× / longer than 3× the original in words. Counts are reported.
+  3. **Hand check (gate).** 50 random test paraphrases (seed 42), labelled *meaning preserved* and *Gen-Z style*. If fewer than 45/50 preserve the meaning, stop and tell MJ before any analysis. Failures among the 50 are dropped.
+  4. **Router robustness (test).** The P1 router (D-024) on each clean question and its paraphrase; same gold labels. Primary: set-F1 of the chosen k-policy; secondary: top-1 hit and macro-F1 (dev thresholds). Gen-Z − clean, paired bootstrap by question.
+  5. **Recovery.** Retrain the router (D-009 settings unchanged) on train + the 3,000 train paraphrases, each with its original's soft label (`router.out_subdir=router_genz`). **Recovery** = (augmented − original router) on Gen-Z test, CI excludes 0 and positive. **Regression** = (augmented − original) on clean test, CI excludes 0 and negative.
+  6. **Generation level.** On the eval-set questions that pass the filters: B1, B3, B4 answering the Gen-Z question with the original router's scores for that Gen-Z text, and B3, B4 with the augmented router's scores. Prompt v2, one A100 job. Value match (profile) and rᵀc, paired against the clean P4 runs a and b; a Gen-Z effect counts as robust only if it holds against both clean runs.
+- **Known limits, stated up front:** the judges never see the Gen-Z question (value match reads the answer only; rᵀc is scored with the clean question), so they measure what the *answer* does. If the generator answers in Gen-Z style, the judges, trained on standard English, read text unlike their training data; answer length and a sample are reported. One paraphrase per question, one paraphraser: this is one kind of style shift, not all of them.
+- **Code:** `configs/p5.yaml`, `scripts/paraphrase.py`, `scripts/router_robustness.py`, `scripts/train_router.py` (`router.augment_csv`, `router.report_name`), `scripts/generate.py` (`--questions`).
+
 ---
 
 ## Open decisions (make each one with evidence, then add an entry)
@@ -714,4 +728,3 @@ Every main decision and every change to the pipeline or approach is recorded her
 | Topic | Phase | How to decide |
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
-| Gen-Z paraphrase source and validation | P5 | Generator-made paraphrases plus a hand check of 50 for label preservation |

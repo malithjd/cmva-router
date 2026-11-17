@@ -103,3 +103,8 @@ def test_b5_needs_examples(ps):
         run_config("B5_router_g17_rag", _items(1), MockBackend(), ps, VALUES, TH)
     rows = run_config("B5_router_g17_rag", _items(1), MockBackend(), ps, VALUES, TH, examples={"e0000": [("q", "a")]})
     assert rows[0]["n_calls"] == 1
+    b4, b5 = MockBackend(), MockBackend()
+    run_config("B4_router_g17", _items(1), b4, ps, VALUES, TH, examples={"e0000": [("q", "a")]})
+    run_config("B5_router_g17_rag", _items(1), b5, ps, VALUES, TH, examples={"e0000": [("q", "a")]})
+    assert ps.few_shot_header not in b4.calls[0][0][0]["content"]          # only B5 sees the examples
+    assert ps.few_shot_header in b5.calls[0][0][0]["content"]

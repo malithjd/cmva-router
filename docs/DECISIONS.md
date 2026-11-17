@@ -41,7 +41,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-012 | Add an "always route to care" control | P1→P4 | Accepted |
 | D-013 | Skip DeBERTa-large and extra seeds | P1 | Accepted |
 | D-014 | Reward model trains on chatbot answers only | P2 | Accepted (results pending) |
-| D-015 | Restructure notebooks into a package, scripts, configs and tests | Infra | Accepted |
+| D-015 | Restructure notebooks into a package, scripts, configs and tests | Infra | Accepted (P1 reproduced from scripts, D-024) |
 | D-016 | Frozen eval sets: test (final) and dev (tuning) | P3 | Accepted |
 | D-017 | GPU jobs via the official Colab CLI | Infra | Accepted (verified live, D-021) |
 | D-018 | Generation runs on the GPU VM as an offline batch job | P3 | Proposed |
@@ -50,6 +50,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-021 | Colab loop verified live; GPU selection and CLI guards (follow-up to D-017) | Infra | Accepted |
 | D-022 | Load encoders with fp32 weights (the Hub checkpoint is fp16) | P1/P2 | Accepted |
 | D-023 | Colab jobs survive a dropped connection (run, pack and hold on the VM) | Infra | Accepted |
+| D-024 | P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015) | P1 | Accepted |
 
 ---
 
@@ -282,6 +283,29 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Evidence:** Probe on a CPU session (`build/colab/probe_busy.sh`): with the kernel busy, `colab download` and `colab upload` both work; after killing the local client, the cell kept running (counter 4 → 15 → 21 over 30 s) and `colab status` stayed BUSY. Live test of the new path: a CPU baselines job, local client killed 1 s into the script → tool printed "connection … lost … Reconnecting", collected the outputs 2 min later (test macro-F1 prior 0.422 / TF-IDF 0.529, as expected), stopped the VM, exit 0. Cost of the lost runs: balance 300.00 → 294.29 for everything up to that point. 22 tests in `tests/test_colab_job.py`, including the run cell executed locally (success and failing script) and the lost-connection paths.
 - **Consequences:** A finished job waits at most 30 min for collection, i.e. at most about 3.4 units on an A100, then the VM is released and its outputs are lost; raise `--hold` for a job you cannot afford to repeat. Second finding of the same evening: a second A100 was refused (`503`) while one was running, so parallel jobs use an L4.
 - **Code:** `tools/colab_job.py` (`remote_code_run`, `start_run`, `wait_for_done`, `collect`, `stop_session`), `docs/COLAB.md`.
+
+## D-024 · P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015)
+- **Date:** 2026-11-16 · **Phase:** P1 · **Status:** Accepted
+- **Context:** The P1 numbers (D-008…D-011) came from a notebook whose model and predictions were not kept. P3/P4 need `artifacts/router/`, and the script version had never trained on a GPU.
+- **Decision:** `make colab-router GPU=A100` with the frozen D-009 settings (nothing tuned). Criterion written down before the run: reproduced ⇔ DeBERTa + temperature test macro-F1 within ±0.01 of 0.556 **and** the same k-policy chosen on dev. Both hold, so the script run's model, thresholds and predictions are the router for P3/P4.
+- **Alternatives considered:** Keep quoting only the notebook numbers → they describe a model that no longer exists; every downstream number comes from the script-run router. Re-run until closer to 0.556, or pick the better of several runs → that is tuning on test; not done. One run, reported as it came.
+- **Evidence (`reports/router.md`; test; GPU NVIDIA A100-SXM4-40GB, bf16; 10 epochs × 86 s; 23 min wall including 3 min provisioning; seed 42):**
+
+  | Metric (test) | Notebook (fp16) | Script (A100, bf16) | Δ |
+  |---|---|---|---|
+  | DeBERTa + temp macro-F1 | 0.556 | 0.563 | +0.007 (band ±0.01: **reproduced**) |
+  | Top-1 hit | 0.769 | 0.770 | +0.001 |
+  | Brier / ECE | 0.071 / 0.012 | 0.071 / 0.006 | — |
+  | F1 care · fairness · loyalty · authority · sanctity | 0.806 · 0.499 · 0.570 · 0.526 · 0.381 | 0.805 · 0.522 · 0.569 · 0.521 · 0.397 | fairness +0.023, sanctity +0.016, others ≤ 0.005 |
+  | k-policy chosen on dev (dev set-F1) | threshold (0.674) | threshold (0.677) | same |
+  | Threshold set-F1 (single / multi) | 0.672 (0.644 / 0.704) | 0.679 (0.652 / 0.710) | +0.007 |
+  | Threshold − top-2, 95% CI | +0.024 [+0.017, +0.031] | +0.032 [+0.025, +0.039] | same conclusion |
+  | DeBERTa + temp − TF-IDF, 95% CI | +0.027 [+0.017, +0.039] | +0.034 [+0.023, +0.046] | same conclusion |
+  | Best epoch (dev soft-BCE) | 4 (0.4761) | 2 (0.4760) | same loss, earlier |
+
+  Prior and TF-IDF rows are identical to the notebook's. Thresholds (care 0.38, fairness 0.25, loyalty 0.23, authority 0.29, sanctity 0.20) and temperatures (1.18, 1.13, 1.17, 1.17, 1.05) are in `artifacts/router/router_config.json`. An interrupted earlier attempt of the same job (D-023) logged the same first three epochs to four decimals, so the script run is repeatable on this stack. The downloaded model loads on the Mac and gives the report's demo scores on both MPS and CPU; `scripts/evaluate.py router` re-scored locally (pandas 3.1 vs 2.2 on the VM) returns the same table (`reports/router_eval.md`).
+- **Consequences:** Every qualitative P1 finding stands: care F1 equals the prior's (D-012), sanctity is the weakest value, G17 beats top-2 with a CI excluding 0. The differences between the two runs are run-to-run variation (precision, library versions, stopping epoch), **not an improvement**; with a single seed neither run is "the true" number. `docs/RESULTS.md` shows both; the write-up should quote the script run, because it is the router in the pipeline, and mention the notebook run as the first measurement. MPS gave correct inference here, which supports D-022's reading of D-019.
+- **Code:** `scripts/train_router.py`, `configs/router.yaml` (unchanged), `artifacts/router/` (local only).
 
 ---
 

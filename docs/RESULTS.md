@@ -19,7 +19,11 @@ The latest accepted numbers only; history lives in `DECISIONS.md`, raw reports i
 
 Checked with `scripts/validate_data.py` (`reports/data_validation.md`).
 
-## P1 — Router (DeBERTa-v3-base, 10 epochs, LR 1e-5, best epoch 4; trained on Colab, D-019)
+## P1 — Router
+
+Two runs of the same configuration (DeBERTa-v3-base, 10 epochs, LR 1e-5, seed 42). **P3/P4 use the script run**: it is the one whose model and predictions exist (`artifacts/router/`).
+
+### P1 — original notebook run (2026-11-12, Colab, fp16, best epoch 4; evidence for D-008…D-011)
 
 | Model | Macro-F1 | Top-1 hit | Brier | ECE |
 |---|---|---|---|---|
@@ -43,6 +47,34 @@ Checked with `scripts/validate_data.py` (`reports/data_validation.md`).
 Dev loss: floor 0.237 (soft-label entropy) vs model 0.476. Part of that gap is annotator-sampling noise.
 
 The notebook's own output files are in `reports/p1_notebook/`. The scripts reproduce the prior and TF-IDF rows exactly (`reports/router_baselines_reproduction.md`, D-015).
+
+### P1 — script run (2026-11-16, `make colab-router GPU=A100`, NVIDIA A100-SXM4-40GB, bf16, best epoch 2; D-024)
+
+Report: `reports/router.md`. This is the router used from P3 on.
+
+| Model | Macro-F1 | Top-1 hit | Brier | ECE |
+|---|---|---|---|---|
+| Prior | 0.422 | 0.719 | 0.092 | 0.002 |
+| TF-IDF + LR | 0.529 | 0.747 | 0.076 | 0.012 |
+| DeBERTa-v3-base | 0.562 | 0.771 | 0.071 | 0.021 |
+| **DeBERTa + temperature** | **0.563** | **0.770** | **0.071** | **0.006** |
+
+F1 per value (DeBERTa + temperature, test): care 0.805 · fairness 0.522 · loyalty 0.569 · authority 0.521 · sanctity 0.397.
+
+| k-policy | Set-F1 | Single-value | Multi-value | Avg k |
+|---|---|---|---|---|
+| top-1 | 0.613 | 0.688 | 0.526 | 1.00 |
+| top-2 | 0.647 | 0.586 | 0.718 | 2.00 |
+| **threshold (G17, chosen on dev: 0.677)** | **0.679** | 0.652 | 0.710 | 1.96 |
+| entropy | 0.667 | 0.636 | 0.704 | 1.93 |
+
+| Comparison (paired bootstrap, 2,000 resamples) | Gain | 95% CI |
+|---|---|---|
+| DeBERTa + temp − TF-IDF (macro-F1) | +0.034 | [+0.023, +0.046] |
+| Threshold − top-2 (set-F1) | +0.032 | [+0.025, +0.039] |
+| Threshold − top-1 (set-F1) | +0.065 | [+0.055, +0.077] |
+
+**Notebook vs script (test):** macro-F1 0.556 → 0.563 (+0.007, inside the ±0.01 band fixed before the run), top-1 0.769 → 0.770, same k-policy. The gap is run-to-run variation (precision, library versions, best epoch 4 → 2), not an improvement to claim: single seed either way.
 
 ## P2 — Reward model
 

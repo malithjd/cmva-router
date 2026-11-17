@@ -32,7 +32,7 @@
 | Phase | Status | Key numbers / next action |
 |---|---|---|
 | P0 Data | ✅ done | 95,215 rows · 35,035 questions (D-002…D-005); cleaning stays in `notebooks/00_data_cleaning.ipynb` (D-020) |
-| P1 Router | ✅ done (notebook) | Macro-F1 0.556, top-1 0.769, ECE 0.012; G17 +2.4 set-F1 over top-2 (D-008…D-013). **Re-run with `make colab-router`**: the Colab run's model and predictions aren't in the repo, and P3/P4 need them |
+| P1 Router | ✅ done, reproduced from scripts | Notebook: macro-F1 0.556, top-1 0.769, G17 +2.4 set-F1 over top-2 (D-008…D-013). Script run on A100 (D-024): macro-F1 0.563, top-1 0.770, ECE 0.006, G17 +3.2 [+2.5, +3.9]. `artifacts/router/` is in place for P3/P4 |
 | P2 Reward model | 🟡 code ready, **not run** | Run `make colab-reward`, check the gates, write the D-014 follow-up |
 | P3 Baselines | ⬜ | Choose the generator (pilot), build the generation module, run A1/A2/B1/B2 |
 | P4 Router pipeline | ⬜ | A3/B3/B4/B5, G12 on the dev set, ablations, CIs |
@@ -68,7 +68,7 @@ Every phase ends with: report(s) in `reports/`, numbers copied to `docs/RESULTS.
 
 ### P1 — Router ✅ (re-run once from the scripts)
 Done in the notebook on Colab (D-019). Results are in `RESULTS.md` §P1, and the notebook's output files are in `reports/p1_notebook/`.
-- [ ] `make colab-router GPU=A100` (about 15–20 min estimated). This rebuilds `artifacts/router/` (model, `router_config.json`, `router_preds_{dev,test}.csv`), which P3/P4 need, and serves as the reproduction check. Prior and TF-IDF already match exactly; DeBERTa should land within run-to-run noise of macro-F1 0.556. Log the outcome as a D-015 follow-up.
+- [x] `make colab-router GPU=A100` (23 min wall, D-024). This rebuilds `artifacts/router/` (model, `router_config.json`, `router_preds_{dev,test}.csv`), which P3/P4 need, and serves as the reproduction check. Prior and TF-IDF already match exactly; DeBERTa should land within run-to-run noise of macro-F1 0.556. Log the outcome as a D-015 follow-up.
 
 ### P2 — Reward model (run now)
 1. `make colab-smoke` first (D-017), then `make colab-reward GPU=A100` (about 15–25 min estimated).

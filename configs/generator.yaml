@@ -21,3 +21,11 @@ generator:
     B3_router_top1: {setting: B, calls: 1}
     B4_router_g17: {setting: B, calls: 1}
     B5_router_g17_rag: {setting: B, calls: 1}
+  pilot:                    # generator selection rule (D-031), fixed before the pilot; dev only
+    runs: [qwen, gemma, ministral]       # artifacts/runs/pilot_<run>_<version>.jsonl
+    versions: [v0, v1]
+    prompt_vmatch_tolerance: 0.02        # v1 replaces v0 if it refuses less and loses at most this much value match
+    max_refusal: 0.10
+    max_over_words: 0.20
+    max_empty: 0.01
+    max_thinking: 0.0

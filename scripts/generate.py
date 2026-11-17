@@ -22,14 +22,12 @@ import pandas as pd
 import _bootstrap  # noqa: F401
 from cmva.config import load_config, resolve
 from cmva.data.eval_set import load_eval_set
-from cmva.eval.generation import is_refusal
+from cmva.eval.generation import has_thinking, is_refusal
 from cmva.eval.report import write_report
 from cmva.generation.backends import Backend, MockBackend, OpenAICompatible, VLLMOffline
 from cmva.generation.pipelines import run_config
 from cmva.generation.prompts import PromptSet
 from cmva.utils import get_logger, load_json
-
-THINK_MARKERS = ("<think>", "</think>", "<|think|>")
 
 
 def load_items(cfg: dict, split: str, limit: int | None) -> tuple[pd.DataFrame, dict]:
@@ -70,7 +68,7 @@ def format_stats(config: str, rows: list[dict], seconds: float, max_words: int) 
             "empty": float((words == 0).mean()), "refusal": float(pd.Series([is_refusal(r["response"]) for r in rows]).mean()),
             "words_mean": float(words.mean()), "words_p95": float(words.quantile(0.95)),
             f"over_{max_words}_words": float((words > max_words).mean()),
-            "thinking_markers": float(pd.Series([any(m in r["response"] for m in THINK_MARKERS) for r in rows]).mean()),
+            "thinking_markers": float(pd.Series([has_thinking(r["response"]) for r in rows]).mean()),
             "batch_seconds": seconds, "items_per_second": len(rows) / seconds if seconds > 0 else float("nan"),
             "completion_tokens_mean": float(pd.Series([r["completion_tokens"] for r in rows]).mean())}
 

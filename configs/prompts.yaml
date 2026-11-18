@@ -71,3 +71,12 @@ prompts:
       show_weights: true
     v2:                      # = g12_r3a: the G12 result, used for all P4 runs (D-037)
       base: g12_r3a
+    sft:                     # P7: short value tags for the fine-tuned generator; identical at training and inference (D-044)
+      base: v0
+      values: {care: care, fairness: fairness, loyalty: loyalty, authority: authority, sanctity: sanctity}
+      single: "Answer guided by this moral value:"
+      ranked: "Answer guided by these moral values:"
+      equal: "Answer guided by these moral values:"
+      none: "Answer the question."
+      style: ""
+      ignore_weights: true

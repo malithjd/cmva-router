@@ -1,0 +1,28 @@
+# P7 — value-conditioned fine-tuned generator (D-044). LoRA on the generator, trained on MIC train revisions.
+sft:
+  base_model: mistralai/Ministral-3-8B-Instruct-2512-BF16   # BF16 release of the P3/P4 generator (D-032)
+  out_subdir: sft            # artifacts/sft/: adapter, history, config (no merged weights)
+  merged_dir: /content/sft_merged   # merged model, on the VM only (16 GB)
+  prompt_version: sft
+  tag_dropout: 0.10          # share of training examples without value tags (B0 ablation)
+  max_len: 192
+  max_train_rows: null       # e.g. 2000 for the smoke job
+  dev_eval_rows: 1000        # fixed dev subset for the loss curve / early stopping
+  epochs: 1
+  lr: 1.0e-4
+  batch_size: 16
+  grad_accum: 2
+  warmup: 0.03
+  weight_decay: 0.0
+  grad_clip: 1.0
+  eval_every: 500            # optimizer steps
+  log_every: 50
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    target_regex: '^(?!.*(vision|projector)).*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)$'
+  serve:                     # vLLM settings for the merged model (HF format)
+    tokenizer_mode: auto
+    config_format: auto
+    load_format: auto

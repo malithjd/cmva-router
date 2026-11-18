@@ -2,6 +2,7 @@
 
 import subprocess
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -61,6 +62,8 @@ def test_extra_pip_packages_reach_the_setup_code():
     assert a.pip == ["vllm"] and a.upload == ["a:b", "c:d"]             # one value per flag: the script name is not swallowed
     assert a.script == "scripts/generate.py" and a.script_args == ["--name", "x"]
     assert "extra = ['vllm']" in colab_job.remote_code_setup("A100", ["vllm"]) and "extra = []" in colab_job.remote_code_setup(None)
+    assert "remove = ['torchao']" in colab_job.remote_code_setup("A100", None, None, ["torchao"])
+    assert colab_job.parse_args(["--pip-uninstall", "torchao", "scripts/x.py"]).pip_uninstall == ["torchao"]
 
 
 def test_uploaded_extras_are_staged_then_moved_into_place(fake_colab, tmp_path):
@@ -80,6 +83,31 @@ def test_setup_moves_files_into_new_folders(tmp_path):
     exec(code.split("r = subprocess.run(")[0].replace('zipfile.ZipFile("/content/cmva_src.zip").extractall("/content/cmva")', "")
          .replace('os.makedirs("/content/cmva", exist_ok=True)', ""), {})
     assert final.read_text() == "hello" and not staged.exists()
+
+
+def test_large_upload_is_split_and_reassembled_on_the_vm(tmp_path, monkeypatch):
+    monkeypatch.setattr(colab_job, "BUILD", tmp_path / "build")
+    big = tmp_path / "adapter.zip"
+    big.write_bytes(bytes(range(256)) * 4)                     # 1,024 bytes
+    small = tmp_path / "small.csv"
+    small.write_text("a,b")
+    plan = colab_job.staged_uploads([f"{big}:{tmp_path / 'vm' / 'x' / 'adapter.zip'}", f"{small}:{tmp_path / 'vm' / 's.csv'}"],
+                                    chunk_bytes=300)
+    parts = [p for p in plan if p[2].endswith("adapter.zip")]
+    assert len(parts) == 4 and [p[1] for p in parts] == [f"/content/_upload_0_p{n:03d}" for n in range(4)]
+    assert plan[-1] == (str(small), "/content/_upload_1", str(tmp_path / "vm" / "s.csv"))
+    # simulate the VM: the parts arrive under their staging names, then the setup step reassembles them
+    moves = []
+    for local, staged, final in plan:
+        dst = tmp_path / "staging" / staged.lstrip("/").replace("/", "_")
+        dst.parent.mkdir(exist_ok=True)
+        dst.write_bytes(Path(local).read_bytes())
+        moves.append((str(dst), final))
+    code = colab_job.remote_code_setup(None, None, moves)
+    exec(code.split("r = subprocess.run(")[0].replace('zipfile.ZipFile("/content/cmva_src.zip").extractall("/content/cmva")', "")
+         .replace('os.makedirs("/content/cmva", exist_ok=True)', ""), {})
+    assert (tmp_path / "vm" / "x" / "adapter.zip").read_bytes() == big.read_bytes()
+    assert (tmp_path / "vm" / "s.csv").read_text() == "a,b"
 
 
 def test_done_line_prints_the_marker(capsys):
@@ -195,6 +223,50 @@ def test_lost_connection_reconnects_and_collects(fake_colab, monkeypatch):
     assert fake_colab["verbs"]()[-4:] == ["download", "upload", "log", "stop"]
 
 
+def test_run_cell_that_never_started_is_sent_again(fake_colab, monkeypatch):
+    """Seen live (D-045): the connection dropped while the cell was being sent; the VM sat idle."""
+    answers = iter(["lost", "ok"])
+
+    def start_run(session, code, timeout):
+        fake_colab["calls"].append({"cmd": ["colab", "run-cell", session], "stdin": code, "expect": None})
+        return next(answers), None
+
+    monkeypatch.setattr(colab_job, "start_run", start_run)
+    monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: None)
+    colab_job.run_job(colab_job.parse_args(["--gpu", "A100", "scripts/train_router.py"]), "cmva-test")
+    assert fake_colab["verbs"]().count("run-cell") == 2 and fake_colab["verbs"]()[-1] == "stop"
+
+
+def test_cell_that_never_starts_gives_up_after_two_resends(fake_colab, monkeypatch):
+    monkeypatch.setattr(colab_job, "start_run", lambda s, c, t: ("lost", None))
+    monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: None)
+    with pytest.raises(RuntimeError, match="could not be started"):
+        colab_job.run_job(colab_job.parse_args(["--gpu", "A100", "scripts/train_router.py"]), "cmva-test")
+    assert fake_colab["verbs"]()[-1] == "stop"
+
+
+def test_wait_for_done_reports_a_cell_that_never_started(tmp_path, monkeypatch):
+    monkeypatch.setattr(colab_job, "BUILD", tmp_path)
+    monkeypatch.setattr(colab_job, "fetch", lambda session, remote, local: False)
+    assert colab_job.wait_for_done("s", max_wait=1000, sleep=lambda s: None) is None
+
+
+def test_start_run_kills_a_client_that_lost_the_connection(monkeypatch):
+    class FakePopen:
+        killed = False
+
+        def __init__(self, *a, **k):
+            self.stdin = type("S", (), {"write": lambda self, x: None, "close": lambda self: None})()
+            self.stdout = iter(["setting up\n", "RuntimeError: Connection was lost.\n", "never read\n"])
+
+        def kill(self):
+            FakePopen.killed = True
+
+    monkeypatch.setattr(colab_job.subprocess, "Popen", FakePopen)
+    status, _ = colab_job.start_run("s", "print(1)", 10)
+    assert status == "lost" and FakePopen.killed
+
+
 def test_lost_connection_then_failed_script(fake_colab, monkeypatch):
     fake_colab["run"] = "lost"
     monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: 1)
@@ -209,6 +281,9 @@ def test_wait_for_done_polls_until_the_exit_code_arrives(tmp_path, monkeypatch):
     answers = iter([None, "", "0"])                       # network down, partial file, then done
 
     def fake_fetch(session, remote, local):
+        if remote == colab_job.REMOTE_LOG:                # the run cell has started
+            local.write_text("training...")
+            return True
         text = next(answers)
         if text is None:
             return False

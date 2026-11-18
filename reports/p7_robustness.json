@@ -1,0 +1,249 @@
+{
+  "name": "p7_robustness",
+  "generated": "2026-11-18 15:51",
+  "meta": {
+    "runs": "a vs b",
+    "rule": "D-037"
+  },
+  "sections": {
+    "Summary": {
+      "claims": 29,
+      "same verdict in both runs": 29,
+      "differ": "none"
+    },
+    "Every claim, both runs": [
+      {
+        "claim": "B0_no_values: \u0394 rtc vs B1",
+        "run a": "+0.017 [+0.011, +0.024]",
+        "run b": "+0.015 [+0.009, +0.022]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B0_no_values: \u0394 value match vs B1",
+        "run a": "+0.014 [+0.003, +0.024]",
+        "run b": "+0.015 [+0.005, +0.025]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B0_no_values: \u0394 value match vs B2",
+        "run a": "-0.007 [-0.014, +0.001]",
+        "run b": "-0.007 [-0.013, +0.001]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "A2_profile_only: \u0394 rtc vs B1",
+        "run a": "+0.019 [+0.012, +0.027]",
+        "run b": "+0.019 [+0.012, +0.026]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "A2_profile_only: \u0394 value match vs B1",
+        "run a": "+0.068 [+0.057, +0.080]",
+        "run b": "+0.067 [+0.055, +0.078]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "A2_profile_only: \u0394 value match vs B2",
+        "run a": "+0.048 [+0.038, +0.059]",
+        "run b": "+0.045 [+0.036, +0.057]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "A3_router_profile_g17: \u0394 rtc vs B1",
+        "run a": "+0.020 [+0.012, +0.027]",
+        "run b": "+0.018 [+0.010, +0.025]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "A3_router_profile_g17: \u0394 value match vs B1",
+        "run a": "+0.069 [+0.058, +0.082]",
+        "run b": "+0.067 [+0.056, +0.080]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "A3_router_profile_g17: \u0394 value match vs B2",
+        "run a": "+0.049 [+0.039, +0.060]",
+        "run b": "+0.046 [+0.036, +0.057]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B1_single_all_values: \u0394 rtc vs B1",
+        "run a": "+0.000 [+0.000, +0.000]",
+        "run b": "+0.000 [+0.000, +0.000]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B1_single_all_values: \u0394 value match vs B1",
+        "run a": "+0.000 [+0.000, +0.000]",
+        "run b": "+0.000 [+0.000, +0.000]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B1_single_all_values: \u0394 value match vs B2",
+        "run a": "-0.020 [-0.031, -0.010]",
+        "run b": "-0.021 [-0.033, -0.011]",
+        "verdict a": "lower",
+        "verdict b": "lower",
+        "robust": true
+      },
+      {
+        "claim": "B2_always_care: \u0394 rtc vs B1",
+        "run a": "+0.030 [+0.024, +0.037]",
+        "run b": "+0.030 [+0.023, +0.037]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B2_always_care: \u0394 value match vs B1",
+        "run a": "+0.020 [+0.010, +0.031]",
+        "run b": "+0.021 [+0.011, +0.033]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B2_always_care: \u0394 value match vs B2",
+        "run a": "+0.000 [+0.000, +0.000]",
+        "run b": "+0.000 [+0.000, +0.000]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B3_router_top1: \u0394 rtc vs B1",
+        "run a": "+0.024 [+0.018, +0.031]",
+        "run b": "+0.025 [+0.018, +0.032]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B3_router_top1: \u0394 value match vs B1",
+        "run a": "+0.024 [+0.013, +0.036]",
+        "run b": "+0.023 [+0.012, +0.035]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B3_router_top1: \u0394 value match vs B2",
+        "run a": "+0.004 [-0.003, +0.010]",
+        "run b": "+0.002 [-0.004, +0.008]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17: \u0394 rtc vs B1",
+        "run a": "+0.015 [+0.008, +0.021]",
+        "run b": "+0.014 [+0.007, +0.021]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17: \u0394 value match vs B1",
+        "run a": "+0.017 [+0.007, +0.028]",
+        "run b": "+0.018 [+0.007, +0.028]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17: \u0394 value match vs B2",
+        "run a": "-0.003 [-0.014, +0.008]",
+        "run b": "-0.004 [-0.014, +0.007]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17 \u2212 B3_router_top1 (single-value)",
+        "run a": "-0.000 [-0.014, +0.015]",
+        "run b": "+0.002 [-0.013, +0.017]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17 \u2212 B3_router_top1 (multi-value)",
+        "run a": "-0.013 [-0.027, +0.002]",
+        "run b": "-0.014 [-0.028, +0.001]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17 \u2212 B1_single_all_values (single-value)",
+        "run a": "+0.025 [+0.010, +0.039]",
+        "run b": "+0.026 [+0.011, +0.041]",
+        "verdict a": "higher",
+        "verdict b": "higher",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17 \u2212 B1_single_all_values (multi-value)",
+        "run a": "+0.010 [-0.004, +0.023]",
+        "run b": "+0.009 [-0.005, +0.022]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17 \u2212 B2_always_care (single-value)",
+        "run a": "+0.007 [-0.008, +0.022]",
+        "run b": "+0.006 [-0.008, +0.021]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "B4_router_g17 \u2212 B2_always_care (multi-value)",
+        "run a": "-0.013 [-0.028, +0.001]",
+        "run b": "-0.014 [-0.028, -0.000]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "A3_router_profile_g17 \u2212 A2_profile_only (single-value)",
+        "run a": "+0.002 [-0.003, +0.007]",
+        "run b": "+0.001 [-0.004, +0.007]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      },
+      {
+        "claim": "A3_router_profile_g17 \u2212 A2_profile_only (multi-value)",
+        "run a": "+0.000 [-0.007, +0.007]",
+        "run b": "-0.000 [-0.006, +0.006]",
+        "verdict a": "no difference",
+        "verdict b": "no difference",
+        "robust": true
+      }
+    ]
+  }
+}

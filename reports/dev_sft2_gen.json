@@ -1,0 +1,123 @@
+{
+  "name": "dev_sft2_gen",
+  "generated": "2026-11-18 18:25",
+  "meta": {
+    "generator": "/content/sft_merged",
+    "split": "dev",
+    "items": 300,
+    "prompt_versions": "sft_desc",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 0,
+    "runtime": "NVIDIA A100-SXM4-40GB | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "sft_desc",
+        "config": "B0_no_values",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 9.933333333333334,
+        "words_p95": 16.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.3609522899996591,
+        "items_per_second": 220.4338845706892,
+        "completion_tokens_mean": 12.493333333333334
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "A2_profile_only",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 9.766666666666667,
+        "words_p95": 16.05000000000001,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.9107848670000749,
+        "items_per_second": 157.00354612447757,
+        "completion_tokens_mean": 12.293333333333333
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "A3_router_profile_g17",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 9.763333333333334,
+        "words_p95": 16.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.658797548000166,
+        "items_per_second": 180.85389646354238,
+        "completion_tokens_mean": 12.31
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "B1_single_all_values",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0033333333333333335,
+        "words_mean": 9.26,
+        "words_p95": 15.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.7920554190000075,
+        "items_per_second": 167.40553713869198,
+        "completion_tokens_mean": 11.723333333333333
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "B2_always_care",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 10.18,
+        "words_p95": 16.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.6535366540001633,
+        "items_per_second": 181.4293014153954,
+        "completion_tokens_mean": 12.65
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "B3_router_top1",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 9.846666666666666,
+        "words_p95": 16.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.5690996749999613,
+        "items_per_second": 191.1924428892686,
+        "completion_tokens_mean": 12.353333333333333
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "B4_router_g17",
+        "items": 300,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 9.773333333333333,
+        "words_p95": 16.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 1.915678525000203,
+        "items_per_second": 156.60247587729688,
+        "completion_tokens_mean": 12.283333333333333
+      }
+    ]
+  }
+}

@@ -114,17 +114,32 @@ def bundle() -> Path:
     return path
 
 
-def staged_uploads(pairs: list[str]) -> list[tuple[str, str, str]]:
-    """'LOCAL:REMOTE' -> (local, staging path, final path). Files are uploaded flat into /content and moved into
-    place by the setup step, because the target folders do not exist on a fresh VM."""
+CHUNK_BYTES = 40_000_000     # Colab's upload endpoint refused a 167 MB file with 400 Bad Request (D-050)
+
+
+def staged_uploads(pairs: list[str], chunk_bytes: int = CHUNK_BYTES) -> list[tuple[str, str, str]]:
+    """'LOCAL:REMOTE' -> [(local part, staging path, final path)]. Files are uploaded flat into /content and moved into
+    place by the setup step, because the target folders do not exist on a fresh VM. A file larger than `chunk_bytes`
+    is split into parts (written under build/colab/chunks/) that the setup step concatenates in order."""
     out = []
     for k, pair in enumerate(pairs):
         local, remote = pair.split(":", 1)
-        out.append((local, f"/content/_upload_{k}", remote))
+        path = Path(local)
+        if not path.exists() or path.stat().st_size <= chunk_bytes:
+            out.append((local, f"/content/_upload_{k}", remote))
+            continue
+        chunks = BUILD / "chunks"
+        chunks.mkdir(parents=True, exist_ok=True)
+        with open(path, "rb") as f:
+            for n, block in enumerate(iter(lambda: f.read(chunk_bytes), b"")):
+                part = chunks / f"{path.name}.part{n:03d}"
+                part.write_bytes(block)
+                out.append((str(part), f"/content/_upload_{k}_p{n:03d}", remote))
     return out
 
 
-def remote_code_setup(gpu: str | None, extra_pip: list[str] | None = None, moves: list[tuple[str, str]] | None = None) -> str:
+def remote_code_setup(gpu: str | None, extra_pip: list[str] | None = None, moves: list[tuple[str, str]] | None = None,
+                      uninstall: list[str] | None = None) -> str:
     """Unpack, move uploaded extras into place, install (requirements + `extra_pip`), print versions, and stop the
     job if the assigned GPU is not the requested one."""
     marker = GPU_MARKERS[gpu] if gpu else None
@@ -133,10 +148,20 @@ def remote_code_setup(gpu: str | None, extra_pip: list[str] | None = None, moves
 import os, subprocess, sys, zipfile
 os.makedirs("{REMOTE_REPO}", exist_ok=True)
 zipfile.ZipFile("/content/cmva_src.zip").extractall("{REMOTE_REPO}")
+groups = {{}}
 for staged, final in {list(moves or [])!r}:
+    groups.setdefault(final, []).append(staged)
+for final, parts in groups.items():
     os.makedirs(os.path.dirname(final), exist_ok=True)
-    os.replace(staged, final)
-    print("placed", final)
+    if len(parts) == 1:
+        os.replace(parts[0], final)
+    else:                                       # a large file uploaded in parts
+        with open(final, "wb") as out:
+            for part in parts:
+                with open(part, "rb") as f:
+                    out.write(f.read())
+                os.remove(part)
+    print("placed", final, f"({{len(parts)}} part(s))")
 r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "{REMOTE_REPO}/requirements.txt"],
                    capture_output=True, text=True)
 print(r.stdout[-2000:], r.stderr[-2000:])
@@ -146,6 +171,10 @@ if extra:
     r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", *extra], capture_output=True, text=True)
     print(r.stdout[-2000:], r.stderr[-3000:])
     assert r.returncode == 0, "pip install of extra packages failed"
+remove = {list(uninstall or [])!r}
+if remove:            # e.g. Colab's preinstalled torchao is too old for peft and is not used here (D-045)
+    r = subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", *remove], capture_output=True, text=True)
+    print(r.stdout[-1000:], r.stderr[-1000:])
 import pandas, torch, transformers
 print("versions | python", sys.version.split()[0], "| torch", torch.__version__,
       "| transformers", transformers.__version__, "| pandas", pandas.__version__)
@@ -225,6 +254,9 @@ def start_run(session: str, code: str, timeout: float) -> tuple[str, subprocess.
             return "ok", p
         if text.startswith(f"{STEP_FAILED} run"):
             return "failed", p
+        if "Connection was lost" in text:      # seen live: the client prints this and then never exits (D-045)
+            p.kill()
+            return "lost", p
     # No marker. `colab exec` exits 0 when the cell raised, and non-zero when it lost the VM or timed out.
     return ("failed" if p.wait() == 0 else "lost"), p
 
@@ -236,16 +268,23 @@ def fetch(session: str, remote: str, local: Path) -> bool:
     return r.returncode == 0 and local.exists()
 
 
-def wait_for_done(session: str, max_wait: float, poll: float = 30.0, sleep=None, clock=time.time) -> int:
-    """After a lost connection: poll the VM for the done file and return the script's exit code."""
+def wait_for_done(session: str, max_wait: float, poll: float = 30.0, sleep=None, clock=time.time,
+                  not_started_after: int = 3) -> int | None:
+    """After a lost connection: poll the VM for the done file and return the script's exit code. Returns None if the
+    run cell never started (no run log after `not_started_after` polls): the connection dropped while sending it."""
     sleep = sleep or time.sleep
-    local, t0 = BUILD / f"done_{session}.txt", clock()
+    local, log_local, t0, started, polls = BUILD / f"done_{session}.txt", BUILD / f"runlog_{session}.txt", clock(), False, 0
     while clock() - t0 < max_wait:
         if fetch(session, REMOTE_DONE, local):
             try:
                 return int(local.read_text().strip())
             except ValueError:
                 pass                                   # partial or unexpected content: not done yet
+        if not started:
+            started = fetch(session, REMOTE_LOG, log_local)
+            polls += 1
+            if not started and polls >= not_started_after:
+                return None
         sleep(poll)
     raise TimeoutError(f"no result from session {session} after {max_wait:.0f} s; check `colab sessions`")
 
@@ -294,6 +333,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="extra file to upload; repeat the flag for several files")
     ap.add_argument("--pip", action="append", default=[], metavar="PACKAGE",
                     help="extra package to install on the VM (e.g. vllm); repeat the flag for several")
+    ap.add_argument("--pip-uninstall", action="append", default=[], metavar="PACKAGE",
+                    help="package to remove from the VM before running (repeat the flag for several)")
     ap.add_argument("--no-models", action="store_true", help="don't download model weights")
     ap.add_argument("--keep", action="store_true", help="keep the VM running afterwards")
     ap.add_argument("--smoke", action="store_true", help="CPU run of train_router.py --baselines-only")
@@ -328,12 +369,21 @@ def run_job(a: argparse.Namespace, session: str) -> None:
         for local, staged, _ in extras:
             sh(["colab", "upload", "-s", session, local, staged])
         sh(["colab", "exec", "-s", session, "--timeout", str(a.exec_timeout)],
-           stdin=remote_code_setup(a.gpu, a.pip, [(s, f) for _, s, f in extras]), expect=f"{STEP_OK} setup")
-        status, client = start_run(session, remote_code_run(a.script, a.script_args, not a.no_models, a.hold),
-                                   a.exec_timeout)
-        if status == "lost":
-            print(f"connection to {session} lost; the job keeps running on the VM. Reconnecting...", flush=True)
-            status = "ok" if wait_for_done(session, a.max_wait) == 0 else "failed"
+           stdin=remote_code_setup(a.gpu, a.pip, [(s, f) for _, s, f in extras], a.pip_uninstall), expect=f"{STEP_OK} setup")
+        code = remote_code_run(a.script, a.script_args, not a.no_models, a.hold)
+        status, client = start_run(session, code, a.exec_timeout)
+        resends = 0
+        while status == "lost":
+            print(f"connection to {session} lost; checking whether the job is running on the VM...", flush=True)
+            done = wait_for_done(session, a.max_wait)
+            if done is None and resends < 2:
+                resends += 1
+                print(f"the run cell never started; sending it again ({resends}/2)", flush=True)
+                status, client = start_run(session, code, a.exec_timeout)
+                continue
+            if done is None:
+                raise RuntimeError("the run cell could not be started on the VM")
+            status = "ok" if done == 0 else "failed"
             if status == "failed" and fetch(session, REMOTE_LOG, BUILD / f"run_{session}.log"):
                 print("".join((BUILD / f"run_{session}.log").read_text().splitlines(keepends=True)[-40:]))
         if status == "failed":
@@ -357,7 +407,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("`colab` not found. Install the Colab CLI: pip install google-colab-cli (Linux/macOS/WSL).")
     if not Path(a.data).exists():
         sys.exit(f"data file not found: {a.data}")
-    missing = [local for local, _, _ in staged_uploads(a.upload) if not Path(local).exists()]
+    missing = [pair.split(":", 1)[0] for pair in a.upload if not Path(pair.split(":", 1)[0]).exists()]
     if missing:
         sys.exit(f"--upload file(s) not found: {missing}")
     run_job(a, "cmva-" + dt.datetime.now().strftime("%m%d-%H%M%S"))

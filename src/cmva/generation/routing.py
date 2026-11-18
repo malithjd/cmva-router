@@ -9,7 +9,7 @@ import numpy as np
 
 from cmva.router.policies import select
 
-SETTING = {"A1_aggregator": "A", "A2_profile_only": "A", "A3_router_profile_g17": "A", "B1_single_all_values": "B",
+SETTING = {"B0_no_values": "B", "A1_aggregator": "A", "A2_profile_only": "A", "A3_router_profile_g17": "A", "B1_single_all_values": "B",
            "B2_always_care": "B", "B3_router_top1": "B", "B4_router_g17": "B", "B5_router_g17_rag": "B"}
 
 
@@ -29,6 +29,8 @@ def routed_weights(config: str, values: list[str], c: np.ndarray, p: np.ndarray,
         chosen = sorted(select(p, policy="threshold", th=np.asarray(thresholds), k_max=k_max)[0] & support)
         chosen = chosen or [int(np.argmax(p * c))]
         return _normalized(values, chosen, p * c)
+    if config == "B0_no_values":
+        return {}
     if config == "B1_single_all_values":
         return {v: 1.0 / n for v in values}
     if config == "B2_always_care":

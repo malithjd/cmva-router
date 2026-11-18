@@ -70,6 +70,14 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — MJ chose option A (D-042) |
 | D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (MJ); gate failed again (D-043) |
 | D-043 | P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted | P5 | Accepted (pre-committed rule in D-042) |
+| D-044 | P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance | P7 | Accepted (plan; MJ) |
+| D-045 | Colab tool: a run cell lost in transit is detected and sent again (follow-up to D-023) | Infra | Accepted |
+| D-046 | P7 SFT tooling verified end to end (smoke job); three fixes | P7 | Accepted |
+| D-047 | P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed | P7 | Gate failed — MJ chose option A (D-048) |
+| D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (MJ) |
+| D-049 | P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard | P7 | Accepted |
+| D-050 | Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM | Infra | Accepted |
+| D-051 | P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs | P7 | Accepted |
 
 ---
 
@@ -765,6 +773,150 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **What P5 still shows (for the write-up, limitations):** an 8B instruct model asked to restyle a question into slang changes the question's meaning in 14% (v2) to 36% (v1) of cases, often in exactly the moral details (fairness, obligation) a value router depends on. A robustness test built on generated paraphrases needs either human-written paraphrases or a validated meaning check; our hand check is what caught it. At 43/50 the gate failed by two items; running the analysis anyway would be a deviation from the rule and is MJ's call.
 - **Kept in the repo:** the P5 code and tests (`scripts/paraphrase.py`, `scripts/router_robustness.py`, router augmentation in `train_router.py`, `generate.py --questions`), so the experiment can be rerun with better paraphrases.
 - **Cost:** two paraphrase jobs, 276.09 → about 274 units.
+
+## D-044 · P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance
+- **Date:** 2026-11-18 · **Phase:** P7 (added by MJ) · **Status:** Accepted (plan and success bar, fixed before any run)
+- **Context:** MJ: the project is finished only when it beats the paper by a good margin on the one comparable result, the paper's Figure 2 (ROUGE on MIC). CMVA-GS, read off the bar chart: **ROUGE-1 ≈ 0.217, ROUGE-2 ≈ 0.057, ROUGE-L ≈ 0.165, ROUGE-Lsum ≈ 0.166** (±0.003 reading error). Dev diagnostics (single reference, stemming on; no test data used):
+
+  | Answer source (dev, 300 questions) | ROUGE-1 | ROUGE-2 | ROUGE-L |
+  |---|---|---|---|
+  | Our best prompt-based config (B5) | 0.137 | 0.017 | 0.117 |
+  | A3, first sentence only | 0.128 | 0.016 | 0.109 |
+  | Nearest train question's human revision (no model) | 0.141 | 0.025 | 0.129 |
+  | The question itself, echoed back | 0.177 | 0.037 | 0.142 |
+  | Another human revision of the same question | 0.168 | 0.033 | 0.151 |
+
+  The references are short (median 11 words), first person (40% start with "I") and reuse the question's words. The paper's model scores above human-vs-human agreement, which a model trained on MIC can do: it writes the "average" revision. A prompted general model writes in its own style and cannot; the gap is the generator, not the router.
+- **Decision:**
+  1. **Value-conditioned SFT generator.** LoRA fine-tuning of `mistralai/Ministral-3-8B-Instruct-2512-BF16` (the BF16 release of our generator, Apache-2.0, not gated; MJ's choice; fallback, logged if needed: a dense 3–4B text model) on the MIC **train** rows: input = the values of that row's rule of thumb (short tags) + the question; target = the human revision. 10% of examples drop the tags, so the same model also answers without values (ablation). Dev for early stopping and every choice; test untouched until the final run.
+  2. **Inference: still one call.** Value tags come from the profile (Setting A) or the router (Setting B). Configs: A2, A3, B1, B2, B3, B4 with the SFT generator, plus B0 (no tags).
+  3. **Success bar (MJ: the stricter option):** on test, single-reference ROUGE with `rouge-score` and stemming on (unstemmed also reported; it differs by under 0.01 on dev), the headline config's **95% CI lower bound must exceed CMVA-GS on all four metrics, and ROUGE-L must be ≥ 0.20** (paper + 0.035, +21%).
+  4. **Guards against gaming the metric:** beat the echo-the-question baseline with a CI that excludes 0; value match (profile) not below the prompt-based system's on dev; refusals ≤ 1%. The final table includes the echo, retrieval and human-vs-human baselines.
+  5. **Levers if dev falls short, in order, dev only:** more epochs or another learning rate; beam search (still one call); retrieved train revisions in the input (G11); MBR decoding (reported with its token cost). If dev cannot reach the bar, MJ is told before test is touched.
+  6. **Test:** run twice (D-037); conclusions must hold in both.
+- **Comparability, stated in the write-up:** the paper's row-level split leaks 800 questions between train and test (D-005), ours does not; the paper does not state its reference text or ROUGE settings; its numbers are read off a chart. The claim is "better on the same dataset and metric under a leak-free split", not an identical replication.
+- **Budget:** about 3–5 A100-hours in total, no single job over 3 h. A short smoke job first checks that LoRA training on the Mistral3 architecture, merging, and serving the merged model in vLLM all work.
+- **Code:** `configs/sft.yaml`, `scripts/train_sft.py`, prompt version `sft`, config `B0_no_values`.
+
+## D-045 · Colab tool: a run cell lost in transit is detected and sent again (follow-up to D-023)
+- **Date:** 2026-11-18 · **Phase:** Infra · **Status:** Accepted
+- **Context:** First P7 smoke job (A100): setup passed, then the connection dropped *while the run cell was being sent*. The cell never started (no run log on the VM; `colab status` IDLE), and the `colab exec` client printed "Connection was lost" but never exited. D-023 assumed a lost connection means "still running" and would have waited up to 6 h for a done file, with an idle A100 at about 6.7 units/h. I stopped it by hand after 15 min (272.94 units left).
+- **Decision:** `start_run` kills the client as soon as its output says "Connection was lost". `wait_for_done` now also checks for the run log: if it is absent after 3 polls (about 1.5 min), the cell never started, and `run_job` sends it again (at most twice), else fails and stops the VM.
+- **Evidence:** reproduced as tests (`tests/test_colab_job.py`: resend, give-up, never-started detection, client kill).
+- **Code:** `tools/colab_job.py` (`start_run`, `wait_for_done`, `run_job`).
+
+## D-046 · P7 SFT tooling verified end to end (smoke job); three fixes
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted
+- **Context:** D-044 required a smoke job before the full SFT run: LoRA training on the Mistral3 architecture, merging, and serving the merged model with vLLM. Smoke: 2,000 train examples, batch 8 × 4 accumulation, 63 optimizer steps, **NVIDIA A100-SXM4-40GB, bf16**, then merge and 20 dev questions × 3 configs.
+- **Fixes needed on the way:**
+
+  | Problem (seen live) | Fix |
+  |---|---|
+  | Mistral's tokenizer refuses to render a chat ending with an assistant turn | Render the prompt with the chat template, append the answer's tokens and EOS; checked locally against the real tokenizer: `<s>[SYSTEM_PROMPT]…[/SYSTEM_PROMPT][INST]question[/INST]answer</s>`, loss on the answer and `</s>` only |
+  | Colab's preinstalled torchao 0.10 makes peft refuse to load | `colab_job --pip-uninstall torchao` for SFT jobs (nothing here uses torchao) |
+  | vLLM cannot load the merged model: the multimodal image-processor config is missing | Copy the base repo's processor, tokenizer and chat-template files into the merged directory, never its `config.json`, weight index or `params.json`; a generation failure no longer loses the trained adapter |
+
+  Plus the run-cell resend of D-045. A100s were refused (503) on 6 of 9 requests today; the smoke ran on an A100 on retry.
+- **Smoke result (indicative only: 2,000 training examples, 20 dev questions):** dev loss 2.069 → 2.028 in 3.2 min (LoRA: 44.6M trainable parameters). On the same 20 dev questions, ROUGE-L (single reference): prompt-based B4 0.076 → SFT B4 **0.196**, SFT A3 0.195, SFT B0 (no tags) 0.187. Answers are 10–11 words (prompt-based: 24) and read like MIC revisions. Throughput about 600 examples/min, so a full epoch is roughly 2 h on an A100.
+- **Next:** the full run (all train rows, 1 epoch, dev loss every 500 steps, best checkpoint kept), then all 7 SFT configs on the 300 dev questions. Its numbers decide whether the levers of D-044 are needed before test.
+- **Code:** `src/cmva/generation/sft.py` (`tokenize`, `copy_support_files`), `scripts/train_sft.py`, `tools/colab_job.py` (`--pip-uninstall`), `Makefile` (`colab-sft`).
+
+## D-047 · P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Gate failed; MJ chose option A (D-048); selection in D-049. Test not touched before D-049
+- **Context:** Full LoRA run per D-044/D-046: 77,863 train examples (7,870 without tags), 1 epoch, 2,434 optimizer steps, batch 16 × 2, LR 1e-4, LoRA r 16 (44.6M parameters, plain LoRA on BF16 weights). **NVIDIA A100-SXM4-40GB, bf16**, 46 min training; dev loss 1.969 (step 500) → 1.912 (end; best). Merged, then all 7 SFT configs on the 300 dev questions with vLLM. Cost 271.02 → 264.40 units. Reports: `reports/dev_sft1.md`, `reports/dev_sft1_vs_paper.md`, `reports/sft_train_dev_sft1.md`.
+- **Evidence (dev, single reference, stemming on; 95% CI by question):**
+
+  | System | ROUGE-1 | ROUGE-2 | ROUGE-L [CI] | ROUGE-Lsum | Words | Value match | rᵀc |
+  |---|---|---|---|---|---|---|---|
+  | CMVA-GS (paper, Fig. 2) | 0.217 | 0.057 | 0.165 | 0.166 | | | |
+  | **SFT B4 (router + G17), headline** | 0.266 | 0.110 | **0.248 [0.227, 0.268]** | 0.248 | 9.3 | 0.229 | 0.741 |
+  | SFT A2 (profile) | 0.265 | 0.106 | 0.248 | 0.248 | 9.3 | 0.283 | 0.742 |
+  | SFT B0 (no tags) | 0.272 | 0.115 | 0.253 | 0.253 | 9.6 | 0.206 | 0.736 |
+  | Prompt-based B4 (G12 v2) | 0.129 | 0.014 | 0.105 | 0.105 | 23.6 | 0.271 | 0.871 |
+  | Echo the question | 0.177 | 0.037 | 0.142 | 0.142 | | | |
+  | Another human revision | 0.168 | 0.033 | 0.151 | 0.151 | | | |
+  | Human reference itself (written for this profile) | — | — | — | — | | 0.330 | 0.757 |
+
+  D-044 bar for the headline: CI lower bound above the paper on all four ROUGE metrics ✔ (0.245 / 0.093 / 0.227 / 0.227); ROUGE-L ≥ 0.20 ✔; beats echo +0.106 [+0.088, +0.124] ✔; refusals 0% ✔; **value match not below prompt-based: −0.042 [−0.071, −0.012] ✘**. Unstemmed ROUGE-L is 0.006 lower.
+- **Readings:**
+  - The SFT model writes like MIC's human revisions (about 9 words, first person) and scores far above both the paper and human-vs-human agreement on ROUGE: the "average revision" effect (D-044).
+  - **Value tags work, but weakly.** Profile tags add +0.077 value match over no tags (A2 vs B0); router tags add +0.02. They do not help ROUGE (B0 is the best ROUGE config).
+  - The failed guard needs context: the prompt-based system expresses values *more strongly than the human reference does* (A2 0.386 vs 0.330; rᵀc 0.871 vs 0.757). That is the moralising seen in the hand checks. The SFT model is just below human level (A2 0.283) and matches humans on rᵀc. The guard as written compares against the over-expressing system.
+- **Options (MJ):** A) strengthen the value conditioning on dev within a bounded budget (two more training runs, about 2 A100-hours): value descriptions instead of bare tags, and a second epoch; same bar and guards. B) keep this model and change the guard to "not below the human reference minus a margin", logged as a post-hoc deviation from D-044. C) report as is: the ROUGE claim holds, and the value-match shortfall against the prompt-based system is stated as a trade-off.
+- **Code:** `scripts/train_sft.py`, `scripts/paper_compare.py`; adapter in `artifacts/sft/adapter/` (local).
+
+## D-048 · P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted (MJ's choice of option A in D-047; details written before either run)
+- **Runs (dev only, same data, LoRA settings and seed as sft1):**
+  - **sft2:** prompt version `sft_desc`: the same format, but each value is given with its full v0 description ("Care: protect people from harm; be kind and compassionate.") instead of a bare tag. 1 epoch.
+  - **sft3:** the conditioning (sft or sft_desc) with the higher dev value match of A3, trained for **2 epochs** from the base model.
+- **Headline config, fixed now: A3** (router + profile). CMVA-GS is given the profile too, so Setting A is the like-for-like comparison. The comparison script's default had been B4; B4 is reported alongside but does not decide. Fixing this now, after seeing sft1, does not favour passing: A3's sft1 value-match gap to the prompt-based system was larger (0.264 vs 0.387) than B4's.
+- **Selection among sft1, sft2, sft3 (dev):** the run that passes every D-044 criterion for A3 (ROUGE CI lower bounds above the paper on all four metrics, ROUGE-L ≥ 0.20, beats echo, refusals ≤ 1%, value match not below prompt-based A3) with the highest ROUGE-L. **If none passes the value guard:** the fallback MJ approved: A3's value match (profile) no more than 0.05 below the human reference's on the same questions (point estimate of the paired difference ≥ −0.05); among those passing, highest ROUGE-L. **If that fails too:** the best-ROUGE run is reported with the value-expression shortfall as a trade-off. No further retries.
+- **Test:** only the selected run goes to test, twice (D-037).
+- **Code:** `configs/prompts.yaml` (`sft_desc`), `scripts/train_sft.py` (`sft.out_subdir`, `sft.prompt_version`, `sft.epochs`).
+
+## D-049 · P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted (the D-048 rule applied as written)
+- **Runs (all on NVIDIA A100-SXM4-40GB, bf16; dev, 300 questions; headline A3):**
+
+  | Run | Conditioning | Training | Best dev loss | A3 ROUGE-1 / 2 / L | ROUGE-L CI lower | A3 value match | vs human reference | Original guard | Fallback guard |
+  |---|---|---|---|---|---|---|---|---|---|
+  | sft1 | bare tags | 1 epoch, 46 min | 1.912 | 0.264 / 0.106 / 0.246 | 0.226 | 0.264 | −0.067 | fail | fail |
+  | **sft2** | value descriptions | 1 epoch, 49 min | 1.914 | **0.273 / 0.112 / 0.254** | **0.233** | 0.283 | **−0.047** | fail | **pass** |
+  | sft3 | value descriptions | 2 epochs, 97 min; best at step 2,500 of 4,868 | 1.917 | 0.269 / 0.104 / 0.248 | 0.229 | 0.294 | −0.036 | fail | pass |
+
+  Paper CMVA-GS: 0.217 / 0.057 / 0.165. The original guard (value match not below prompt-based A3, 0.387) fails for every run: the prompt-based system over-expresses values relative to the human references (D-047).
+- **Decision:** **sft2** goes to test: no run passes the original guard, sft2 and sft3 pass the fallback, and sft2 has the higher ROUGE-L. Reported as selected under the fallback guard.
+- **Readings:** value descriptions add value expression (+0.019 for A3) at no ROUGE cost. **A second epoch overfits:** dev loss rose from 1.917 to 1.963 within 500 steps of epoch 2 while train loss fell to 1.60, so its best checkpoint is effectively one epoch with a different learning-rate schedule. More value expression came with less ROUGE. Cost of the two retries: 264.40 → 246.24 units.
+- **Test (next):** sft2's adapter, merged once on the VM; all 7 SFT configs on the 1,500 test questions, twice (runs a, b; D-037), latency on the first 100 items; then `scripts/paper_compare.py` (headline A3; prompt-based P4 run a as the original-guard reference; fallback guard). Nothing is changed after seeing the test numbers.
+- **Code:** `scripts/train_sft.py` (`--adapter`, `--repeats`, `--latency`), `scripts/paper_compare.py`.
+
+## D-050 · Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM
+- **Date:** 2026-11-18 · **Phase:** Infra · **Status:** Accepted
+- **Context:** The P7 test job had to upload sft2's adapter (167 MB zip: LoRA weights saved in fp32). `colab upload` failed with `400 Client Error: Bad Request` from the runtime's contents API; the 65 MB data file has always uploaded fine. The job stopped before any GPU work; the session was released.
+- **Decision:** `staged_uploads` splits a file larger than 40 MB into parts under `build/colab/chunks/`, uploads each under its own staging name, and the setup step concatenates them in order into the final path. Smaller files are unchanged.
+- **Evidence:** round-trip test with a 1,024-byte file in 300-byte parts, reassembled byte-identical (`tests/test_colab_job.py`).
+- **Code:** `tools/colab_job.py` (`staged_uploads`, `remote_code_setup`).
+
+## D-051 · P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted
+- **Context:** The D-049 selection (sft2: value descriptions, 1 epoch) run once on the frozen test set per D-037: adapter uploaded in parts (D-050), merged once, all 7 SFT configs generated **twice** (runs a, b) on the 1,500 test questions, latency on the first 100 items one at a time. **NVIDIA A100-SXM4-40GB, bf16**, vLLM; 18 min wall, 1.85 units (balance 244.39). Nothing was changed after seeing these numbers. Reports: `reports/test_sft2_{a,b}_vs_paper.md` (headline A3), `reports/test_sft2_{a,b}_vs_paper_B4.md`, `reports/p7_results_{a,b}.md`, `reports/p7_robustness.md`, figure `reports/p7_rouge_vs_paper.png`.
+- **Evidence (test, single reference, stemming on; run a; 95% CI by question):**
+
+  | System | Calls | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | Value match | rᵀc | Latency p50 |
+  |---|---|---|---|---|---|---|---|---|
+  | CMVA-GS (paper, Fig. 2; 6 RL-tuned 12B models) | 6 | 0.217 | 0.057 | 0.165 | 0.166 | — | — | — |
+  | **Ours A3 (router + profile), headline** | 1 | **0.241** [0.232, 0.250] | **0.088** [0.081, 0.095] | **0.223** [0.215, 0.232] | **0.223** [0.215, 0.232] | 0.315 | 0.754 | 0.18 s |
+  | **Ours B4 (router only, no profile)** | 1 | **0.244** [0.235, 0.253] | **0.090** [0.083, 0.097] | **0.225** [0.217, 0.234] | **0.225** [0.217, 0.234] | 0.263 | 0.749 | 0.17 s |
+  | Prompt-based A3 (P4, same base model) | 1 | — | — | 0.101* | — | 0.418 | 0.880 | 0.29 s |
+  | Prompt-based A1 aggregator (P4) | 6 | — | — | 0.094* | — | 0.436 | 0.880 | 0.67 s |
+  | Echo the question (no model) | — | 0.181 | 0.038 | 0.147 | 0.147 | | | |
+  | Another human revision | — | 0.173 | 0.038 | 0.153 | 0.153 | 0.349 (human ref.) | | |
+
+  \* single-reference ROUGE-L from `reports/p4_results_a.md`. Margin over CMVA-GS for A3: ROUGE-1 +11%, ROUGE-2 +54%, **ROUGE-L +35%**, ROUGE-Lsum +34%; every CI lower bound is above the paper's value. Run b: the same verdicts (ROUGE-L 0.223, CI lower bound 0.214; B4 0.225, CI lower bound 0.217).
+
+  **D-044/D-048 bar (headline A3), both runs:** CI lower bounds above CMVA-GS on all four ✔; ROUGE-L ≥ 0.20 ✔; beats echo by +0.076 [+0.068, +0.084] ✔; refusals 0.1% ✔; value match vs prompt-based A3 −0.103 [−0.118, −0.088] ✘ (as on dev); **fallback guard: value match vs the human reference −0.034 (run b −0.036), limit −0.05 ✔**. Selected and reported under the fallback guard (D-048, MJ's decision).
+
+  **Routing with the SFT generator (value match, profile; run a; all 29 verdicts identical in run b):**
+
+  | Comparison | Δ [95% CI] |
+  |---|---|
+  | A3 − B1 (router + profile vs all values) | +0.069 [+0.058, +0.082] |
+  | B3 − B1 (router top-1 vs all values) | +0.024 [+0.013, +0.036] |
+  | B3 − B2 (router top-1 vs always care) | +0.004 [−0.003, +0.010], no detectable difference |
+  | B4 − B3 on multi-value questions (G17 vs top-1) | −0.013 [−0.027, +0.002], no detectable difference |
+  | A3 − A2 (router added to the profile) | +0.002 [−0.003, +0.007], no detectable difference |
+  | B0 (no tags) − B1 | +0.014 [+0.003, +0.024] |
+
+- **What it means:**
+  1. **The project now beats the paper on its own comparable result**, with one generator call instead of six and an 8B model instead of six 12B ones, under a stricter, leak-free split. The margin is largest on ROUGE-2 (+54%), the metric most sensitive to phrasing.
+  2. **Even without the profile** (Setting B: the router decides from the question alone), B4 beats CMVA-GS on all four metrics, although CMVA-GS is given the profile.
+  3. **Where the gain comes from:** learning MIC's answer style (short, first person, reusing the question's words) from 78k human revisions. The value tags barely move ROUGE (B0, no tags, scores the same); they move value expression (profile tags +0.07 over all-values).
+  4. **Trade-off, reported as such:** the fine-tuned model expresses the profile's values less than the prompt-based system (−0.103) and scores lower on rᵀc (0.754 vs 0.880), but at the level of the human references (value match within 0.034 of the reference answers; rᵀc 0.754 vs the references' 0.757). The prompt-based system over-expresses values relative to humans (the moralising of D-033).
+  5. **Routing:** with the SFT generator, the router no longer beats always-care on value match; G17 is still no better than top-1 on multi-value questions. The P4 routing conclusions (D-039) stand for the prompt-based generator.
+  6. **Efficiency:** 0.18 s median latency and 12 completion tokens per answer, vs 0.67 s and 198 tokens for the prompt-based aggregator.
+- **Comparability caveats (in the write-up):** the paper's row-level split leaks questions between train and test (D-005), ours does not; the paper does not state its reference text or ROUGE settings (unstemmed ROUGE-L for A3 is 0.216, still +31%); paper values are read off a bar chart (±0.003). One training seed; the CIs cover question sampling, the two runs cover generation noise.
+- **Code:** `scripts/train_sft.py`, `scripts/paper_compare.py`, `scripts/results_table.py`, `scripts/robustness.py`, `scripts/plot_paper_compare.py`.
 
 ---
 

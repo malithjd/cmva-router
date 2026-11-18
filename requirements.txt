@@ -16,6 +16,8 @@ tqdm>=4.66
 rouge-score>=0.1.2
 # Generation client (Phase 3+): any OpenAI-compatible server such as vLLM
 openai>=1.40
+# LoRA fine-tuning of the generator (P7, D-044)
+peft>=0.13
 # Dev
 pytest>=8.0
 ruff>=0.5

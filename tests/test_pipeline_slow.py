@@ -152,3 +152,31 @@ def test_p5_paraphrase_robustness_and_augmentation(env):
     gen = pd.read_json(env["root"] / "artifacts" / "runs" / "genz_mock.jsonl", lines=True)
     assert gen["eval_id"].nunique() == len(s)
     assert gen["response"].str.contains("[", regex=False).all()        # mock echoes the (paraphrased) question text
+
+
+def test_sft_train_merge_and_generate(env, tiny_causal_dir):
+    """Tiny causal LM: LoRA training lowers the dev loss, the adapter is saved, merged and used for (mock) generation."""
+    import pandas as pd
+    import train_sft
+
+    common = [*env["common"], f"sft.base_model={tiny_causal_dir}", "sft.max_train_rows=64", "sft.dev_eval_rows=32",
+              "sft.batch_size=8", "sft.grad_accum=1", "sft.eval_every=4", "sft.log_every=4", "sft.lr=5e-3", "sft.epochs=2",
+              f"sft.merged_dir={env['root'] / 'merged'}", "sft.lora.target_regex=.*\\.(q_proj|v_proj)$"]
+    train_sft.main(["--merge", "--generate", "sft_mock", "--backend", "mock", "--split", "test",
+                    "--configs", "B0_no_values,B4_router_g17", "--set", *common])
+    hist = pd.read_csv(env["root"] / "artifacts" / "sft" / "history.csv")
+    assert hist["dev_loss"].iloc[-1] < hist["dev_loss"].iloc[0]
+    assert (env["root"] / "artifacts" / "sft" / "adapter" / "adapter_config.json").exists()
+    assert (env["root"] / "merged" / "config.json").exists()
+    gen = pd.read_json(env["root"] / "artifacts" / "runs" / "sft_mock.jsonl", lines=True)
+    assert set(gen["config"]) == {"B0_no_values", "B4_router_g17"} and set(gen["prompt_version"]) == {"sft"}
+    b0 = gen[gen.config == "B0_no_values"]
+    assert (b0["routed_values"].str.len() == 0).all() and b0["response"].str.startswith("[Answer the question.]").all()
+
+    import shutil
+    zipped = shutil.make_archive(str(env["root"] / "adapter"), "zip", env["root"] / "artifacts" / "sft" / "adapter")
+    train_sft.main(["--adapter", zipped, "--generate", "sft_rep", "--repeats", "2", "--latency", "2", "--backend", "mock",
+                    "--split", "test", "--configs", "B4_router_g17", "--set", *common])
+    for run in ("a", "b"):
+        g = pd.read_json(env["root"] / "artifacts" / "runs" / f"sft_rep_{run}.jsonl", lines=True)
+        assert len(g) and g["latency_s"].notna().sum() == 2

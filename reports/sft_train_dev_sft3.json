@@ -1,0 +1,77 @@
+{
+  "name": "sft_train_dev_sft3",
+  "generated": "2026-11-18 20:10",
+  "meta": {
+    "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "train_examples": 77863,
+    "lora_parameters": 44564480,
+    "best_dev_loss": 1.9173,
+    "device": "NVIDIA A100-SXM4-40GB",
+    "precision": "bfloat16",
+    "prompt_version": "sft_desc"
+  },
+  "sections": {
+    "Training history": [
+      {
+        "step": 500,
+        "dev_loss": 1.9751260425076425,
+        "train_loss": 1.923978511095047,
+        "minutes": 9.8
+      },
+      {
+        "step": 1000,
+        "dev_loss": 1.9502871577312677,
+        "train_loss": 1.890532157421112,
+        "minutes": 19.7
+      },
+      {
+        "step": 1500,
+        "dev_loss": 1.9376949070713787,
+        "train_loss": 1.89659117937088,
+        "minutes": 29.6
+      },
+      {
+        "step": 2000,
+        "dev_loss": 1.9247870833301586,
+        "train_loss": 1.8939435827732085,
+        "minutes": 39.6
+      },
+      {
+        "step": 2500,
+        "dev_loss": 1.9172947719110742,
+        "train_loss": 1.822290313243866,
+        "minutes": 49.4
+      },
+      {
+        "step": 3000,
+        "dev_loss": 1.9627562033996235,
+        "train_loss": 1.5968215012550353,
+        "minutes": 59.3
+      },
+      {
+        "step": 3500,
+        "dev_loss": 1.9664356189029542,
+        "train_loss": 1.575816638469696,
+        "minutes": 69.2
+      },
+      {
+        "step": 4000,
+        "dev_loss": 1.9585326394325546,
+        "train_loss": 1.5674458277225494,
+        "minutes": 79.2
+      },
+      {
+        "step": 4500,
+        "dev_loss": 1.9513252263947807,
+        "train_loss": 1.595029571056366,
+        "minutes": 89.1
+      },
+      {
+        "step": 4866,
+        "dev_loss": 1.9474112257720753,
+        "train_loss": 1.6107939052581788,
+        "minutes": 96.4
+      }
+    ]
+  }
+}

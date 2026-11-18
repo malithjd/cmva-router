@@ -3,7 +3,7 @@ PY ?= python
 # Colab GPU for the colab-* targets: make colab-router GPU=A100. Empty -> COLAB_GPU (shell or .env), else L4.
 GPU ?=
 GPU_FLAG = $(if $(GPU),--gpu $(GPU))
-.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr colab-generate colab-paraphrase
+.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr colab-generate colab-paraphrase colab-sft
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -71,3 +71,12 @@ colab-generate: ## P3/P4 generation with vLLM on Colab; scores are computed loca
 
 colab-paraphrase: ## P5: Gen-Z paraphrases with the generator on Colab
 	$(PY) tools/colab_job.py $(GPU_FLAG) --pip vllm --no-models scripts/paraphrase.py
+
+# P7 SFT on Colab (D-044): make colab-sft GPU=A100 SPLIT=dev ARGS="--merge --generate dev_sft1"
+colab-sft: ## P7: LoRA fine-tune the generator, merge, and generate on the VM
+	$(PY) tools/colab_job.py $(GPU_FLAG) --pip vllm --pip peft --pip-uninstall torchao --no-models \
+		--upload data/eval/eval_set$(if $(filter dev,$(or $(SPLIT),dev)),_dev,)_v1.csv:/content/cmva/data/eval/eval_set$(if $(filter dev,$(or $(SPLIT),dev)),_dev,)_v1.csv \
+		--upload artifacts/router/router_preds_$(or $(SPLIT),dev).csv:/content/cmva/artifacts/router/router_preds_$(or $(SPLIT),dev).csv \
+		--upload artifacts/router/router_config.json:/content/cmva/artifacts/router/router_config.json \
+		$(foreach u,$(UPLOADS),--upload $(u)) \
+		scripts/train_sft.py -- --split $(or $(SPLIT),dev) $(ARGS)

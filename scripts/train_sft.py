@@ -19,7 +19,15 @@ from cmva.config import load_config, resolve
 from cmva.data.load import REWARD_COLUMNS, load_rows
 from cmva.eval.report import write_report
 from cmva.generation.prompts import PromptSet
-from cmva.generation.sft import batches, build_examples, load_causal_lm, load_tokenizer, tokenize, train_lora
+from cmva.generation.sft import (
+    batches,
+    build_examples,
+    copy_support_files,
+    load_causal_lm,
+    load_tokenizer,
+    tokenize,
+    train_lora,
+)
 from cmva.utils import get_logger, save_json, set_seed
 
 SFT_CONFIGS = "B0_no_values,A2_profile_only,A3_router_profile_g17,B1_single_all_values,B2_always_care,B3_router_top1,B4_router_g17"
@@ -92,7 +100,11 @@ def main(argv=None):
         m = PeftModel.from_pretrained(base, adapter).merge_and_unload()
         m.save_pretrained(merged)
         tok.save_pretrained(merged)
-        log.info(f"merged model saved to {merged}")
+        base_dir = Path(sc["base_model"])
+        if not base_dir.is_dir():
+            from huggingface_hub import snapshot_download
+            base_dir = Path(snapshot_download(sc["base_model"], allow_patterns=["*.json", "*.jinja", "*.txt", "*.model"]))
+        log.info(f"merged model saved to {merged} | copied from base: {copy_support_files(base_dir, merged)}")
         del m, base
         gc.collect()
         if device.type == "cuda":
@@ -105,7 +117,10 @@ def main(argv=None):
                    f"generator.vllm.tokenizer_mode={srv['tokenizer_mode']}", f"generator.vllm.config_format={srv['config_format']}",
                    f"generator.vllm.load_format={srv['load_format']}"]
             log.info("$ " + " ".join(cmd))
-            subprocess.run(cmd, check=True)
+            r = subprocess.run(cmd)
+            if r.returncode != 0:      # keep the job alive so the trained adapter is still collected
+                (out / "generation_failed.txt").write_text(f"exit code {r.returncode}\n{' '.join(cmd)}\n")
+                log.error(f"generation failed (exit {r.returncode}); the adapter is in {adapter}. Rerun with --adapter.")
 
 
 if __name__ == "__main__":

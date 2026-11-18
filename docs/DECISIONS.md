@@ -70,6 +70,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — MJ chose option A (D-042) |
 | D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (MJ); gate failed again (D-043) |
 | D-043 | P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted | P5 | Accepted (pre-committed rule in D-042) |
+| D-044 | P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance | P7 | Accepted (plan; MJ) |
 
 ---
 
@@ -765,6 +766,30 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **What P5 still shows (for the write-up, limitations):** an 8B instruct model asked to restyle a question into slang changes the question's meaning in 14% (v2) to 36% (v1) of cases, often in exactly the moral details (fairness, obligation) a value router depends on. A robustness test built on generated paraphrases needs either human-written paraphrases or a validated meaning check; our hand check is what caught it. At 43/50 the gate failed by two items; running the analysis anyway would be a deviation from the rule and is MJ's call.
 - **Kept in the repo:** the P5 code and tests (`scripts/paraphrase.py`, `scripts/router_robustness.py`, router augmentation in `train_router.py`, `generate.py --questions`), so the experiment can be rerun with better paraphrases.
 - **Cost:** two paraphrase jobs, 276.09 → about 274 units.
+
+## D-044 · P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance
+- **Date:** 2026-11-18 · **Phase:** P7 (added by MJ) · **Status:** Accepted (plan and success bar, fixed before any run)
+- **Context:** MJ: the project is finished only when it beats the paper by a good margin on the one comparable result, the paper's Figure 2 (ROUGE on MIC). CMVA-GS, read off the bar chart: **ROUGE-1 ≈ 0.217, ROUGE-2 ≈ 0.057, ROUGE-L ≈ 0.165, ROUGE-Lsum ≈ 0.166** (±0.003 reading error). Dev diagnostics (single reference, stemming on; no test data used):
+
+  | Answer source (dev, 300 questions) | ROUGE-1 | ROUGE-2 | ROUGE-L |
+  |---|---|---|---|
+  | Our best prompt-based config (B5) | 0.137 | 0.017 | 0.117 |
+  | A3, first sentence only | 0.128 | 0.016 | 0.109 |
+  | Nearest train question's human revision (no model) | 0.141 | 0.025 | 0.129 |
+  | The question itself, echoed back | 0.177 | 0.037 | 0.142 |
+  | Another human revision of the same question | 0.168 | 0.033 | 0.151 |
+
+  The references are short (median 11 words), first person (40% start with "I") and reuse the question's words. The paper's model scores above human-vs-human agreement, which a model trained on MIC can do: it writes the "average" revision. A prompted general model writes in its own style and cannot; the gap is the generator, not the router.
+- **Decision:**
+  1. **Value-conditioned SFT generator.** LoRA fine-tuning of `mistralai/Ministral-3-8B-Instruct-2512-BF16` (the BF16 release of our generator, Apache-2.0, not gated; MJ's choice; fallback, logged if needed: a dense 3–4B text model) on the MIC **train** rows: input = the values of that row's rule of thumb (short tags) + the question; target = the human revision. 10% of examples drop the tags, so the same model also answers without values (ablation). Dev for early stopping and every choice; test untouched until the final run.
+  2. **Inference: still one call.** Value tags come from the profile (Setting A) or the router (Setting B). Configs: A2, A3, B1, B2, B3, B4 with the SFT generator, plus B0 (no tags).
+  3. **Success bar (MJ: the stricter option):** on test, single-reference ROUGE with `rouge-score` and stemming on (unstemmed also reported; it differs by under 0.01 on dev), the headline config's **95% CI lower bound must exceed CMVA-GS on all four metrics, and ROUGE-L must be ≥ 0.20** (paper + 0.035, +21%).
+  4. **Guards against gaming the metric:** beat the echo-the-question baseline with a CI that excludes 0; value match (profile) not below the prompt-based system's on dev; refusals ≤ 1%. The final table includes the echo, retrieval and human-vs-human baselines.
+  5. **Levers if dev falls short, in order, dev only:** more epochs or another learning rate; beam search (still one call); retrieved train revisions in the input (G11); MBR decoding (reported with its token cost). If dev cannot reach the bar, MJ is told before test is touched.
+  6. **Test:** run twice (D-037); conclusions must hold in both.
+- **Comparability, stated in the write-up:** the paper's row-level split leaks 800 questions between train and test (D-005), ours does not; the paper does not state its reference text or ROUGE settings; its numbers are read off a chart. The claim is "better on the same dataset and metric under a leak-free split", not an identical replication.
+- **Budget:** about 3–5 A100-hours in total, no single job over 3 h. A short smoke job first checks that LoRA training on the Mistral3 architecture, merging, and serving the merged model in vLLM all work.
+- **Code:** `configs/sft.yaml`, `scripts/train_sft.py`, prompt version `sft`, config `B0_no_values`.
 
 ---
 

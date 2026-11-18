@@ -25,3 +25,8 @@ def test_verdict_applies_every_rule():
     prompt = items.assign(vmatch_profile=0.5)
     v = verdict(pd.DataFrame([good]), "B4", items, echo, prompt, 200, 0)
     assert not v["ALL PASS"]                                  # value match fell below the prompt-based system
+    human = pd.Series(0.33, index=items["eval_id"])
+    v = verdict(pd.DataFrame([good]), "B4", items, echo, prompt, 200, 0, human)
+    assert not v["ALL PASS"] and v["ALL PASS with fallback guard"]     # 0.30 is within 0.05 of 0.33
+    v = verdict(pd.DataFrame([good]), "B4", items, echo, prompt, 200, 0, human.add(0.1))
+    assert not v["ALL PASS with fallback guard"]

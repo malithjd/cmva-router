@@ -52,8 +52,15 @@ def baselines(ev: pd.DataFrame, train: pd.DataFrame) -> dict[str, pd.DataFrame]:
     return out
 
 
+def human_value_match(ev: pd.DataFrame, values: list[str], express) -> pd.Series:
+    """Value match (profile) of the human reference answer itself: the yardstick of the D-048 fallback guard."""
+    from cmva.reward.scorer import value_match
+    E = express(ev["Q"].tolist(), ev["reference"].astype(str).tolist())
+    return pd.Series(value_match(E, ev[[f"c_{v}" for v in values]].values), index=ev["eval_id"].values)
+
+
 def verdict(table: pd.DataFrame, headline: str, items: pd.DataFrame, echo: pd.DataFrame, prompt: pd.DataFrame | None,
-            n_boot: int, seed: int) -> dict:
+            n_boot: int, seed: int, human: pd.Series | None = None, human_margin: float = 0.05) -> dict:
     row = table.set_index("system").loc[headline]
     v = {f"{t}: CI lower {row[f'{t}_low']:.3f} > paper {PAPER[t]}": bool(row[f"{t}_low"] > PAPER[t]) for t in ROUGE}
     v["ROUGE-L >= 0.20"] = bool(row["rougeL"] >= 0.20)
@@ -68,6 +75,12 @@ def verdict(table: pd.DataFrame, headline: str, items: pd.DataFrame, echo: pd.Da
         r = mean_diff_ci(h.loc[common, "vmatch_profile"].values, p.loc[common].values, n_boot=n_boot, seed=seed)
         v[f"value match vs prompt-based: {r['estimate']:+.3f} [{r['ci_low']:+.3f}, {r['ci_high']:+.3f}] (not lower)"] = bool(r["ci_high"] >= 0)
     v["ALL PASS"] = all(v.values())
+    if human is not None:          # D-048 fallback: replaces the prompt-based value guard
+        common = h.index.intersection(human.index)
+        d = float((h.loc[common, "vmatch_profile"] - human.loc[common]).mean())
+        rest = {k: x for k, x in v.items() if not k.startswith("value match vs prompt") and k != "ALL PASS"}
+        v[f"FALLBACK value match vs human reference: {d:+.3f} (>= -{human_margin})"] = d >= -human_margin
+        v["ALL PASS with fallback guard"] = all(rest.values()) and d >= -human_margin
     return v
 
 
@@ -78,6 +91,7 @@ def main(argv=None):
     ap.add_argument("--name", required=True)
     ap.add_argument("--headline", default="B4_router_g17")
     ap.add_argument("--prompt-items", default=None)
+    ap.add_argument("--human-guard", action="store_true", help="also apply the D-048 fallback guard (human reference)")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     args = ap.parse_args(argv)
     cfg, log = load_config("eval", overrides=args.set), get_logger()
@@ -100,7 +114,15 @@ def main(argv=None):
         table.append(row)
     table = pd.DataFrame(table)
     prompt = pd.read_csv(args.prompt_items) if args.prompt_items else None
-    v = verdict(table, args.headline, items, base["echo the question"], prompt, nb, seed)
+    human = None
+    if args.human_guard:
+        from cmva.config import resolve
+        from cmva.reward.scorer import ValueExpressionModel
+        vcfg = load_config("value_expr")["value_expr"]
+        express = ValueExpressionModel.from_dir(resolve(cfg["paths"]["artifacts"]) / f"{vcfg['out_prefix']}_{vcfg['input']}").score
+        human = human_value_match(ev, values, express)
+        table.loc[table["system"] == "another human revision", "value_match"] = float(human.mean())
+    v = verdict(table, args.headline, items, base["echo the question"], prompt, nb, seed, human)
     show = table[["system", "n", *ROUGE, "rougeL_low", "rougeL_high", "rougeL_unstemmed", "words", "value_match", "refusal"]]
     out = write_report(args.name, [(f"ROUGE, single reference ({args.split}; 95% CI by resampling questions)", show),
                                    (f"D-044 success bar and guards (headline: {args.headline})", v)],

@@ -124,7 +124,8 @@ def staged_uploads(pairs: list[str]) -> list[tuple[str, str, str]]:
     return out
 
 
-def remote_code_setup(gpu: str | None, extra_pip: list[str] | None = None, moves: list[tuple[str, str]] | None = None) -> str:
+def remote_code_setup(gpu: str | None, extra_pip: list[str] | None = None, moves: list[tuple[str, str]] | None = None,
+                      uninstall: list[str] | None = None) -> str:
     """Unpack, move uploaded extras into place, install (requirements + `extra_pip`), print versions, and stop the
     job if the assigned GPU is not the requested one."""
     marker = GPU_MARKERS[gpu] if gpu else None
@@ -146,6 +147,10 @@ if extra:
     r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", *extra], capture_output=True, text=True)
     print(r.stdout[-2000:], r.stderr[-3000:])
     assert r.returncode == 0, "pip install of extra packages failed"
+remove = {list(uninstall or [])!r}
+if remove:            # e.g. Colab's preinstalled torchao is too old for peft and is not used here (D-045)
+    r = subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", *remove], capture_output=True, text=True)
+    print(r.stdout[-1000:], r.stderr[-1000:])
 import pandas, torch, transformers
 print("versions | python", sys.version.split()[0], "| torch", torch.__version__,
       "| transformers", transformers.__version__, "| pandas", pandas.__version__)
@@ -304,6 +309,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="extra file to upload; repeat the flag for several files")
     ap.add_argument("--pip", action="append", default=[], metavar="PACKAGE",
                     help="extra package to install on the VM (e.g. vllm); repeat the flag for several")
+    ap.add_argument("--pip-uninstall", action="append", default=[], metavar="PACKAGE",
+                    help="package to remove from the VM before running (repeat the flag for several)")
     ap.add_argument("--no-models", action="store_true", help="don't download model weights")
     ap.add_argument("--keep", action="store_true", help="keep the VM running afterwards")
     ap.add_argument("--smoke", action="store_true", help="CPU run of train_router.py --baselines-only")
@@ -338,7 +345,7 @@ def run_job(a: argparse.Namespace, session: str) -> None:
         for local, staged, _ in extras:
             sh(["colab", "upload", "-s", session, local, staged])
         sh(["colab", "exec", "-s", session, "--timeout", str(a.exec_timeout)],
-           stdin=remote_code_setup(a.gpu, a.pip, [(s, f) for _, s, f in extras]), expect=f"{STEP_OK} setup")
+           stdin=remote_code_setup(a.gpu, a.pip, [(s, f) for _, s, f in extras], a.pip_uninstall), expect=f"{STEP_OK} setup")
         code = remote_code_run(a.script, a.script_args, not a.no_models, a.hold)
         status, client = start_run(session, code, a.exec_timeout)
         resends = 0

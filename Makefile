@@ -74,7 +74,7 @@ colab-paraphrase: ## P5: Gen-Z paraphrases with the generator on Colab
 
 # P7 SFT on Colab (D-044): make colab-sft GPU=A100 SPLIT=dev ARGS="--merge --generate dev_sft1"
 colab-sft: ## P7: LoRA fine-tune the generator, merge, and generate on the VM
-	$(PY) tools/colab_job.py $(GPU_FLAG) --pip vllm --pip peft --no-models \
+	$(PY) tools/colab_job.py $(GPU_FLAG) --pip vllm --pip peft --pip-uninstall torchao --no-models \
 		--upload data/eval/eval_set$(if $(filter dev,$(or $(SPLIT),dev)),_dev,)_v1.csv:/content/cmva/data/eval/eval_set$(if $(filter dev,$(or $(SPLIT),dev)),_dev,)_v1.csv \
 		--upload artifacts/router/router_preds_$(or $(SPLIT),dev).csv:/content/cmva/artifacts/router/router_preds_$(or $(SPLIT),dev).csv \
 		--upload artifacts/router/router_config.json:/content/cmva/artifacts/router/router_config.json \

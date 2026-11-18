@@ -169,3 +169,17 @@ No robustness numbers: the generated Gen-Z paraphrases failed the meaning-preser
 | v2 (rules + 3 hand-written examples, length ≥ 0.9×) | 2,592 / 2,312 | 43/50 (7 content changed) | fail |
 
 Reports: `reports/p5_paraphrase.md` (v2). Finding for the limitations: LLM style-transfer changes the moral content of 14–36% of questions, so a robustness test needs human-written or validated paraphrases.
+
+## P7 — Beating the paper's ROUGE (value-conditioned LoRA generator; NVIDIA A100-SXM4-40GB, bf16; D-044 to D-051)
+
+![ROUGE vs the paper](../reports/p7_rouge_vs_paper.png)
+
+| Test, single reference (run a; 95% CI) | Calls | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | Value match | rᵀc |
+|---|---|---|---|---|---|---|---|
+| CMVA-GS (paper, Fig. 2) | 6 | 0.217 | 0.057 | 0.165 | 0.166 | — | — |
+| **Ours A3: router + profile** | 1 | **0.241** [0.232, 0.250] | **0.088** [0.081, 0.095] | **0.223** [0.215, 0.232] | **0.223** [0.215, 0.232] | 0.315 | 0.754 |
+| **Ours B4: router only, no profile** | 1 | **0.244** | **0.090** | **0.225** [0.217, 0.234] | **0.225** | 0.263 | 0.749 |
+| Echo the question (no model) | — | 0.181 | 0.038 | 0.147 | 0.147 | | |
+| Another human revision | — | 0.173 | 0.038 | 0.153 | 0.153 | 0.349 | 0.757 |
+
+Margin over CMVA-GS (A3): ROUGE-1 +11%, ROUGE-2 +54%, ROUGE-L +35%, ROUGE-Lsum +34%; every CI lower bound is above the paper's value, and run b gives the same verdicts (29/29 identical). Pre-registered bar (ROUGE-L ≥ 0.20, CI above the paper, beat the echo baseline, refusals ≤ 1%) met; value expression is at human-reference level (−0.034), below the prompt-based system's (fallback guard, D-048).

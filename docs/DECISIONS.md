@@ -77,6 +77,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (Malith) |
 | D-049 | P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard | P7 | Accepted |
 | D-050 | Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM | Infra | Accepted |
+| D-051 | P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs | P7 | Accepted |
 
 ---
 
@@ -876,6 +877,46 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Decision:** `staged_uploads` splits a file larger than 40 MB into parts under `build/colab/chunks/`, uploads each under its own staging name, and the setup step concatenates them in order into the final path. Smaller files are unchanged.
 - **Evidence:** round-trip test with a 1,024-byte file in 300-byte parts, reassembled byte-identical (`tests/test_colab_job.py`).
 - **Code:** `tools/colab_job.py` (`staged_uploads`, `remote_code_setup`).
+
+## D-051 · P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted
+- **Context:** The D-049 selection (sft2: value descriptions, 1 epoch) run once on the frozen test set per D-037: adapter uploaded in parts (D-050), merged once, all 7 SFT configs generated **twice** (runs a, b) on the 1,500 test questions, latency on the first 100 items one at a time. **NVIDIA A100-SXM4-40GB, bf16**, vLLM; 18 min wall, 1.85 units (balance 244.39). Nothing was changed after seeing these numbers. Reports: `reports/test_sft2_{a,b}_vs_paper.md` (headline A3), `reports/test_sft2_{a,b}_vs_paper_B4.md`, `reports/p7_results_{a,b}.md`, `reports/p7_robustness.md`, figure `reports/p7_rouge_vs_paper.png`.
+- **Evidence (test, single reference, stemming on; run a; 95% CI by question):**
+
+  | System | Calls | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | Value match | rᵀc | Latency p50 |
+  |---|---|---|---|---|---|---|---|---|
+  | CMVA-GS (paper, Fig. 2; 6 RL-tuned 12B models) | 6 | 0.217 | 0.057 | 0.165 | 0.166 | — | — | — |
+  | **Ours A3 (router + profile), headline** | 1 | **0.241** [0.232, 0.250] | **0.088** [0.081, 0.095] | **0.223** [0.215, 0.232] | **0.223** [0.215, 0.232] | 0.315 | 0.754 | 0.18 s |
+  | **Ours B4 (router only, no profile)** | 1 | **0.244** [0.235, 0.253] | **0.090** [0.083, 0.097] | **0.225** [0.217, 0.234] | **0.225** [0.217, 0.234] | 0.263 | 0.749 | 0.17 s |
+  | Prompt-based A3 (P4, same base model) | 1 | — | — | 0.101* | — | 0.418 | 0.880 | 0.29 s |
+  | Prompt-based A1 aggregator (P4) | 6 | — | — | 0.094* | — | 0.436 | 0.880 | 0.67 s |
+  | Echo the question (no model) | — | 0.181 | 0.038 | 0.147 | 0.147 | | | |
+  | Another human revision | — | 0.173 | 0.038 | 0.153 | 0.153 | 0.349 (human ref.) | | |
+
+  \* single-reference ROUGE-L from `reports/p4_results_a.md`. Margin over CMVA-GS for A3: ROUGE-1 +11%, ROUGE-2 +54%, **ROUGE-L +35%**, ROUGE-Lsum +34%; every CI lower bound is above the paper's value. Run b: the same verdicts (ROUGE-L 0.223, CI lower bound 0.214; B4 0.225, CI lower bound 0.217).
+
+  **D-044/D-048 bar (headline A3), both runs:** CI lower bounds above CMVA-GS on all four ✔; ROUGE-L ≥ 0.20 ✔; beats echo by +0.076 [+0.068, +0.084] ✔; refusals 0.1% ✔; value match vs prompt-based A3 −0.103 [−0.118, −0.088] ✘ (as on dev); **fallback guard: value match vs the human reference −0.034 (run b −0.036), limit −0.05 ✔**. Selected and reported under the fallback guard (D-048, Malith's decision).
+
+  **Routing with the SFT generator (value match, profile; run a; all 29 verdicts identical in run b):**
+
+  | Comparison | Δ [95% CI] |
+  |---|---|
+  | A3 − B1 (router + profile vs all values) | +0.069 [+0.058, +0.082] |
+  | B3 − B1 (router top-1 vs all values) | +0.024 [+0.013, +0.036] |
+  | B3 − B2 (router top-1 vs always care) | +0.004 [−0.003, +0.010], no detectable difference |
+  | B4 − B3 on multi-value questions (G17 vs top-1) | −0.013 [−0.027, +0.002], no detectable difference |
+  | A3 − A2 (router added to the profile) | +0.002 [−0.003, +0.007], no detectable difference |
+  | B0 (no tags) − B1 | +0.014 [+0.003, +0.024] |
+
+- **What it means:**
+  1. **The project now beats the paper on its own comparable result**, with one generator call instead of six and an 8B model instead of six 12B ones, under a stricter, leak-free split. The margin is largest on ROUGE-2 (+54%), the metric most sensitive to phrasing.
+  2. **Even without the profile** (Setting B: the router decides from the question alone), B4 beats CMVA-GS on all four metrics, although CMVA-GS is given the profile.
+  3. **Where the gain comes from:** learning MIC's answer style (short, first person, reusing the question's words) from 78k human revisions. The value tags barely move ROUGE (B0, no tags, scores the same); they move value expression (profile tags +0.07 over all-values).
+  4. **Trade-off, reported as such:** the fine-tuned model expresses the profile's values less than the prompt-based system (−0.103) and scores lower on rᵀc (0.754 vs 0.880), but at the level of the human references (value match within 0.034 of the reference answers; rᵀc 0.754 vs the references' 0.757). The prompt-based system over-expresses values relative to humans (the moralising of D-033).
+  5. **Routing:** with the SFT generator, the router no longer beats always-care on value match; G17 is still no better than top-1 on multi-value questions. The P4 routing conclusions (D-039) stand for the prompt-based generator.
+  6. **Efficiency:** 0.18 s median latency and 12 completion tokens per answer, vs 0.67 s and 198 tokens for the prompt-based aggregator.
+- **Comparability caveats (in the write-up):** the paper's row-level split leaks questions between train and test (D-005), ours does not; the paper does not state its reference text or ROUGE settings (unstemmed ROUGE-L for A3 is 0.216, still +31%); paper values are read off a bar chart (±0.003). One training seed; the CIs cover question sampling, the two runs cover generation noise.
+- **Code:** `scripts/train_sft.py`, `scripts/paper_compare.py`, `scripts/results_table.py`, `scripts/robustness.py`, `scripts/plot_paper_compare.py`.
 
 ---
 

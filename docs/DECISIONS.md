@@ -72,6 +72,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-043 | P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted | P5 | Accepted (pre-committed rule in D-042) |
 | D-044 | P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance | P7 | Accepted (plan; MJ) |
 | D-045 | Colab tool: a run cell lost in transit is detected and sent again (follow-up to D-023) | Infra | Accepted |
+| D-046 | P7 SFT tooling verified end to end (smoke job); three fixes | P7 | Accepted |
 
 ---
 
@@ -798,6 +799,22 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Decision:** `start_run` kills the client as soon as its output says "Connection was lost". `wait_for_done` now also checks for the run log: if it is absent after 3 polls (about 1.5 min), the cell never started, and `run_job` sends it again (at most twice), else fails and stops the VM.
 - **Evidence:** reproduced as tests (`tests/test_colab_job.py`: resend, give-up, never-started detection, client kill).
 - **Code:** `tools/colab_job.py` (`start_run`, `wait_for_done`, `run_job`).
+
+## D-046 · P7 SFT tooling verified end to end (smoke job); three fixes
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted
+- **Context:** D-044 required a smoke job before the full SFT run: LoRA training on the Mistral3 architecture, merging, and serving the merged model with vLLM. Smoke: 2,000 train examples, batch 8 × 4 accumulation, 63 optimizer steps, **NVIDIA A100-SXM4-40GB, bf16**, then merge and 20 dev questions × 3 configs.
+- **Fixes needed on the way:**
+
+  | Problem (seen live) | Fix |
+  |---|---|
+  | Mistral's tokenizer refuses to render a chat ending with an assistant turn | Render the prompt with the chat template, append the answer's tokens and EOS; checked locally against the real tokenizer: `<s>[SYSTEM_PROMPT]…[/SYSTEM_PROMPT][INST]question[/INST]answer</s>`, loss on the answer and `</s>` only |
+  | Colab's preinstalled torchao 0.10 makes peft refuse to load | `colab_job --pip-uninstall torchao` for SFT jobs (nothing here uses torchao) |
+  | vLLM cannot load the merged model: the multimodal image-processor config is missing | Copy the base repo's processor, tokenizer and chat-template files into the merged directory, never its `config.json`, weight index or `params.json`; a generation failure no longer loses the trained adapter |
+
+  Plus the run-cell resend of D-045. A100s were refused (503) on 6 of 9 requests today; the smoke ran on an A100 on retry.
+- **Smoke result (indicative only: 2,000 training examples, 20 dev questions):** dev loss 2.069 → 2.028 in 3.2 min (LoRA: 44.6M trainable parameters). On the same 20 dev questions, ROUGE-L (single reference): prompt-based B4 0.076 → SFT B4 **0.196**, SFT A3 0.195, SFT B0 (no tags) 0.187. Answers are 10–11 words (prompt-based: 24) and read like MIC revisions. Throughput about 600 examples/min, so a full epoch is roughly 2 h on an A100.
+- **Next:** the full run (all train rows, 1 epoch, dev loss every 500 steps, best checkpoint kept), then all 7 SFT configs on the 300 dev questions. Its numbers decide whether the levers of D-044 are needed before test.
+- **Code:** `src/cmva/generation/sft.py` (`tokenize`, `copy_support_files`), `scripts/train_sft.py`, `tools/colab_job.py` (`--pip-uninstall`), `Makefile` (`colab-sft`).
 
 ---
 

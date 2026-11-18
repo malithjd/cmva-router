@@ -1,0 +1,63 @@
+{
+  "name": "sft_smoke_gen",
+  "generated": "2026-11-18 16:14",
+  "meta": {
+    "generator": "/content/sft_merged",
+    "split": "dev",
+    "items": 20,
+    "prompt_versions": "sft",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 0,
+    "runtime": "NVIDIA A100-SXM4-40GB | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "sft",
+        "config": "B0_no_values",
+        "items": 20,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 10.3,
+        "words_p95": 16.05,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.36902532500005236,
+        "items_per_second": 54.1968223996474,
+        "completion_tokens_mean": 12.85
+      },
+      {
+        "prompt_version": "sft",
+        "config": "A3_router_profile_g17",
+        "items": 20,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 11.05,
+        "words_p95": 19.350000000000005,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.5174734849999822,
+        "items_per_second": 38.64932325953026,
+        "completion_tokens_mean": 13.7
+      },
+      {
+        "prompt_version": "sft",
+        "config": "B4_router_g17",
+        "items": 20,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0,
+        "words_mean": 10.85,
+        "words_p95": 19.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 0.39631075200009036,
+        "items_per_second": 50.46544889096383,
+        "completion_tokens_mean": 13.4
+      }
+    ]
+  }
+}

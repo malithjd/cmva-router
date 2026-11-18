@@ -71,6 +71,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (MJ); gate failed again (D-043) |
 | D-043 | P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted | P5 | Accepted (pre-committed rule in D-042) |
 | D-044 | P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance | P7 | Accepted (plan; MJ) |
+| D-045 | Colab tool: a run cell lost in transit is detected and sent again (follow-up to D-023) | Infra | Accepted |
 
 ---
 
@@ -790,6 +791,13 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Comparability, stated in the write-up:** the paper's row-level split leaks 800 questions between train and test (D-005), ours does not; the paper does not state its reference text or ROUGE settings; its numbers are read off a chart. The claim is "better on the same dataset and metric under a leak-free split", not an identical replication.
 - **Budget:** about 3–5 A100-hours in total, no single job over 3 h. A short smoke job first checks that LoRA training on the Mistral3 architecture, merging, and serving the merged model in vLLM all work.
 - **Code:** `configs/sft.yaml`, `scripts/train_sft.py`, prompt version `sft`, config `B0_no_values`.
+
+## D-045 · Colab tool: a run cell lost in transit is detected and sent again (follow-up to D-023)
+- **Date:** 2026-11-18 · **Phase:** Infra · **Status:** Accepted
+- **Context:** First P7 smoke job (A100): setup passed, then the connection dropped *while the run cell was being sent*. The cell never started (no run log on the VM; `colab status` IDLE), and the `colab exec` client printed "Connection was lost" but never exited. D-023 assumed a lost connection means "still running" and would have waited up to 6 h for a done file, with an idle A100 at about 6.7 units/h. I stopped it by hand after 15 min (272.94 units left).
+- **Decision:** `start_run` kills the client as soon as its output says "Connection was lost". `wait_for_done` now also checks for the run log: if it is absent after 3 polls (about 1.5 min), the cell never started, and `run_job` sends it again (at most twice), else fails and stops the VM.
+- **Evidence:** reproduced as tests (`tests/test_colab_job.py`: resend, give-up, never-started detection, client kill).
+- **Code:** `tools/colab_job.py` (`start_run`, `wait_for_done`, `run_job`).
 
 ---
 

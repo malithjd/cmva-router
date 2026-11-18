@@ -61,6 +61,8 @@ def test_extra_pip_packages_reach_the_setup_code():
     assert a.pip == ["vllm"] and a.upload == ["a:b", "c:d"]             # one value per flag: the script name is not swallowed
     assert a.script == "scripts/generate.py" and a.script_args == ["--name", "x"]
     assert "extra = ['vllm']" in colab_job.remote_code_setup("A100", ["vllm"]) and "extra = []" in colab_job.remote_code_setup(None)
+    assert "remove = ['torchao']" in colab_job.remote_code_setup("A100", None, None, ["torchao"])
+    assert colab_job.parse_args(["--pip-uninstall", "torchao", "scripts/x.py"]).pip_uninstall == ["torchao"]
 
 
 def test_uploaded_extras_are_staged_then_moved_into_place(fake_colab, tmp_path):

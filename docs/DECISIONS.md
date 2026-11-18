@@ -76,6 +76,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-047 | P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed | P7 | Gate failed — Malith chose option A (D-048) |
 | D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (Malith) |
 | D-049 | P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard | P7 | Accepted |
+| D-050 | Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM | Infra | Accepted |
 
 ---
 
@@ -868,6 +869,13 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Readings:** value descriptions add value expression (+0.019 for A3) at no ROUGE cost. **A second epoch overfits:** dev loss rose from 1.917 to 1.963 within 500 steps of epoch 2 while train loss fell to 1.60, so its best checkpoint is effectively one epoch with a different learning-rate schedule. More value expression came with less ROUGE. Cost of the two retries: 264.40 → 246.24 units.
 - **Test (next):** sft2's adapter, merged once on the VM; all 7 SFT configs on the 1,500 test questions, twice (runs a, b; D-037), latency on the first 100 items; then `scripts/paper_compare.py` (headline A3; prompt-based P4 run a as the original-guard reference; fallback guard). Nothing is changed after seeing the test numbers.
 - **Code:** `scripts/train_sft.py` (`--adapter`, `--repeats`, `--latency`), `scripts/paper_compare.py`.
+
+## D-050 · Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM
+- **Date:** 2026-11-18 · **Phase:** Infra · **Status:** Accepted
+- **Context:** The P7 test job had to upload sft2's adapter (167 MB zip: LoRA weights saved in fp32). `colab upload` failed with `400 Client Error: Bad Request` from the runtime's contents API; the 65 MB data file has always uploaded fine. The job stopped before any GPU work; the session was released.
+- **Decision:** `staged_uploads` splits a file larger than 40 MB into parts under `build/colab/chunks/`, uploads each under its own staging name, and the setup step concatenates them in order into the final path. Smaller files are unchanged.
+- **Evidence:** round-trip test with a 1,024-byte file in 300-byte parts, reassembled byte-identical (`tests/test_colab_job.py`).
+- **Code:** `tools/colab_job.py` (`staged_uploads`, `remote_code_setup`).
 
 ---
 

@@ -2,6 +2,7 @@
 
 import subprocess
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -82,6 +83,31 @@ def test_setup_moves_files_into_new_folders(tmp_path):
     exec(code.split("r = subprocess.run(")[0].replace('zipfile.ZipFile("/content/cmva_src.zip").extractall("/content/cmva")', "")
          .replace('os.makedirs("/content/cmva", exist_ok=True)', ""), {})
     assert final.read_text() == "hello" and not staged.exists()
+
+
+def test_large_upload_is_split_and_reassembled_on_the_vm(tmp_path, monkeypatch):
+    monkeypatch.setattr(colab_job, "BUILD", tmp_path / "build")
+    big = tmp_path / "adapter.zip"
+    big.write_bytes(bytes(range(256)) * 4)                     # 1,024 bytes
+    small = tmp_path / "small.csv"
+    small.write_text("a,b")
+    plan = colab_job.staged_uploads([f"{big}:{tmp_path / 'vm' / 'x' / 'adapter.zip'}", f"{small}:{tmp_path / 'vm' / 's.csv'}"],
+                                    chunk_bytes=300)
+    parts = [p for p in plan if p[2].endswith("adapter.zip")]
+    assert len(parts) == 4 and [p[1] for p in parts] == [f"/content/_upload_0_p{n:03d}" for n in range(4)]
+    assert plan[-1] == (str(small), "/content/_upload_1", str(tmp_path / "vm" / "s.csv"))
+    # simulate the VM: the parts arrive under their staging names, then the setup step reassembles them
+    moves = []
+    for local, staged, final in plan:
+        dst = tmp_path / "staging" / staged.lstrip("/").replace("/", "_")
+        dst.parent.mkdir(exist_ok=True)
+        dst.write_bytes(Path(local).read_bytes())
+        moves.append((str(dst), final))
+    code = colab_job.remote_code_setup(None, None, moves)
+    exec(code.split("r = subprocess.run(")[0].replace('zipfile.ZipFile("/content/cmva_src.zip").extractall("/content/cmva")', "")
+         .replace('os.makedirs("/content/cmva", exist_ok=True)', ""), {})
+    assert (tmp_path / "vm" / "x" / "adapter.zip").read_bytes() == big.read_bytes()
+    assert (tmp_path / "vm" / "s.csv").read_text() == "a,b"
 
 
 def test_done_line_prints_the_marker(capsys):

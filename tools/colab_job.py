@@ -114,13 +114,27 @@ def bundle() -> Path:
     return path
 
 
-def staged_uploads(pairs: list[str]) -> list[tuple[str, str, str]]:
-    """'LOCAL:REMOTE' -> (local, staging path, final path). Files are uploaded flat into /content and moved into
-    place by the setup step, because the target folders do not exist on a fresh VM."""
+CHUNK_BYTES = 40_000_000     # Colab's upload endpoint refused a 167 MB file with 400 Bad Request (D-050)
+
+
+def staged_uploads(pairs: list[str], chunk_bytes: int = CHUNK_BYTES) -> list[tuple[str, str, str]]:
+    """'LOCAL:REMOTE' -> [(local part, staging path, final path)]. Files are uploaded flat into /content and moved into
+    place by the setup step, because the target folders do not exist on a fresh VM. A file larger than `chunk_bytes`
+    is split into parts (written under build/colab/chunks/) that the setup step concatenates in order."""
     out = []
     for k, pair in enumerate(pairs):
         local, remote = pair.split(":", 1)
-        out.append((local, f"/content/_upload_{k}", remote))
+        path = Path(local)
+        if not path.exists() or path.stat().st_size <= chunk_bytes:
+            out.append((local, f"/content/_upload_{k}", remote))
+            continue
+        chunks = BUILD / "chunks"
+        chunks.mkdir(parents=True, exist_ok=True)
+        with open(path, "rb") as f:
+            for n, block in enumerate(iter(lambda: f.read(chunk_bytes), b"")):
+                part = chunks / f"{path.name}.part{n:03d}"
+                part.write_bytes(block)
+                out.append((str(part), f"/content/_upload_{k}_p{n:03d}", remote))
     return out
 
 
@@ -134,10 +148,20 @@ def remote_code_setup(gpu: str | None, extra_pip: list[str] | None = None, moves
 import os, subprocess, sys, zipfile
 os.makedirs("{REMOTE_REPO}", exist_ok=True)
 zipfile.ZipFile("/content/cmva_src.zip").extractall("{REMOTE_REPO}")
+groups = {{}}
 for staged, final in {list(moves or [])!r}:
+    groups.setdefault(final, []).append(staged)
+for final, parts in groups.items():
     os.makedirs(os.path.dirname(final), exist_ok=True)
-    os.replace(staged, final)
-    print("placed", final)
+    if len(parts) == 1:
+        os.replace(parts[0], final)
+    else:                                       # a large file uploaded in parts
+        with open(final, "wb") as out:
+            for part in parts:
+                with open(part, "rb") as f:
+                    out.write(f.read())
+                os.remove(part)
+    print("placed", final, f"({{len(parts)}} part(s))")
 r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "{REMOTE_REPO}/requirements.txt"],
                    capture_output=True, text=True)
 print(r.stdout[-2000:], r.stderr[-2000:])
@@ -383,7 +407,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("`colab` not found. Install the Colab CLI: pip install google-colab-cli (Linux/macOS/WSL).")
     if not Path(a.data).exists():
         sys.exit(f"data file not found: {a.data}")
-    missing = [local for local, _, _ in staged_uploads(a.upload) if not Path(local).exists()]
+    missing = [pair.split(":", 1)[0] for pair in a.upload if not Path(pair.split(":", 1)[0]).exists()]
     if missing:
         sys.exit(f"--upload file(s) not found: {missing}")
     run_job(a, "cmva-" + dt.datetime.now().strftime("%m%d-%H%M%S"))

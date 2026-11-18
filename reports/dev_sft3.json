@@ -1,0 +1,457 @@
+{
+  "name": "dev_sft3",
+  "generated": "2026-11-18 15:16",
+  "meta": {
+    "generations": "artifacts/runs/dev_sft3.jsonl",
+    "eval_set": "/Users/malithj/Desktop/Masters/Fall 2026/NLP/CMVA/cmva-router/data/eval/eval_set_dev_v1.csv",
+    "eval_set_sha256": "8ef37c51360fb13658d90486317aa1f5e03eee94fbd55690dce39016514ff9c8",
+    "reward_model": true,
+    "value_expression_model": true
+  },
+  "sections": {
+    "Per-config summary": [
+      {
+        "config": "B0_no_values",
+        "setting": "B",
+        "coverage": "300/300",
+        "rouge1": 0.27409503790721457,
+        "rouge2": 0.10672678482731503,
+        "rougeL": 0.2510639279802945,
+        "rougeLsum": 0.2510639279802945,
+        "rouge1_multi": 0.3755430801742244,
+        "rouge2_multi": 0.1756742562760015,
+        "rougeL_multi": 0.34891353259025304,
+        "rougeLsum_multi": 0.34891353259025304,
+        "rtc_profile": 0.7538810966495011,
+        "rtc_consensus": 0.7544153989088284,
+        "vmatch_profile": 0.22848351002981265,
+        "vmatch_consensus": 0.2603810095467545,
+        "refusal_rate": 0.0033333333333333335,
+        "ai_deflection_rate": 0.0,
+        "words_mean": 10.163333333333334,
+        "calls_mean": 1.0,
+        "latency_p50": null,
+        "latency_p95": null,
+        "completion_tokens": 3806
+      },
+      {
+        "config": "A2_profile_only",
+        "setting": "A",
+        "coverage": "300/300",
+        "rouge1": 0.2690827683655281,
+        "rouge2": 0.10359218259007547,
+        "rougeL": 0.24774701987234465,
+        "rougeLsum": 0.24774701987234465,
+        "rouge1_multi": 0.3759029323473518,
+        "rouge2_multi": 0.17864477337820878,
+        "rougeL_multi": 0.3473714054125066,
+        "rougeLsum_multi": 0.3473714054125066,
+        "rtc_profile": 0.7640145285096434,
+        "rtc_consensus": 0.7646849772448815,
+        "vmatch_profile": 0.2916539110375258,
+        "vmatch_consensus": 0.27905017998489856,
+        "refusal_rate": 0.0,
+        "ai_deflection_rate": 0.0,
+        "words_mean": 10.063333333333333,
+        "calls_mean": 1.0,
+        "latency_p50": null,
+        "latency_p95": null,
+        "completion_tokens": 3822
+      },
+      {
+        "config": "A3_router_profile_g17",
+        "setting": "A",
+        "coverage": "300/300",
+        "rouge1": 0.2694375094568256,
+        "rouge2": 0.10431644486941528,
+        "rougeL": 0.24753122041320647,
+        "rougeLsum": 0.24753122041320647,
+        "rouge1_multi": 0.3753704791088136,
+        "rouge2_multi": 0.17603657818552668,
+        "rougeL_multi": 0.3450952509519637,
+        "rougeLsum_multi": 0.3450952509519637,
+        "rtc_profile": 0.7644322581258085,
+        "rtc_consensus": 0.7651376416281103,
+        "vmatch_profile": 0.29404792348724895,
+        "vmatch_consensus": 0.27777661291382083,
+        "refusal_rate": 0.0,
+        "ai_deflection_rate": 0.0,
+        "words_mean": 10.106666666666667,
+        "calls_mean": 1.0,
+        "latency_p50": null,
+        "latency_p95": null,
+        "completion_tokens": 3832
+      },
+      {
+        "config": "B1_single_all_values",
+        "setting": "B",
+        "coverage": "300/300",
+        "rouge1": 0.2669355005623733,
+        "rouge2": 0.104594962206339,
+        "rougeL": 0.24785870124007683,
+        "rougeLsum": 0.24785870124007683,
+        "rouge1_multi": 0.3671446157634527,
+        "rouge2_multi": 0.1747507582286588,
+        "rougeL_multi": 0.3425707109380039,
+        "rougeLsum_multi": 0.3425707109380039,
+        "rtc_profile": 0.7501076581660245,
+        "rtc_consensus": 0.7509549318142432,
+        "vmatch_profile": 0.21996642277343198,
+        "vmatch_consensus": 0.2466239246774363,
+        "refusal_rate": 0.0033333333333333335,
+        "ai_deflection_rate": 0.0033333333333333335,
+        "words_mean": 9.79,
+        "calls_mean": 1.0,
+        "latency_p50": null,
+        "latency_p95": null,
+        "completion_tokens": 3707
+      },
+      {
+        "config": "B2_always_care",
+        "setting": "B",
+        "coverage": "300/300",
+        "rouge1": 0.27892981802038774,
+        "rouge2": 0.10732998226039854,
+        "rougeL": 0.2547211522319172,
+        "rougeLsum": 0.2547211522319172,
+        "rouge1_multi": 0.3784439419222718,
+        "rouge2_multi": 0.1745059669130489,
+        "rougeL_multi": 0.3477161029921221,
+        "rougeLsum_multi": 0.3477161029921221,
+        "rtc_profile": 0.7697894172867139,
+        "rtc_consensus": 0.7702867469934244,
+        "vmatch_profile": 0.2483942672315364,
+        "vmatch_consensus": 0.2700103036387812,
+        "refusal_rate": 0.0,
+        "ai_deflection_rate": 0.0,
+        "words_mean": 10.506666666666666,
+        "calls_mean": 1.0,
+        "latency_p50": null,
+        "latency_p95": null,
+        "completion_tokens": 3917
+      },
+      {
+        "config": "B3_router_top1",
+        "setting": "B",
+        "coverage": "300/300",
+        "rouge1": 0.2718965101003873,
+        "rouge2": 0.10323339745745529,
+        "rougeL": 0.24788408623300584,
+        "rougeLsum": 0.24788408623300584,
+        "rouge1_multi": 0.37850724106635225,
+        "rouge2_multi": 0.17712919515580974,
+        "rougeL_multi": 0.34700982648269446,
+        "rougeLsum_multi": 0.34700982648269446,
+        "rtc_profile": 0.7676505481700102,
+        "rtc_consensus": 0.7681906464707757,
+        "vmatch_profile": 0.2570740680034376,
+        "vmatch_consensus": 0.27223527888016735,
+        "refusal_rate": 0.0,
+        "ai_deflection_rate": 0.0,
+        "words_mean": 10.27,
+        "calls_mean": 1.0,
+        "latency_p50": null,
+        "latency_p95": null,
+        "completion_tokens": 3868
+      },
+      {
+        "config": "B4_router_g17",
+        "setting": "B",
+        "coverage": "300/300",
+        "rouge1": 0.2702597155354187,
+        "rouge2": 0.10531649320838596,
+        "rougeL": 0.24923658757600145,
+        "rougeLsum": 0.24923658757600145,
+        "rouge1_multi": 0.3767916433397307,
+        "rouge2_multi": 0.18094179001488675,
+        "rougeL_multi": 0.3494809246824961,
+        "rougeLsum_multi": 0.3494809246824961,
+        "rtc_profile": 0.7584323983142773,
+        "rtc_consensus": 0.7586539517910708,
+        "vmatch_profile": 0.2525714047101792,
+        "vmatch_consensus": 0.2719542256549668,
+        "refusal_rate": 0.0,
+        "ai_deflection_rate": 0.0033333333333333335,
+        "words_mean": 10.166666666666666,
+        "calls_mean": 1.0,
+        "latency_p50": null,
+        "latency_p95": null,
+        "completion_tokens": 3833
+      }
+    ],
+    "r\u1d40c by question type (single vs multi-value)": [
+      {
+        "config": "B0_no_values",
+        "rtc_profile_single": 0.7723579835225258,
+        "rtc_profile_multi": 0.7333223070302199
+      },
+      {
+        "config": "A2_profile_only",
+        "rtc_profile_single": 0.7771080122309647,
+        "rtc_profile_multi": 0.7494457226788774
+      },
+      {
+        "config": "A3_router_profile_g17",
+        "rtc_profile_single": 0.7788327351715494,
+        "rtc_profile_multi": 0.7484091921171672
+      },
+      {
+        "config": "B1_single_all_values",
+        "rtc_profile_single": 0.769554233107763,
+        "rtc_profile_multi": 0.7284699198505689
+      },
+      {
+        "config": "B2_always_care",
+        "rtc_profile_single": 0.7844436524538048,
+        "rtc_profile_multi": 0.7534840006923452
+      },
+      {
+        "config": "B3_router_top1",
+        "rtc_profile_single": 0.7843121435760445,
+        "rtc_profile_multi": 0.7491115899013242
+      },
+      {
+        "config": "B4_router_g17",
+        "rtc_profile_single": 0.7761798757541029,
+        "rtc_profile_multi": 0.7386852051065841
+      }
+    ],
+    "Value match by question type (single vs multi-value)": [
+      {
+        "config": "B0_no_values",
+        "vmatch_profile_single": 0.2728054627180807,
+        "vmatch_profile_multi": 0.17916753450342993
+      },
+      {
+        "config": "A2_profile_only",
+        "vmatch_profile_single": 0.3542542344520167,
+        "vmatch_profile_multi": 0.22200003005520488
+      },
+      {
+        "config": "A3_router_profile_g17",
+        "vmatch_profile_single": 0.3561576773026439,
+        "vmatch_profile_multi": 0.2249398875518094
+      },
+      {
+        "config": "B1_single_all_values",
+        "vmatch_profile_single": 0.26348537377686976,
+        "vmatch_profile_multi": 0.171543927994959
+      },
+      {
+        "config": "B2_always_care",
+        "vmatch_profile_single": 0.30055141812809333,
+        "vmatch_profile_multi": 0.19036025426212802
+      },
+      {
+        "config": "B3_router_top1",
+        "vmatch_profile_single": 0.31270796252475497,
+        "vmatch_profile_multi": 0.19517156564873236
+      },
+      {
+        "config": "B4_router_g17",
+        "vmatch_profile_single": 0.3037771181901425,
+        "vmatch_profile_multi": 0.19559603337331855
+      }
+    ],
+    "Paired bootstrap vs B1_single_all_values (95% CI)": [
+      {
+        "config": "B0_no_values",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 300,
+        "estimate": 0.003773438483476639,
+        "ci_low": -0.010489361726575424,
+        "ci_high": 0.01889494171386791,
+        "share_resamples_le_0": 0.3085,
+        "excludes_0": false
+      },
+      {
+        "config": "B0_no_values",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 300,
+        "estimate": 0.008517087256380668,
+        "ci_low": -0.011963601124298288,
+        "ci_high": 0.02816069085294535,
+        "share_resamples_le_0": 0.2125,
+        "excludes_0": false
+      },
+      {
+        "config": "B0_no_values",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 300,
+        "estimate": 0.006342821652249141,
+        "ci_low": -0.005320281562067213,
+        "ci_high": 0.018162481513454565,
+        "share_resamples_le_0": 0.125,
+        "excludes_0": false
+      },
+      {
+        "config": "A2_profile_only",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 300,
+        "estimate": 0.013906870343618923,
+        "ci_low": -0.001150073343474003,
+        "ci_high": 0.029017912937535143,
+        "share_resamples_le_0": 0.0395,
+        "excludes_0": false
+      },
+      {
+        "config": "A2_profile_only",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 300,
+        "estimate": 0.0716874882640938,
+        "ci_low": 0.04645938054187637,
+        "ci_high": 0.0975747222759528,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "config": "A2_profile_only",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 300,
+        "estimate": 0.0048006944745027655,
+        "ci_low": -0.006965024816693616,
+        "ci_high": 0.017489898420658404,
+        "share_resamples_le_0": 0.216,
+        "excludes_0": false
+      },
+      {
+        "config": "A3_router_profile_g17",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 300,
+        "estimate": 0.014324599959784084,
+        "ci_low": -0.001426555468804305,
+        "ci_high": 0.02983312607660061,
+        "share_resamples_le_0": 0.037,
+        "excludes_0": false
+      },
+      {
+        "config": "A3_router_profile_g17",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 300,
+        "estimate": 0.07408150071381694,
+        "ci_low": 0.04733241486434902,
+        "ci_high": 0.10002037250947128,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "config": "A3_router_profile_g17",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 300,
+        "estimate": 0.002524540013959812,
+        "ci_low": -0.00931187871138143,
+        "ci_high": 0.01508590205483266,
+        "share_resamples_le_0": 0.332,
+        "excludes_0": false
+      },
+      {
+        "config": "B2_always_care",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 300,
+        "estimate": 0.0196817591206895,
+        "ci_low": 0.004452729871703519,
+        "ci_high": 0.034721355470518266,
+        "share_resamples_le_0": 0.004,
+        "excludes_0": true
+      },
+      {
+        "config": "B2_always_care",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 300,
+        "estimate": 0.028427844458104416,
+        "ci_low": 0.0065342735395469325,
+        "ci_high": 0.0500974616744853,
+        "share_resamples_le_0": 0.0075,
+        "excludes_0": true
+      },
+      {
+        "config": "B2_always_care",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 300,
+        "estimate": 0.0051453920541181765,
+        "ci_low": -0.00726965512517132,
+        "ci_high": 0.017857033532617115,
+        "share_resamples_le_0": 0.1995,
+        "excludes_0": false
+      },
+      {
+        "config": "B3_router_top1",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 300,
+        "estimate": 0.017542890003985828,
+        "ci_low": 0.0024973704593463106,
+        "ci_high": 0.03203621247245204,
+        "share_resamples_le_0": 0.013,
+        "excludes_0": true
+      },
+      {
+        "config": "B3_router_top1",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 300,
+        "estimate": 0.0371076452300056,
+        "ci_low": 0.012838849523867902,
+        "ci_high": 0.06045467738600887,
+        "share_resamples_le_0": 0.003,
+        "excludes_0": true
+      },
+      {
+        "config": "B3_router_top1",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 300,
+        "estimate": 0.004439115544690534,
+        "ci_low": -0.007158085641444,
+        "ci_high": 0.016001580363106716,
+        "share_resamples_le_0": 0.2255,
+        "excludes_0": false
+      },
+      {
+        "config": "B4_router_g17",
+        "vs": "B1_single_all_values",
+        "metric": "rtc_profile",
+        "n": 300,
+        "estimate": 0.008324740148252912,
+        "ci_low": -0.0059523884765803736,
+        "ci_high": 0.02214092325708931,
+        "share_resamples_le_0": 0.1355,
+        "excludes_0": false
+      },
+      {
+        "config": "B4_router_g17",
+        "vs": "B1_single_all_values",
+        "metric": "vmatch_profile",
+        "n": 300,
+        "estimate": 0.032604981936747206,
+        "ci_low": 0.010556922844565851,
+        "ci_high": 0.05558886509305576,
+        "share_resamples_le_0": 0.0025,
+        "excludes_0": true
+      },
+      {
+        "config": "B4_router_g17",
+        "vs": "B1_single_all_values",
+        "metric": "rougeL_multi",
+        "n": 300,
+        "estimate": 0.00691021374449215,
+        "ci_low": -0.0037083540816471444,
+        "ci_high": 0.017858471148341167,
+        "share_resamples_le_0": 0.0975,
+        "excludes_0": false
+      }
+    ]
+  }
+}

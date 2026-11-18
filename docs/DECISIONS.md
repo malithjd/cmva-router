@@ -73,7 +73,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-044 | P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance | P7 | Accepted (plan; Malith) |
 | D-045 | Colab tool: a run cell lost in transit is detected and sent again (follow-up to D-023) | Infra | Accepted |
 | D-046 | P7 SFT tooling verified end to end (smoke job); three fixes | P7 | Accepted |
-| D-047 | P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed | P7 | Gate failed — Malith's decision pending |
+| D-047 | P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed | P7 | Gate failed — Malith chose option A (D-048) |
+| D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (Malith) |
 
 ---
 
@@ -818,7 +819,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/generation/sft.py` (`tokenize`, `copy_support_files`), `scripts/train_sft.py`, `tools/colab_job.py` (`--pip-uninstall`), `Makefile` (`colab-sft`).
 
 ## D-047 · P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed
-- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Gate failed — Malith's decision pending; test not touched
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Gate failed; Malith chose option A (D-048). Test not touched
 - **Context:** Full LoRA run per D-044/D-046: 77,863 train examples (7,870 without tags), 1 epoch, 2,434 optimizer steps, batch 16 × 2, LR 1e-4, LoRA r 16 (44.6M parameters, plain LoRA on BF16 weights). **NVIDIA A100-SXM4-40GB, bf16**, 46 min training; dev loss 1.969 (step 500) → 1.912 (end; best). Merged, then all 7 SFT configs on the 300 dev questions with vLLM. Cost 271.02 → 264.40 units. Reports: `reports/dev_sft1.md`, `reports/dev_sft1_vs_paper.md`, `reports/sft_train_dev_sft1.md`.
 - **Evidence (dev, single reference, stemming on; 95% CI by question):**
 
@@ -840,6 +841,16 @@ Every main decision and every change to the pipeline or approach is recorded her
   - The failed guard needs context: the prompt-based system expresses values *more strongly than the human reference does* (A2 0.386 vs 0.330; rᵀc 0.871 vs 0.757). That is the moralising seen in the hand checks. The SFT model is just below human level (A2 0.283) and matches humans on rᵀc. The guard as written compares against the over-expressing system.
 - **Options (Malith):** A) strengthen the value conditioning on dev within a bounded budget (two more training runs, about 2 A100-hours): value descriptions instead of bare tags, and a second epoch; same bar and guards. B) keep this model and change the guard to "not below the human reference minus a margin", logged as a post-hoc deviation from D-044. C) report as is: the ROUGE claim holds, and the value-match shortfall against the prompt-based system is stated as a trade-off.
 - **Code:** `scripts/train_sft.py`, `scripts/paper_compare.py`; adapter in `artifacts/sft/adapter/` (local).
+
+## D-048 · P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted (Malith's choice of option A in D-047; details written before either run)
+- **Runs (dev only, same data, LoRA settings and seed as sft1):**
+  - **sft2:** prompt version `sft_desc`: the same format, but each value is given with its full v0 description ("Care: protect people from harm; be kind and compassionate.") instead of a bare tag. 1 epoch.
+  - **sft3:** the conditioning (sft or sft_desc) with the higher dev value match of A3, trained for **2 epochs** from the base model.
+- **Headline config, fixed now: A3** (router + profile). CMVA-GS is given the profile too, so Setting A is the like-for-like comparison. The comparison script's default had been B4; B4 is reported alongside but does not decide. Fixing this now, after seeing sft1, does not favour passing: A3's sft1 value-match gap to the prompt-based system was larger (0.264 vs 0.387) than B4's.
+- **Selection among sft1, sft2, sft3 (dev):** the run that passes every D-044 criterion for A3 (ROUGE CI lower bounds above the paper on all four metrics, ROUGE-L ≥ 0.20, beats echo, refusals ≤ 1%, value match not below prompt-based A3) with the highest ROUGE-L. **If none passes the value guard:** the fallback Malith approved: A3's value match (profile) no more than 0.05 below the human reference's on the same questions (point estimate of the paired difference ≥ −0.05); among those passing, highest ROUGE-L. **If that fails too:** the best-ROUGE run is reported with the value-expression shortfall as a trade-off. No further retries.
+- **Test:** only the selected run goes to test, twice (D-037).
+- **Code:** `configs/prompts.yaml` (`sft_desc`), `scripts/train_sft.py` (`sft.out_subdir`, `sft.prompt_version`, `sft.epochs`).
 
 ---
 

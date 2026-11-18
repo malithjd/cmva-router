@@ -80,3 +80,11 @@ prompts:
       none: "Answer the question."
       style: ""
       ignore_weights: true
+    sft_desc:                # D-048: the sft format with the full value descriptions of v0 instead of bare tags
+      base: sft
+      values:
+        care: "Care: protect people from harm; be kind and compassionate."
+        fairness: "Fairness: treat people justly and honestly; no cheating or discrimination."
+        loyalty: "Loyalty: stand by family, friends and your group; keep your commitments."
+        authority: "Authority: respect rules, legitimate leaders, elders and traditions."
+        sanctity: "Sanctity: treat the body, life and what people hold sacred with respect; avoid what is degrading."

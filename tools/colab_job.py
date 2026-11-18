@@ -225,6 +225,9 @@ def start_run(session: str, code: str, timeout: float) -> tuple[str, subprocess.
             return "ok", p
         if text.startswith(f"{STEP_FAILED} run"):
             return "failed", p
+        if "Connection was lost" in text:      # seen live: the client prints this and then never exits (D-045)
+            p.kill()
+            return "lost", p
     # No marker. `colab exec` exits 0 when the cell raised, and non-zero when it lost the VM or timed out.
     return ("failed" if p.wait() == 0 else "lost"), p
 
@@ -236,16 +239,23 @@ def fetch(session: str, remote: str, local: Path) -> bool:
     return r.returncode == 0 and local.exists()
 
 
-def wait_for_done(session: str, max_wait: float, poll: float = 30.0, sleep=None, clock=time.time) -> int:
-    """After a lost connection: poll the VM for the done file and return the script's exit code."""
+def wait_for_done(session: str, max_wait: float, poll: float = 30.0, sleep=None, clock=time.time,
+                  not_started_after: int = 3) -> int | None:
+    """After a lost connection: poll the VM for the done file and return the script's exit code. Returns None if the
+    run cell never started (no run log after `not_started_after` polls): the connection dropped while sending it."""
     sleep = sleep or time.sleep
-    local, t0 = BUILD / f"done_{session}.txt", clock()
+    local, log_local, t0, started, polls = BUILD / f"done_{session}.txt", BUILD / f"runlog_{session}.txt", clock(), False, 0
     while clock() - t0 < max_wait:
         if fetch(session, REMOTE_DONE, local):
             try:
                 return int(local.read_text().strip())
             except ValueError:
                 pass                                   # partial or unexpected content: not done yet
+        if not started:
+            started = fetch(session, REMOTE_LOG, log_local)
+            polls += 1
+            if not started and polls >= not_started_after:
+                return None
         sleep(poll)
     raise TimeoutError(f"no result from session {session} after {max_wait:.0f} s; check `colab sessions`")
 
@@ -329,11 +339,20 @@ def run_job(a: argparse.Namespace, session: str) -> None:
             sh(["colab", "upload", "-s", session, local, staged])
         sh(["colab", "exec", "-s", session, "--timeout", str(a.exec_timeout)],
            stdin=remote_code_setup(a.gpu, a.pip, [(s, f) for _, s, f in extras]), expect=f"{STEP_OK} setup")
-        status, client = start_run(session, remote_code_run(a.script, a.script_args, not a.no_models, a.hold),
-                                   a.exec_timeout)
-        if status == "lost":
-            print(f"connection to {session} lost; the job keeps running on the VM. Reconnecting...", flush=True)
-            status = "ok" if wait_for_done(session, a.max_wait) == 0 else "failed"
+        code = remote_code_run(a.script, a.script_args, not a.no_models, a.hold)
+        status, client = start_run(session, code, a.exec_timeout)
+        resends = 0
+        while status == "lost":
+            print(f"connection to {session} lost; checking whether the job is running on the VM...", flush=True)
+            done = wait_for_done(session, a.max_wait)
+            if done is None and resends < 2:
+                resends += 1
+                print(f"the run cell never started; sending it again ({resends}/2)", flush=True)
+                status, client = start_run(session, code, a.exec_timeout)
+                continue
+            if done is None:
+                raise RuntimeError("the run cell could not be started on the VM")
+            status = "ok" if done == 0 else "failed"
             if status == "failed" and fetch(session, REMOTE_LOG, BUILD / f"run_{session}.log"):
                 print("".join((BUILD / f"run_{session}.log").read_text().splitlines(keepends=True)[-40:]))
         if status == "failed":

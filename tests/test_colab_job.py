@@ -195,6 +195,50 @@ def test_lost_connection_reconnects_and_collects(fake_colab, monkeypatch):
     assert fake_colab["verbs"]()[-4:] == ["download", "upload", "log", "stop"]
 
 
+def test_run_cell_that_never_started_is_sent_again(fake_colab, monkeypatch):
+    """Seen live (D-045): the connection dropped while the cell was being sent; the VM sat idle."""
+    answers = iter(["lost", "ok"])
+
+    def start_run(session, code, timeout):
+        fake_colab["calls"].append({"cmd": ["colab", "run-cell", session], "stdin": code, "expect": None})
+        return next(answers), None
+
+    monkeypatch.setattr(colab_job, "start_run", start_run)
+    monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: None)
+    colab_job.run_job(colab_job.parse_args(["--gpu", "A100", "scripts/train_router.py"]), "cmva-test")
+    assert fake_colab["verbs"]().count("run-cell") == 2 and fake_colab["verbs"]()[-1] == "stop"
+
+
+def test_cell_that_never_starts_gives_up_after_two_resends(fake_colab, monkeypatch):
+    monkeypatch.setattr(colab_job, "start_run", lambda s, c, t: ("lost", None))
+    monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: None)
+    with pytest.raises(RuntimeError, match="could not be started"):
+        colab_job.run_job(colab_job.parse_args(["--gpu", "A100", "scripts/train_router.py"]), "cmva-test")
+    assert fake_colab["verbs"]()[-1] == "stop"
+
+
+def test_wait_for_done_reports_a_cell_that_never_started(tmp_path, monkeypatch):
+    monkeypatch.setattr(colab_job, "BUILD", tmp_path)
+    monkeypatch.setattr(colab_job, "fetch", lambda session, remote, local: False)
+    assert colab_job.wait_for_done("s", max_wait=1000, sleep=lambda s: None) is None
+
+
+def test_start_run_kills_a_client_that_lost_the_connection(monkeypatch):
+    class FakePopen:
+        killed = False
+
+        def __init__(self, *a, **k):
+            self.stdin = type("S", (), {"write": lambda self, x: None, "close": lambda self: None})()
+            self.stdout = iter(["setting up\n", "RuntimeError: Connection was lost.\n", "never read\n"])
+
+        def kill(self):
+            FakePopen.killed = True
+
+    monkeypatch.setattr(colab_job.subprocess, "Popen", FakePopen)
+    status, _ = colab_job.start_run("s", "print(1)", 10)
+    assert status == "lost" and FakePopen.killed
+
+
 def test_lost_connection_then_failed_script(fake_colab, monkeypatch):
     fake_colab["run"] = "lost"
     monkeypatch.setattr(colab_job, "wait_for_done", lambda session, max_wait: 1)
@@ -209,6 +253,9 @@ def test_wait_for_done_polls_until_the_exit_code_arrives(tmp_path, monkeypatch):
     answers = iter([None, "", "0"])                       # network down, partial file, then done
 
     def fake_fetch(session, remote, local):
+        if remote == colab_job.REMOTE_LOG:                # the run cell has started
+            local.write_text("training...")
+            return True
         text = next(answers)
         if text is None:
             return False

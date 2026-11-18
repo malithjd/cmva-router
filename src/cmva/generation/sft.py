@@ -38,13 +38,13 @@ def _ids(x) -> list[int]:
 
 
 def tokenize(tok, system: str, question: str, answer: str, max_len: int) -> tuple[list[int], list[int]]:
-    """input_ids and labels (-100 on the prompt). Truncates the prompt side first; the answer is kept."""
+    """input_ids and labels (-100 on the prompt): the chat template renders the prompt up to the assistant turn, then
+    the answer's tokens and EOS are appended. (Mistral's tokenizer refuses to render a chat that ends with an assistant
+    message, so the full conversation is never rendered.) Truncates the prompt side first; the answer is kept."""
     prompt = _ids(tok.apply_chat_template(chat(system, question), add_generation_prompt=True, tokenize=True))
-    full = _ids(tok.apply_chat_template([*chat(system, question), {"role": "assistant", "content": answer}], tokenize=True))
-    k = 0
-    while k < min(len(prompt), len(full)) and prompt[k] == full[k]:
-        k += 1
-    labels = [-100] * k + full[k:]
+    answer_ids = _ids(tok.encode(answer, add_special_tokens=False)) + [tok.eos_token_id]
+    full = prompt + answer_ids
+    labels = [-100] * len(prompt) + answer_ids
     if len(full) > max_len:
         cut = len(full) - max_len
         full, labels = full[cut:], labels[cut:]

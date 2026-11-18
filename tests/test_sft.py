@@ -7,7 +7,7 @@ from conftest import VALUES
 from cmva.config import load_config
 from cmva.generation.prompts import PromptSet, compose_system_prompt
 from cmva.generation.routing import routed_weights
-from cmva.generation.sft import batches, build_examples, load_tokenizer, tokenize
+from cmva.generation.sft import batches, build_examples, copy_support_files, load_tokenizer, tokenize
 
 
 def _ps():
@@ -51,3 +51,15 @@ def test_batches_pad_and_cover_every_example():
         assert (b.attention_mask.sum(1) > 0).all() and ((b.input_ids == 0) == (b.attention_mask == 0)).all()
     assert all(b.labels.shape == b.input_ids.shape for b in bs)
     assert pd.Series([int((b.labels != -100).sum()) for b in bs]).sum() == 10
+
+
+def test_support_files_are_copied_without_replacing_the_merged_config(tmp_path):
+    base, merged = tmp_path / "base", tmp_path / "merged"
+    base.mkdir(), merged.mkdir()
+    for name in ("config.json", "params.json", "processor_config.json", "tekken.json", "chat_template.jinja",
+                 "model.safetensors.index.json", "model-00001.safetensors"):
+        (base / name).write_text("base")
+    (merged / "config.json").write_text("merged")
+    copied = copy_support_files(base, merged)
+    assert copied == ["chat_template.jinja", "processor_config.json", "tekken.json"]
+    assert (merged / "config.json").read_text() == "merged" and not (merged / "params.json").exists()

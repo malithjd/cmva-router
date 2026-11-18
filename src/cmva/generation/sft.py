@@ -11,6 +11,7 @@ import math
 import random
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -151,3 +152,21 @@ def train_lora(model, train: list[Batch], dev: list[Batch], sc: dict, device, lo
                     checkpoint()
     checkpoint()
     return best_state, pd.DataFrame(hist)
+
+
+# Files of the base repo that must never replace the merged model's own: its config and weight index describe the
+# merged HF-format weights, and params.json would make vLLM read the directory as Mistral's native format.
+KEEP_MERGED = {"config.json", "model.safetensors.index.json", "params.json"}
+
+
+def copy_support_files(src: str | Path, dst: str | Path) -> list[str]:
+    """Copy processor, tokenizer and chat-template files from the base snapshot `src` into the merged model `dst`
+    when `dst` lacks them (vLLM needs the image-processor config of a multimodal model; seen live, D-046)."""
+    import shutil
+    src, dst = Path(src), Path(dst)
+    copied = []
+    for f in sorted(src.iterdir()):
+        if f.is_file() and f.suffix != ".safetensors" and f.name not in KEEP_MERGED and not (dst / f.name).exists():
+            shutil.copy2(f, dst / f.name)
+            copied.append(f.name)
+    return copied

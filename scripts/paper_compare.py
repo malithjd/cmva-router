@@ -123,7 +123,8 @@ def main(argv=None):
         human = human_value_match(ev, values, express)
         table.loc[table["system"] == "another human revision", "value_match"] = float(human.mean())
     v = verdict(table, args.headline, items, base["echo the question"], prompt, nb, seed, human)
-    show = table[["system", "n", *ROUGE, "rougeL_low", "rougeL_high", "rougeL_unstemmed", "words", "value_match", "refusal"]]
+    show = table[["system", "n", *ROUGE, "rougeL_low", "rougeL_high", "rougeL_unstemmed", "words", "value_match", "refusal",
+                  *[f"{t}_{e}" for t in ROUGE if t != "rougeL" for e in ("low", "high")]]]
     out = write_report(args.name, [(f"ROUGE, single reference ({args.split}; 95% CI by resampling questions)", show),
                                    (f"D-044 success bar and guards (headline: {args.headline})", v)],
                        cfg["paths"]["reports"], {"items": args.items, "split": args.split, "paper": "CMVA-GS, read off Fig. 2"})

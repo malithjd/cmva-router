@@ -22,6 +22,7 @@ Fordham NLP final project (MJ). Baseline: Dognin et al. 2024, *Contextual Moral 
 | P3 baselines | ✅ generator Ministral-3-8B (D-032); A1 leads on value match (D-033) |
 | P4 router pipeline | ✅ no single call matches A1 on value match; router beats always-care; G17 hurts on multi-value questions (D-039) |
 | P5 Gen-Z | ⛔ attempted, dropped: generated paraphrases failed the meaning gate (D-043) |
+| **P7 beat the paper** | ✅ **test ROUGE-L 0.223 vs CMVA-GS 0.165 (+35%), one LLM call instead of six; all four ROUGE metrics above the paper (D-051)** |
 | P6 write-up | ⬜ next |
 
 Full numbers: `docs/RESULTS.md`. Why each choice was made: `docs/DECISIONS.md`.

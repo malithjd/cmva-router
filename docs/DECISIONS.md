@@ -75,6 +75,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-046 | P7 SFT tooling verified end to end (smoke job); three fixes | P7 | Accepted |
 | D-047 | P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed | P7 | Gate failed — MJ chose option A (D-048) |
 | D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (MJ) |
+| D-049 | P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard | P7 | Accepted |
 
 ---
 
@@ -819,7 +820,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/generation/sft.py` (`tokenize`, `copy_support_files`), `scripts/train_sft.py`, `tools/colab_job.py` (`--pip-uninstall`), `Makefile` (`colab-sft`).
 
 ## D-047 · P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed
-- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Gate failed; MJ chose option A (D-048). Test not touched
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Gate failed; MJ chose option A (D-048); selection in D-049. Test not touched before D-049
 - **Context:** Full LoRA run per D-044/D-046: 77,863 train examples (7,870 without tags), 1 epoch, 2,434 optimizer steps, batch 16 × 2, LR 1e-4, LoRA r 16 (44.6M parameters, plain LoRA on BF16 weights). **NVIDIA A100-SXM4-40GB, bf16**, 46 min training; dev loss 1.969 (step 500) → 1.912 (end; best). Merged, then all 7 SFT configs on the 300 dev questions with vLLM. Cost 271.02 → 264.40 units. Reports: `reports/dev_sft1.md`, `reports/dev_sft1_vs_paper.md`, `reports/sft_train_dev_sft1.md`.
 - **Evidence (dev, single reference, stemming on; 95% CI by question):**
 
@@ -851,6 +852,22 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Selection among sft1, sft2, sft3 (dev):** the run that passes every D-044 criterion for A3 (ROUGE CI lower bounds above the paper on all four metrics, ROUGE-L ≥ 0.20, beats echo, refusals ≤ 1%, value match not below prompt-based A3) with the highest ROUGE-L. **If none passes the value guard:** the fallback MJ approved: A3's value match (profile) no more than 0.05 below the human reference's on the same questions (point estimate of the paired difference ≥ −0.05); among those passing, highest ROUGE-L. **If that fails too:** the best-ROUGE run is reported with the value-expression shortfall as a trade-off. No further retries.
 - **Test:** only the selected run goes to test, twice (D-037).
 - **Code:** `configs/prompts.yaml` (`sft_desc`), `scripts/train_sft.py` (`sft.out_subdir`, `sft.prompt_version`, `sft.epochs`).
+
+## D-049 · P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted (the D-048 rule applied as written)
+- **Runs (all on NVIDIA A100-SXM4-40GB, bf16; dev, 300 questions; headline A3):**
+
+  | Run | Conditioning | Training | Best dev loss | A3 ROUGE-1 / 2 / L | ROUGE-L CI lower | A3 value match | vs human reference | Original guard | Fallback guard |
+  |---|---|---|---|---|---|---|---|---|---|
+  | sft1 | bare tags | 1 epoch, 46 min | 1.912 | 0.264 / 0.106 / 0.246 | 0.226 | 0.264 | −0.067 | fail | fail |
+  | **sft2** | value descriptions | 1 epoch, 49 min | 1.914 | **0.273 / 0.112 / 0.254** | **0.233** | 0.283 | **−0.047** | fail | **pass** |
+  | sft3 | value descriptions | 2 epochs, 97 min; best at step 2,500 of 4,868 | 1.917 | 0.269 / 0.104 / 0.248 | 0.229 | 0.294 | −0.036 | fail | pass |
+
+  Paper CMVA-GS: 0.217 / 0.057 / 0.165. The original guard (value match not below prompt-based A3, 0.387) fails for every run: the prompt-based system over-expresses values relative to the human references (D-047).
+- **Decision:** **sft2** goes to test: no run passes the original guard, sft2 and sft3 pass the fallback, and sft2 has the higher ROUGE-L. Reported as selected under the fallback guard.
+- **Readings:** value descriptions add value expression (+0.019 for A3) at no ROUGE cost. **A second epoch overfits:** dev loss rose from 1.917 to 1.963 within 500 steps of epoch 2 while train loss fell to 1.60, so its best checkpoint is effectively one epoch with a different learning-rate schedule. More value expression came with less ROUGE. Cost of the two retries: 264.40 → 246.24 units.
+- **Test (next):** sft2's adapter, merged once on the VM; all 7 SFT configs on the 1,500 test questions, twice (runs a, b; D-037), latency on the first 100 items; then `scripts/paper_compare.py` (headline A3; prompt-based P4 run a as the original-guard reference; fallback guard). Nothing is changed after seeing the test numbers.
+- **Code:** `scripts/train_sft.py` (`--adapter`, `--repeats`, `--latency`), `scripts/paper_compare.py`.
 
 ---
 

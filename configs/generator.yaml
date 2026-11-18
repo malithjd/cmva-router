@@ -14,6 +14,7 @@ generator:
   concurrency: 16
   request_timeout_s: 60
   configs:                  # config ids used in generations JSONL (docs/EVAL.md §G)
+    B0_no_values: {setting: B, calls: 1}       # SFT generator without value tags (D-044)
     A1_aggregator: {setting: A, calls: 6}
     A2_profile_only: {setting: A, calls: 1}
     A3_router_profile_g17: {setting: A, calls: 1}

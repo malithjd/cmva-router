@@ -1,0 +1,41 @@
+{
+  "name": "sft_train_sft_smoke",
+  "generated": "2026-11-18 16:09",
+  "meta": {
+    "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "train_examples": 2000,
+    "lora_parameters": 44564480,
+    "best_dev_loss": 2.0279,
+    "device": "NVIDIA A100-SXM4-40GB",
+    "precision": "bfloat16",
+    "prompt_version": "sft"
+  },
+  "sections": {
+    "Training history": [
+      {
+        "step": 20,
+        "dev_loss": 2.0688337145052405,
+        "train_loss": 2.2852773323655127,
+        "minutes": 1.0
+      },
+      {
+        "step": 40,
+        "dev_loss": 2.0368301662015074,
+        "train_loss": 1.9977863097190858,
+        "minutes": 1.9
+      },
+      {
+        "step": 60,
+        "dev_loss": 2.0280813822506643,
+        "train_loss": 1.9646892535686493,
+        "minutes": 2.9
+      },
+      {
+        "step": 62,
+        "dev_loss": 2.027947007099266,
+        "train_loss": 1.958778989315033,
+        "minutes": 3.2
+      }
+    ]
+  }
+}

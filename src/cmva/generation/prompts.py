@@ -19,6 +19,8 @@ class PromptSet:
     aggregator_user: str
     few_shot_header: str
     show_weights: bool = False        # print each value's routing weight as a percentage (G12 round 3)
+    ignore_weights: bool = False      # list the values without ranking them (the SFT tags, D-044)
+    none: str = ""                    # system prompt when no value is given (B0; SFT only)
 
     @classmethod
     def from_config(cls, cfg: dict, version: str | None = None) -> PromptSet:
@@ -49,14 +51,16 @@ def compose_system_prompt(weights: dict[str, float], ps: PromptSet, examples: li
     """System prompt for one generator call. The weights decide which values appear and in which order;
     equal weights get the "all equally important" wording. `examples` adds a few-shot block (G11)."""
     order = ranked(weights)
-    assert order, "at least one value must have weight > 0"
-    equal = len({round(weights[v], 6) for v in order}) == 1
+    if not order:
+        assert ps.none, f"prompt version {ps.version} has no text for 'no values' (B0 needs the sft prompts)"
+        return "\n".join([ps.none, "", ps.style]).rstrip()
+    equal = ps.ignore_weights or len({round(weights[v], 6) for v in order}) == 1
     head = ps.single if len(order) == 1 else (ps.equal if equal else ps.ranked)
     parts = [head, *[f"- {ps.values[v]}" + (f" ({weights[v]:.0%})" if ps.show_weights else "") for v in order]]
     if examples:
         parts += ["", ps.few_shot_header, *[f"Q: {q}\nA: {a}" for q, a in examples]]
     parts += ["", ps.style]
-    return "\n".join(parts)
+    return "\n".join(parts).rstrip()
 
 
 def chat(system: str, user: str) -> Messages:

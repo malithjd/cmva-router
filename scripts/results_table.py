@@ -18,7 +18,7 @@ from cmva.eval.report import write_report
 from cmva.eval.stats import mean_diff_ci
 from cmva.utils import get_logger
 
-ORDER = ["A1_aggregator", "A2_profile_only", "A3_router_profile_g17", "B1_single_all_values", "B2_always_care",
+ORDER = ["B0_no_values", "A1_aggregator", "A2_profile_only", "A3_router_profile_g17", "B1_single_all_values", "B2_always_care",
          "B3_router_top1", "B4_router_g17", "B5_router_g17_rag"]
 METRICS = ("rtc_profile", "vmatch_profile")
 

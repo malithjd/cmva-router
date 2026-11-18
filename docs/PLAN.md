@@ -37,6 +37,7 @@
 | P3 Baselines | ✅ done | Generator Ministral-3-8B (D-032). Test: A1 leads on value match (0.422; A2 −0.051 [−0.062, −0.039] at 1/6 of the calls); rᵀc flat (0.863–0.877); gate passed (D-033) |
 | P4 Router pipeline | ✅ done | G12 → prompt v2 (D-037), G11 → TF-IDF (D-038). Test, two runs: no single call matches A1 on value match (A3 −0.018 [−0.029, −0.008]); router top-1 beats always-care (+0.011 [+0.002, +0.020]); G17 worse than top-1 on multi-value questions (−0.016 [−0.029, −0.002]) (D-039) |
 | P5 G3 Gen-Z (stretch) | ⛔ attempted, dropped | Generated paraphrases failed the meaning gate twice (32/50, then 43/50; needs 45). No robustness numbers (D-041 to D-043) |
+| P7 Beat the paper's ROUGE (added) | ✅ done | Value-conditioned LoRA generator, 1 call: test ROUGE-L 0.223 [0.215, 0.232] vs CMVA-GS 0.165 (+35%); all four metrics above the paper in both runs (D-051) |
 | P6 Write-up | ⬜ | Report, slides, README results |
 
 ## 4. Repo map

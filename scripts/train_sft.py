@@ -40,7 +40,9 @@ def main(argv=None):
     ap.add_argument("--configs", default=SFT_CONFIGS)
     ap.add_argument("--split", default="dev", choices=["dev", "test"])
     ap.add_argument("--limit", type=int, default=None)
-    ap.add_argument("--adapter", default=None, help="skip training: merge/generate from this saved adapter")
+    ap.add_argument("--adapter", default=None, help="skip training: merge/generate from this saved adapter (directory or .zip)")
+    ap.add_argument("--repeats", type=int, default=1, help="generate this many times from one merged model: NAME_a, NAME_b, ...")
+    ap.add_argument("--latency", type=int, default=0, help="per-item latency on the first N items (generator.latency_sample)")
     ap.add_argument("--backend", default="vllm", choices=["vllm", "mock"])
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     args = ap.parse_args(argv)
@@ -54,6 +56,11 @@ def main(argv=None):
     tok = load_tokenizer(sc["base_model"])
 
     adapter = Path(args.adapter) if args.adapter else out / "adapter"
+    if adapter.suffix == ".zip":                     # uploaded to the VM as one file
+        import zipfile
+        target = adapter.with_suffix("")
+        zipfile.ZipFile(adapter).extractall(target)
+        adapter = target if (target / "adapter_config.json").exists() else next(target.rglob("adapter_config.json")).parent
     if not args.adapter:
         from peft import LoraConfig, get_peft_model
         ps = PromptSet.from_config(cfg, sc["prompt_version"])
@@ -111,16 +118,19 @@ def main(argv=None):
             torch.cuda.empty_cache()
         if args.generate:
             srv = sc["serve"]
-            cmd = [sys.executable, str(Path(__file__).with_name("generate.py")), "--name", args.generate, "--split", args.split,
-                   "--backend", args.backend, "--model", str(merged), "--configs", args.configs, "--prompt-version", sc["prompt_version"],
-                   *(["--limit", str(args.limit)] if args.limit else []), "--set", *args.set, "generator.latency_sample=0",
-                   f"generator.vllm.tokenizer_mode={srv['tokenizer_mode']}", f"generator.vllm.config_format={srv['config_format']}",
-                   f"generator.vllm.load_format={srv['load_format']}"]
-            log.info("$ " + " ".join(cmd))
-            r = subprocess.run(cmd)
-            if r.returncode != 0:      # keep the job alive so the trained adapter is still collected
-                (out / "generation_failed.txt").write_text(f"exit code {r.returncode}\n{' '.join(cmd)}\n")
-                log.error(f"generation failed (exit {r.returncode}); the adapter is in {adapter}. Rerun with --adapter.")
+            names = [args.generate] if args.repeats == 1 else [f"{args.generate}_{chr(97 + k)}" for k in range(args.repeats)]
+            for name in names:          # repeats: generation is not deterministic (D-037)
+                cmd = [sys.executable, str(Path(__file__).with_name("generate.py")), "--name", name, "--split", args.split,
+                       "--backend", args.backend, "--model", str(merged), "--configs", args.configs, "--prompt-version", sc["prompt_version"],
+                       *(["--limit", str(args.limit)] if args.limit else []), "--set", *args.set, f"generator.latency_sample={args.latency}",
+                       f"generator.vllm.tokenizer_mode={srv['tokenizer_mode']}", f"generator.vllm.config_format={srv['config_format']}",
+                       f"generator.vllm.load_format={srv['load_format']}"]
+                log.info("$ " + " ".join(cmd))
+                r = subprocess.run(cmd)
+                if r.returncode != 0:      # keep the job alive so the trained adapter is still collected
+                    (out / "generation_failed.txt").write_text(f"exit code {r.returncode}\n{' '.join(cmd)}\n")
+                    log.error(f"generation failed (exit {r.returncode}); the adapter is in {adapter}. Rerun with --adapter.")
+                    break
 
 
 if __name__ == "__main__":

@@ -172,3 +172,11 @@ def test_sft_train_merge_and_generate(env, tiny_causal_dir):
     assert set(gen["config"]) == {"B0_no_values", "B4_router_g17"} and set(gen["prompt_version"]) == {"sft"}
     b0 = gen[gen.config == "B0_no_values"]
     assert (b0["routed_values"].str.len() == 0).all() and b0["response"].str.startswith("[Answer the question.]").all()
+
+    import shutil
+    zipped = shutil.make_archive(str(env["root"] / "adapter"), "zip", env["root"] / "artifacts" / "sft" / "adapter")
+    train_sft.main(["--adapter", zipped, "--generate", "sft_rep", "--repeats", "2", "--latency", "2", "--backend", "mock",
+                    "--split", "test", "--configs", "B4_router_g17", "--set", *common])
+    for run in ("a", "b"):
+        g = pd.read_json(env["root"] / "artifacts" / "runs" / f"sft_rep_{run}.jsonl", lines=True)
+        assert len(g) and g["latency_s"].notna().sum() == 2

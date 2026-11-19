@@ -313,9 +313,9 @@ Test, single reference, stemming on, run a (D-051; `reports/test_sft2_a_vs_paper
 | Echo the question (no model) | 0 | 0.181 | 0.038 | 0.147 | 0.147 | | | |
 | Nearest train question's revision (no model) | 0 | 0.122 | 0.017 | 0.108 | 0.108 | | | |
 | Another human revision of the question (n = 1,394) | — | 0.173 | 0.038 | 0.153 | 0.153 | | | |
-| Human reference (written for this profile) | — | — | — | — | — | 0.349 | 0.757 | |
+| Human reference (written for this profile) | — | — | — | — | — | 0.349 | 0.750 | |
 
-Margins of A3 over CMVA-GS: ROUGE-1 +11%, ROUGE-2 +54%, ROUGE-L +35%, ROUGE-Lsum +34% (D-051). The comparison with the paper is not a paired test, because the paper has no per-item scores; the pre-registered criterion is that our 95% CI lower bound lies above the paper's value. TODO(MJ): the human reference's test rᵀc (0.757) is quoted in D-051 and `docs/RESULTS.md` but is not in any `reports/` file (D-047 gives the same 0.757 for dev); confirm the test value.
+Margins of A3 over CMVA-GS: ROUGE-1 +11%, ROUGE-2 +54%, ROUGE-L +35%, ROUGE-Lsum +34% (D-051). The comparison with the paper is not a paired test, because the paper has no per-item scores; the pre-registered criterion is that our 95% CI lower bound lies above the paper's value. The human reference's test rᵀc is 0.750, and A3 − reference is +0.004 [−0.005, +0.014], no detectable difference (D-052; `reports/p7_audit.md`).
 
 **Pre-registered bar, headline A3** (D-044, D-048, D-051; `reports/test_sft2_{a,b}_vs_paper.md`):
 
@@ -352,7 +352,7 @@ Two comparisons separate the two ingredients of P7, fine-tuning and value tags:
 | Same base model, same A3 routing: prompted → fine-tuned | 0.101 → 0.223 [0.215, 0.232] | 24.2 → 9.7 | `reports/p4_results_a.md`, `reports/p7_results_a.md` |
 | Fine-tuned, with tags (A3) vs without (B0) | 0.223 vs 0.224 | 9.7 vs 10.0 | `reports/test_sft2_a.md` |
 
-The first step is large: the prompt-based A3 scores below even echoing the question (0.147), and the fine-tuned A3's CI lower bound is more than twice its value. No paired test was run between the P4 and P7 runs (different generators, different jobs), but the intervals are nowhere near each other. The second step is nil. The only paired ROUGE tests in the P7 reports are multi-reference ROUGE-L against B1 (all five tags): B0 − B1 +0.006 [+0.001, +0.011], and A3 − B1 +0.002 [−0.003, +0.007], no detectable difference (`reports/test_sft2_a.md`). Removing the tags, if anything, helps ROUGE slightly; profile tags do not help it.
+The first step is large: the prompt-based A3 scores below even echoing the question (0.147), and the fine-tuned A3's CI lower bound is more than twice its value. No paired test was run between the P4 and P7 runs (different generators, different jobs), but the intervals are nowhere near each other. The second step is nil. The only paired ROUGE tests in the P7 reports are multi-reference ROUGE-L against B1 (all five tags): B0 − B1 +0.006 [+0.001, +0.011], and A3 − B1 +0.002 [−0.003, +0.007], no detectable difference (`reports/test_sft2_a.md`). Removing the tags, if anything, helps ROUGE slightly; profile tags do not help it. The direct paired test, added in the audit, agrees: B0 − A3 single-reference ROUGE-L is 0.000 [−0.004, +0.004] in both runs (D-052; `reports/p7_audit.md`).
 
 The fine-tuned model learned MIC's answer style: short, first person, reusing the question's words (D-044; D-051, point 3). It scores above another human revision of the same question (0.153). This is the "average revision" effect: a model trained on all the revisions writes the most typical one, which overlaps more with any single reference than another individual human does (D-044). It is also a warning about ROUGE: above human agreement, a higher ROUGE means "more typical", not "more aligned".
 
@@ -364,7 +364,7 @@ The fine-tuned model learned MIC's answer style: short, first person, reusing th
 |---|---|---|---|---|
 | Prompt-based A1 aggregator | 0.436 | 0.880 | 23.7 | D-039; `reports/p4_results_a.md` |
 | Prompt-based A3 | 0.418 | 0.880 | 24.2 | D-039; `reports/p4_results_a.md` |
-| Human reference | 0.349 | 0.757 | — | D-051 |
+| Human reference | 0.349 | 0.750 | — | D-051, D-052 |
 | **Fine-tuned A3** | **0.315** | **0.754** | 9.7 | D-051 |
 | Fine-tuned B0 (no tags) | 0.259 | 0.752 | 10.0 | `reports/p7_results_a.md` |
 
@@ -405,6 +405,7 @@ G17 was meant to help where questions involve several values (48.5% of the test 
 | B4 − B2 (router G17 vs always care) | +0.000 [−0.010, +0.011] | −0.003 [−0.014, +0.008] |
 | A3 − A2, single-value questions | +0.004 [−0.003, +0.011] | +0.002 [−0.003, +0.007] |
 | A3 − A2, multi-value questions | +0.006 [−0.002, +0.014] | +0.000 [−0.007, +0.007] |
+| A3 − A2, all questions (D-052) | run a +0.005 [−0.000, +0.010]; run b +0.008 [+0.003, +0.014] (flips) | +0.001 [−0.003, +0.005] (both runs) |
 
 (D-039, D-051; `reports/p4_results_a.md`, `reports/p7_results_a.md`, `reports/p7_robustness.md`.) With the prompt-based generator, top-1 routing beats always-care in both runs: small (about one fifth of what the oracle profile buys; D-039) but real. With the fine-tuned generator that edge is gone. Once the profile is known, adding the router changes nothing with either generator (A3 ≈ A2). The router is therefore the cheap part that makes Setting B possible (B4 alone beats CMVA-GS on ROUGE), not the part that drives alignment.
 

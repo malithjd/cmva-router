@@ -77,7 +77,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (Malith) |
 | D-049 | P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard | P7 | Accepted |
 | D-050 | Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM | Infra | Accepted |
-| D-051 | P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs | P7 | Accepted |
+| D-051 | P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs | P7 | Accepted (figures corrected in D-052) |
+| D-052 | Write-up audit: two figures corrected, three labels fixed, one claim now tested | P6 | Accepted |
 
 ---
 
@@ -917,6 +918,23 @@ Every main decision and every change to the pipeline or approach is recorded her
   6. **Efficiency:** 0.18 s median latency and 12 completion tokens per answer, vs 0.67 s and 198 tokens for the prompt-based aggregator.
 - **Comparability caveats (in the write-up):** the paper's row-level split leaks questions between train and test (D-005), ours does not; the paper does not state its reference text or ROUGE settings (unstemmed ROUGE-L for A3 is 0.216, still +31%); paper values are read off a bar chart (±0.003). One training seed; the CIs cover question sampling, the two runs cover generation noise.
 - **Code:** `scripts/train_sft.py`, `scripts/paper_compare.py`, `scripts/results_table.py`, `scripts/robustness.py`, `scripts/plot_paper_compare.py`.
+
+## D-052 · Write-up audit: two figures corrected, three labels fixed, one claim now tested (follow-up to D-051, D-039)
+- **Date:** 2026-11-18 · **Phase:** P6 · **Status:** Accepted. Supersedes the figures named below; D-039 and D-051 stay as written.
+- **Context:** The P6 write-up traced every number to a report. Five figures in D-051, D-039's summary in `docs/RESULTS.md`, and the README could not be traced. `scripts/p7_audit.py` recomputes them from the stored per-item scores (and, for the reference, the saved reward model; the scorer reproduces the stored A3 rᵀc exactly), with the usual paired bootstrap (2,000 resamples, seed 42).
+- **Evidence (test; `reports/p7_audit.md`):**
+
+  | Figure | Was | Recomputed, paired 95% CI | Conclusion |
+  |---|---|---|---|
+  | Human reference rᵀc (profile) | 0.757 (the dev value of D-047, carried over) | **0.750**; A3 − reference +0.004 [−0.005, +0.014] (run b +0.003 [−0.007, +0.012]) | unchanged: A3 is at the human level |
+  | P7 A3 − A2 value match | +0.002 [−0.003, +0.007], labelled overall (it is the single-value row) | all questions: +0.001 [−0.003, +0.005] in both runs | unchanged: no detectable difference |
+  | P4 A3 − A2 value match (RESULTS) | +0.004 [−0.003, +0.011], labelled overall (single-value row) | all questions: run a +0.005 [−0.000, +0.010], run b +0.008 [+0.003, +0.014] | flips between runs: no robust difference |
+  | P4 B5 − B4 value match (RESULTS) | +0.005, a difference of point estimates | +0.005 [−0.004, +0.015] (run b +0.002 [−0.007, +0.011]) | unchanged: no detectable difference |
+  | B0 (no tags) − A3, single-reference ROUGE (D-051 point 3) | "scores the same", not tested | ROUGE-L 0.000 [−0.004, +0.004] in both runs; R-1, R-2, R-Lsum also no detectable difference | now tested: the tags do not move ROUGE |
+
+  Label: in `reports/test_sft2_{a,b}_vs_paper.md` and D-051, the "another human revision" row carries the **human reference's** value match (0.349); `scripts/paper_compare.py` writes it into that row. `docs/RESULTS.md` and the report now show it in its own row.
+- **What it means:** No conclusion changes. The headline result, both guards and the trade-off stand; the reference's rᵀc is 0.750, not 0.757, and A3 is within noise of it.
+- **Code:** `scripts/p7_audit.py`.
 
 ---
 

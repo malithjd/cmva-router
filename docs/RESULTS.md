@@ -154,8 +154,8 @@ The required table of `docs/EVAL.md` §G. Run a of two identical test runs (`rep
 | A3 − A1 (best single call vs aggregation) | −0.018 [−0.029, −0.008] | does not match A1 (D-034); matches on rᵀc, as does B1 with no router |
 | B3 − B2 (router top-1 vs always care) | +0.011 [+0.002, +0.020] | the router beats the care-only control |
 | B4 − B3 on multi-value questions (G17 vs top-1) | −0.016 [−0.029, −0.002] | G17 hurts where it was expected to help |
-| A3 − A2 (router added to the profile) | +0.004 [−0.003, +0.011] | no detectable difference |
-| B5 − B4 (G11 examples) | +0.005 (single and multi n.s.) | style changes (ROUGE ↑), values don't |
+| A3 − A2 (router added to the profile), all questions | run a +0.005 [−0.000, +0.010]; run b +0.008 [+0.003, +0.014] | flips between runs: no robust difference (D-052) |
+| B5 − B4 (G11 examples), all questions | +0.005 [−0.004, +0.015] (run b +0.002 [−0.007, +0.011]) | no detectable difference: style changes (ROUGE ↑), values don't (D-052) |
 
 Efficiency: A1 = 6 calls, 5.9× the completion tokens and 2.3× the median latency of a single call. Router forward pass: 46 ms per question on a laptop CPU (measured separately).
 
@@ -180,6 +180,7 @@ Reports: `reports/p5_paraphrase.md` (v2). Finding for the limitations: LLM style
 | **Ours A3: router + profile** | 1 | **0.241** [0.232, 0.250] | **0.088** [0.081, 0.095] | **0.223** [0.215, 0.232] | **0.223** [0.215, 0.232] | 0.315 | 0.754 |
 | **Ours B4: router only, no profile** | 1 | **0.244** | **0.090** | **0.225** [0.217, 0.234] | **0.225** | 0.263 | 0.749 |
 | Echo the question (no model) | — | 0.181 | 0.038 | 0.147 | 0.147 | | |
-| Another human revision | — | 0.173 | 0.038 | 0.153 | 0.153 | 0.349 | 0.757 |
+| Another human revision | — | 0.173 | 0.038 | 0.153 | 0.153 | | |
+| Human reference (written for this profile; D-052) | — | — | — | — | — | 0.349 | 0.750 |
 
 Margin over CMVA-GS (A3): ROUGE-1 +11%, ROUGE-2 +54%, ROUGE-L +35%, ROUGE-Lsum +34%; every CI lower bound is above the paper's value, and run b gives the same verdicts (29/29 identical). Pre-registered bar (ROUGE-L ≥ 0.20, CI above the paper, beat the echo baseline, refusals ≤ 1%) met; value expression is at human-reference level (−0.034), below the prompt-based system's (fallback guard, D-048).

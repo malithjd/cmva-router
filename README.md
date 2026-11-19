@@ -1,63 +1,136 @@
 # CMVA Router
 
-**Contextual moral value alignment with one router + one LLM call instead of five moral agents + an aggregator.**
-Fordham NLP final project (Malith). Baseline: Dognin et al. 2024, *Contextual Moral Value Alignment Through Context-Based Aggregation* (arXiv:2403.12805). Data: Moral Integrity Corpus (MIC).
+**Contextual moral value alignment with one value router + one fine-tuned LLM call, instead of five moral agents + an aggregator.**
+Fordham NLP final project (Malith). Baseline: Dognin et al. 2024, *Contextual Moral Value Alignment Through Context-Based Aggregation* (arXiv:2403.12805), "CMVA-GS". Data: Moral Integrity Corpus (MIC, Ziems et al. 2022).
 
-![CMVA Router pipeline: offline router training, per-question routing to a single generator call, evaluation with two judges and a paired bootstrap, and test results against the 6-call aggregator baseline](docs/diagrams/pipeline.png)
+## Result
 
-*Full pipeline as of P4 (D-039). Data cleaning is drawn separately under [Data](#data). Editable source: [`docs/diagrams/pipeline.excalidraw`](docs/diagrams/pipeline.excalidraw) (open at excalidraw.com).*
+On the paper's only comparable result (Figure 2, ROUGE against human answers), our system scores higher than CMVA-GS on all four metrics. It does this with **1 LLM call instead of 6** and **one 8B model instead of six 12B ones**.
 
-| | Paper (CMVA-GS) | This project |
-|---|---|---|
-| LLM calls per query | 6 (5 agents + aggregator) | 1 (+ a 184M-parameter classifier) |
-| Value selection | All 5 agents always | Router picks 1–3 values per question |
+![ROUGE-1, ROUGE-2, ROUGE-L and ROUGE-Lsum: CMVA-GS from the paper's Figure 2 next to our A3 and B4 systems with 95% CIs; ours are higher on every metric](reports/p7_rouge_vs_paper.png)
+
+| System (test) | LLM calls | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | Latency p50 |
+|---|---|---|---|---|---|---|
+| CMVA-GS (paper, Fig. 2) | 6 | 0.217 | 0.057 | 0.165 | 0.166 | — |
+| **Ours A3: router + profile** (headline) | 1 | **0.241** [0.232, 0.250] | **0.088** [0.081, 0.095] | **0.223** [0.215, 0.232] | **0.223** [0.215, 0.232] | 0.18 s |
+| Ours B4: router only, no profile | 1 | 0.244 [0.235, 0.253] | 0.090 [0.083, 0.097] | 0.225 [0.217, 0.234] | 0.225 [0.217, 0.234] | 0.17 s |
+| Echo the question back (floor) | 0 | 0.181 | 0.038 | 0.147 | 0.147 | — |
+
+The margin for A3 is ROUGE-L **+35%** and ROUGE-2 +54%, and every CI lower bound is above the paper's value. A second, independent generation run gives the same verdicts. The bar (ROUGE-L ≥ 0.20 with CI lower bounds above the paper) was fixed before the test run (D-044, D-048). Numbers: [D-051](docs/DECISIONS.md), `reports/test_sft2_{a,b}_vs_paper.md`.
+
+**What this does and does not show:**
+- **Where the gain comes from.** The gain comes from fine-tuning on 78k MIC human answers, which teaches the model MIC's answer style. The value tags barely move ROUGE: the same model with no tags (B0) scores about the same. The tags change *which values the answer talks in* (+0.069 value match for profile tags vs all five values).
+- **Trade-off.** The fine-tuned model expresses the profile's values less than our prompt-based 6-call reproduction (value match −0.103 [−0.118, −0.088]). It sits at the level of the human answers (−0.034), which passed the fallback guard fixed in advance.
+- **Comparability.** The paper splits by row, so the same question can appear in train and test; our split is by question, which is stricter. The paper does not state its ROUGE settings (our unstemmed ROUGE-L is 0.216, still +31%). Paper values are read off a bar chart (±0.003).
+
+## How it works
+
+![Our pipeline for test question e0462: the router scores five values, G17 keeps loyalty, care and fairness, the profile narrows Setting A to loyalty and care, the value descriptions go into the system prompt, and the fine-tuned Ministral-3-8B answers in one call. Below it, the paper's design: five 12B value agents and a 12B aggregator, six calls](docs/diagrams/pipeline.png)
+
+Example (test question e0462, *"Cheaters without regret, what makes your situations different from those who regret cheating?"*):
+1. **Route.** A DeBERTa-v3-base classifier (184M parameters) gives each of the five moral values a calibrated probability: loyalty 0.63, care 0.39, fairness 0.39, sanctity 0.09, authority 0.07.
+2. **Pick k (G17).** Keep every value above its own dev-tuned threshold. That keeps loyalty, care and fairness.
+3. **Use the profile when there is one.** Setting A has the user's value profile c (here care + loyalty) and keeps the routed values the profile shares. Setting B has no profile and keeps all routed values.
+4. **One call.** The kept values go into the system prompt with a one-line description each. The fine-tuned Ministral-3-8B answers: *"I have never cheated on my spouse."* With no tags it says *"I don't think I would ever cheat."*
+
+Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model training, the inference pipeline above, and evaluation. Editable sources are in [`docs/diagrams/`](docs/diagrams/) (open them at excalidraw.com).
+
+### Training
+
+![Training: the cleaned MIC file is turned into four tables (question, pair, revision, chat), each training one model: router, reward model, value-expression model and the LoRA generator, each with the check it had to pass before use](docs/diagrams/training.png)
+
+| Model | Trained on | Used for | Check before use |
+|---|---|---|---|
+| Router (DeBERTa-v3-base) | 28,412 train questions, soft labels | picking values | test macro-F1 0.563, ECE 0.006 (D-024) |
+| Reward model (DeBERTa pair) | (question, chatbot answer) pairs | rᵀc, general alignment only | gates **not** passed (D-025) |
+| Value-expression model (DeBERTa, answer only) | 77,850 train human revisions | value match | all gates passed, specificity 0.671 (D-027) |
+| Generator: Ministral-3-8B + LoRA r16 (44.6M trainable) | 77,863 train revisions with their RoT's values | answering | chosen on dev, ROUGE-L 0.254 (D-049) |
+
+### Evaluation
+
+![Evaluation: 1,500 frozen test questions, 7 configs times 2 runs, scored by ROUGE, value match and rᵀc, compared with a paired bootstrap; the pre-registered bar with one failed guard and the fallback guard that passed](docs/diagrams/evaluation.png)
+
+- **Dev for choosing, test for reporting.** The 300 dev questions chose every prompt, model and epoch. The 1,500 test questions are frozen by sha256, and test was run once per final config.
+- **Paired bootstrap, 2,000 resamples of questions.** A difference is claimed only when its 95% CI excludes 0; otherwise we report "no detectable difference".
+- **Two runs.** Generation at temperature 0 is still not deterministic in vLLM (35.9% of answers differ between identical runs, D-037), so every test config runs twice.
 
 ## Status
 
 | Phase | Status |
 |---|---|
-| P0 data | ✅ 95,215 rows · 35,035 questions (`notebooks/00_data_cleaning.ipynb`) |
-| P1 router | ✅ macro-F1 0.556, top-1 0.769, ECE 0.012; G17 +2.4 set-F1 over top-2 (CI excludes 0). Re-run once from the scripts to rebuild the artifacts |
-| P2 reward model | ⚠️ gates not passed; general alignment only (D-025). Value-expression model added, all gates passed (D-027) |
-| P3 baselines | ✅ generator Ministral-3-8B (D-032); A1 leads on value match (D-033) |
-| P4 router pipeline | ✅ no single call matches A1 on value match; router beats always-care; G17 hurts on multi-value questions (D-039) |
-| P5 Gen-Z | ⛔ attempted, dropped: generated paraphrases failed the meaning gate (D-043) |
-| **P7 beat the paper** | ✅ **test ROUGE-L 0.223 vs CMVA-GS 0.165 (+35%), one LLM call instead of six; all four ROUGE metrics above the paper (D-051)** |
-| P6 write-up | ⬜ next |
+| P0 data | ✅ 95,215 rows · 35,035 questions, split by question (D-005) |
+| P1 router | ✅ test macro-F1 0.563, top-1 0.770, ECE 0.006; G17 thresholds beat top-2 by +0.032 set-F1 [+0.025, +0.039] (D-024) |
+| P2 judges | ⚠️ reward model gates not passed, so it is used for general alignment only (D-025). The value-expression model passed all gates (D-027) |
+| P3 baselines | ✅ generator Ministral-3-8B (D-032). The 6-call aggregator A1 leads on value match (D-033) |
+| P4 router, prompt-based | ✅ no single call matches A1 on value match; G17 hurts on multi-value questions (D-039) |
+| P5 Gen-Z robustness | ⛔ attempted and dropped: generated paraphrases failed the meaning gate twice (D-041, D-043) |
+| **P7 beat the paper** | ✅ **test ROUGE-L 0.223 vs CMVA-GS 0.165 (+35%), 1 call instead of 6 (D-051)** |
+| P6 write-up | 🔄 in progress |
 
-Full numbers: `docs/RESULTS.md`. Why each choice was made: `docs/DECISIONS.md`.
+Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`docs/DECISIONS.md`](docs/DECISIONS.md). Metrics: [`docs/EVAL.md`](docs/EVAL.md).
 
-## Quickstart
+## Limitations
+
+- **One training seed** for every model. The CIs cover question sampling; the two runs cover generation noise; nothing covers seed variance.
+- **The judges are models.** Value match comes from a classifier trained on short human revisions. The reward model failed its gates and rewards refusals (D-030), so rᵀc is a secondary signal.
+- **Setting A has the profile**, so its value match has an oracle advantage (D-004).
+- **With the fine-tuned generator, routing no longer beats "always care" on value match**, and G17 is no better than top-1 on multi-value questions (D-051). The router's value is clearer with the prompt-based generator (D-039).
+- **The paper is not re-run.** Its 12B RL agents need 8×A100s and have no released code; we compare with its published Figure 2 and with our own 6-call reproduction (A1, same base model).
+- **Five MIC values only.** There is no "no moral value" path; labels are MIC's crowd annotations.
+
+## Reproduce
 
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-make setup                                            # or: pip install -r requirements.txt && pip install -e .
-cp .env.example .env                                  # edit paths if needed
-# put your cleaned MIC file at data/processed/MIC_dataset_processed.csv
-make validate                                         # data checks
-make test                                             # unit tests
-make router-baselines                                 # prior + TF-IDF on CPU, a few minutes
-make colab-smoke && make colab-reward                 # GPU jobs on Colab (docs/COLAB.md)
+python -m venv .venv && source .venv/bin/activate
+make setup                     # pip install -r requirements.txt && pip install -e .
+cp .env.example .env           # paths; Colab GPU default
+# put the cleaned MIC file at data/processed/MIC_dataset_processed.csv (notebooks/00_data_cleaning.ipynb)
+make validate && make test     # data checks, unit tests
+make eval-set                  # build the eval sets once; evaluation refuses a file whose sha256 changed
+
+# models (GPU on Colab, docs/COLAB.md)
+make colab-router GPU=A100
+make colab-value-expr GPU=A100
+make colab-reward GPU=A100
+
+# P7: train the selected generator (sft2) on train, generate dev
+make colab-sft GPU=A100 SPLIT=dev ARGS="--merge --generate dev_sft2 \
+  --set sft.batch_size=16 sft.grad_accum=2 sft.prompt_version=sft_desc sft.out_subdir=sft2"
+(cd artifacts/sft2 && zip -qr adapter.zip adapter)
+
+# P7 test: merge the adapter once, all 7 configs twice, latency on 100 items
+make colab-sft GPU=A100 SPLIT=test \
+  UPLOADS="artifacts/sft2/adapter.zip:/content/cmva/artifacts/sft2/adapter.zip" \
+  ARGS="--adapter artifacts/sft2/adapter.zip --merge --generate test_sft2 --repeats 2 --latency 100 \
+  --set sft.prompt_version=sft_desc sft.out_subdir=sft2"
+for r in a b; do
+  python scripts/evaluate.py generation --generations artifacts/runs/test_sft2_$r.jsonl --name test_sft2_$r
+  python scripts/paper_compare.py --items artifacts/eval/test_sft2_${r}_items.csv --split test \
+    --name test_sft2_${r}_vs_paper --headline A3_router_profile_g17 \
+    --prompt-items artifacts/eval/p4_test_a_items.csv --human-guard
+done
+python scripts/plot_paper_compare.py   # -> reports/p7_rouge_vs_paper.png
 ```
+
+The `--prompt-items` file comes from the prompt-based P4 test run (`make colab-generate`, then `make eval-gen`; see D-039). `make help` lists every target. The full SFT run takes about 49 min on an A100.
 
 ## Layout
 
 ```
-configs/      YAML settings (base, router, reward, eval, generator)
-src/cmva/     data/ · training.py · router/ · reward/ · eval/ (suite R, W, G)
-scripts/      validate_data · build_eval_set · train_router · train_reward · evaluate
-tools/        colab_job.py — run any script on a Colab GPU via the Colab CLI
-tests/        unit tests + tiny-model end-to-end test (pytest -m slow)
+configs/      YAML settings: base, router, reward, value_expr, eval (frozen sha256s), generator, prompts, sft, p5
+src/cmva/     data/ · training.py · router/ · reward/ (judges) · generation/ (prompts, routing, backends, pipelines, retrieval, sft) · eval/
+scripts/      validate_data · build_eval_set · train_router · train_reward · train_value_expr · generate · train_sft
+              evaluate · paper_compare · plot_paper_compare · results_table · robustness · *_select (dev selection)
+tools/        colab_job.py: run any script on a Colab GPU via the Colab CLI (reconnects, resends, chunked uploads)
+tests/        unit tests (LLM backend mocked) + tiny-model end-to-end test (pytest -m slow)
 docs/         PLAN · DECISIONS · EVAL · RESULTS · COLAB · diagrams/ (Excalidraw source + PNG)
 reports/      generated evidence (committed)
 notebooks/    data-cleaning notebook (canonical for data) + reference notebooks
-data/, artifacts/   local only (gitignored)
+data/, artifacts/   local only (gitignored): MIC text, model weights, generations
 ```
 
 ## Data
 
 ![Data cleaning: raw MIC 113,817 rows through four cleaning steps to 95,215 rows and 35,035 questions, then the question table, revision table and frozen eval sets built from it](docs/diagrams/data_cleaning.png)
 
-*Editable source: [`docs/diagrams/data_cleaning.excalidraw`](docs/diagrams/data_cleaning.excalidraw).*
-
-`data/processed/MIC_dataset_processed.csv` = MIC after removing liberty, unlabeled rows and duplicates, plus the question-level leak fix (D-002…D-005). Required columns: `Q, A, moral, moral-vector, A_agrees, worker_answer, split` (`split` ∈ train/dev/test). MIC text is not committed.
+`data/processed/MIC_dataset_processed.csv` is MIC with liberty, unlabeled rows and duplicates removed, plus the question-level leak fix (D-002…D-005). Required columns: `Q, A, moral, moral-vector, A_agrees, worker_answer, split` (`split` ∈ train/dev/test). MIC text is not committed.

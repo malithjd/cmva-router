@@ -2,6 +2,8 @@
 
 **CMVA Router** · Fordham NLP final project · Malith · draft of 2026-11-18
 
+> **The version to submit is the ACL LaTeX paper in [`acl/`](acl/)** (`make report-zip` builds the Overleaf upload). This Markdown draft keeps the full evidence paths and is not updated further.
+
 > **How to read the numbers.** Every number is followed by the decision-log entry (`docs/DECISIONS.md`, "D-0xx") and/or the report file in `reports/` it comes from. Test numbers are from run a of two identical test runs unless marked; brackets are paired-bootstrap 95% confidence intervals (2,000 resamples of questions). A difference is claimed only when its interval excludes 0; otherwise the text says "no detectable difference".
 
 ## Abstract

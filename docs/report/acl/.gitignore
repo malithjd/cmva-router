@@ -1,0 +1,10 @@
+# LaTeX build output (compile on Overleaf or with `make report-pdf`)
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+main.pdf

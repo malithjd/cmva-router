@@ -19,7 +19,7 @@ On the paper's only comparable result (Figure 2, ROUGE against human answers), o
 The margin for A3 is ROUGE-L **+35%** and ROUGE-2 +54%, and every CI lower bound is above the paper's value. A second, independent generation run gives the same verdicts. The bar (ROUGE-L ≥ 0.20 with CI lower bounds above the paper) was fixed before the test run (D-044, D-048). Numbers: [D-051](docs/DECISIONS.md), `reports/test_sft2_{a,b}_vs_paper.md`.
 
 **What this does and does not show:**
-- **Where the gain comes from.** The gain comes from fine-tuning on 78k MIC human answers, which teaches the model MIC's answer style. The value tags barely move ROUGE: the same model with no tags (B0) scores about the same. The tags change *which values the answer talks in* (+0.069 value match for profile tags vs all five values).
+- **Where the gain comes from.** The gain comes from fine-tuning on 78k MIC human answers, which teaches the model MIC's answer style. The value tags do not move ROUGE: the same model with no tags (B0) scores the same (ROUGE-L B0 − A3 0.000 [−0.004, +0.004], D-052). The tags change *which values the answer talks in* (+0.069 value match for profile tags vs all five values).
 - **Trade-off.** The fine-tuned model expresses the profile's values less than our prompt-based 6-call reproduction (value match −0.103 [−0.118, −0.088]). It sits at the level of the human answers (−0.034), which passed the fallback guard fixed in advance.
 - **Comparability.** The paper splits by row, so the same question can appear in train and test; our split is by question, which is stricter. The paper does not state its ROUGE settings (our unstemmed ROUGE-L is 0.216, still +31%). Paper values are read off a bar chart (±0.003).
 
@@ -65,7 +65,7 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 | P4 router, prompt-based | ✅ no single call matches A1 on value match; G17 hurts on multi-value questions (D-039) |
 | P5 Gen-Z robustness | ⛔ attempted and dropped: generated paraphrases failed the meaning gate twice (D-041, D-043) |
 | **P7 beat the paper** | ✅ **test ROUGE-L 0.223 vs CMVA-GS 0.165 (+35%), 1 call instead of 6 (D-051)** |
-| P6 write-up | 🔄 in progress |
+| P6 write-up | ✅ drafted: [`docs/report/REPORT.md`](docs/report/REPORT.md), [`docs/report/SLIDES.md`](docs/report/SLIDES.md); MJ review, then tag |
 
 Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`docs/DECISIONS.md`](docs/DECISIONS.md). Metrics: [`docs/EVAL.md`](docs/EVAL.md).
 

@@ -3,7 +3,7 @@ PY ?= python
 # Colab GPU for the colab-* targets: make colab-router GPU=A100. Empty -> COLAB_GPU (shell or .env), else L4.
 GPU ?=
 GPU_FLAG = $(if $(GPU),--gpu $(GPU))
-.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr colab-generate colab-paraphrase colab-sft
+.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr colab-generate colab-paraphrase colab-sft report-zip report-pdf
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -80,3 +80,13 @@ colab-sft: ## P7: LoRA fine-tune the generator, merge, and generate on the VM
 		--upload artifacts/router/router_config.json:/content/cmva/artifacts/router/router_config.json \
 		$(foreach u,$(UPLOADS),--upload $(u)) \
 		scripts/train_sft.py -- --split $(or $(SPLIT),dev) $(ARGS)
+
+# P6 report (ACL LaTeX). Upload build/cmva_router_acl.zip to Overleaf: New Project -> Upload Project.
+report-zip: ## zip docs/report/acl (main.tex, style, bib, figures) for Overleaf -> build/cmva_router_acl.zip
+	mkdir -p build && rm -f build/cmva_router_acl.zip
+	cd docs/report/acl && zip -qr ../../../build/cmva_router_acl.zip main.tex references.bib acl.sty acl_natbib.bst figures README.md
+	@echo build/cmva_router_acl.zip
+
+report-pdf: ## compile the ACL report locally (needs pdflatex + bibtex) -> docs/report/acl/main.pdf
+	cd docs/report/acl && pdflatex -interaction=nonstopmode main >/dev/null && bibtex main >/dev/null && pdflatex -interaction=nonstopmode main >/dev/null && pdflatex -interaction=nonstopmode main >/dev/null
+	@echo docs/report/acl/main.pdf

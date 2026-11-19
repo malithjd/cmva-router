@@ -65,7 +65,7 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 | P4 router, prompt-based | ✅ no single call matches A1 on value match; G17 hurts on multi-value questions (D-039) |
 | P5 Gen-Z robustness | ⛔ attempted and dropped: generated paraphrases failed the meaning gate twice (D-041, D-043) |
 | **P7 beat the paper** | ✅ **test ROUGE-L 0.223 vs CMVA-GS 0.165 (+35%), 1 call instead of 6 (D-051)** |
-| P6 write-up | ✅ drafted: [`docs/report/REPORT.md`](docs/report/REPORT.md), [`docs/report/SLIDES.md`](docs/report/SLIDES.md); MJ review, then tag |
+| P6 write-up | ✅ drafted: ACL paper [`docs/report/acl/`](docs/report/acl/) (`make report-zip` → Overleaf), slides [`docs/report/SLIDES.md`](docs/report/SLIDES.md); MJ review, then tag |
 
 Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`docs/DECISIONS.md`](docs/DECISIONS.md). Metrics: [`docs/EVAL.md`](docs/EVAL.md).
 

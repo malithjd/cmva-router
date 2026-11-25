@@ -6,7 +6,7 @@ import pytest
 from conftest import VALUES
 
 from cmva.config import load_config
-from cmva.eval.steering import human_per_question, lexical_share, paired_diff, per_question, verdict
+from cmva.eval.steering import human_per_question, lexical_share, paired_diff, per_question, verdict, win_unnamed
 from cmva.generation.backends import MockBackend
 from cmva.generation.pipelines import run_config
 from cmva.generation.prompts import PromptSet
@@ -77,3 +77,10 @@ def test_paired_diff_and_verdict():
     assert verdict(d, {"estimate": 0.6, "ci_low": 0.58, "ci_high": 0.69}, hum) == "GO"
     assert verdict({"estimate": -0.02, "ci_low": -0.04, "ci_high": -0.01}, {"ci_high": 0.7}, hum) == "NO-GO"
     assert verdict(d, {"ci_high": 0.6}, {"estimate": 0.5, "ci_low": 0.45, "ci_high": 0.55}).startswith("INVALID")
+
+
+def test_win_unnamed_skips_answers_that_name_their_value():
+    perfect = _items(lambda q, t: [0.9 if v == t else 0.1 for v in VALUES], texts_fn=lambda q, t: f"answer {q} {t}")
+    assert np.isnan(win_unnamed(perfect, VALUES))          # every answer names its value: nothing left
+    plain = _items(lambda q, t: [0.9 if v == t else 0.1 for v in VALUES], texts_fn=lambda q, t: f"answer {q}")
+    assert win_unnamed(plain, VALUES) == 1.0

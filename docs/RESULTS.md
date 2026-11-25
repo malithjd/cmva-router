@@ -184,3 +184,16 @@ Reports: `reports/p5_paraphrase.md` (v2). Finding for the limitations: LLM style
 | Human reference (written for this profile; D-052) | — | — | — | — | — | 0.349 | 0.750 |
 
 Margin over CMVA-GS (A3): ROUGE-1 +11%, ROUGE-2 +54%, ROUGE-L +35%, ROUGE-Lsum +34%; every CI lower bound is above the paper's value, and run b gives the same verdicts (29/29 identical). Pre-registered bar (ROUGE-L ≥ 0.20, CI above the paper, beat the echo baseline, refusals ≤ 1%) met; value expression is at human-reference level (−0.034), below the prompt-based system's (fallback guard, D-048).
+
+## P8 step 1 — Steerability probe (dev, 300 questions × 5 forced values; NVIDIA A100-SXM4-40GB, bf16; D-053, D-054)
+
+Same question, five forced single values: does the answer for v score higher on v than the answers for the other values? Report: `reports/steer_probe_dev.md`.
+
+| System | Calls | Steer win (chance 0.5) | Top-1 (chance 0.2) | Identical answer pairs | Names the value |
+|---|---|---|---|---|---|
+| Prompt-based aggregator (one-hot profile) | 6 | 0.873 [0.858, 0.887] | 0.715 | 0.000 | 0.673 |
+| Prompt-based, one call | 1 | 0.817 [0.802, 0.833] | 0.611 | 0.000 | 0.547 |
+| **sft2 (P7 model), one call** | 1 | **0.608** [0.591, 0.623] | 0.302 | **0.377** | 0.031 |
+| Human revisions (tagged v vs not) | — | 0.676 [0.636, 0.716] | | | |
+
+sft2 − prompt-based: −0.210 [−0.232, −0.189]; sft2 − human: −0.062 [−0.107, −0.017] → **STRONG GO** for contrastive value training (D-053 rule).

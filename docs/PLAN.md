@@ -38,6 +38,7 @@
 | P4 Router pipeline | ✅ done | G12 → prompt v2 (D-037), G11 → TF-IDF (D-038). Test, two runs: no single call matches A1 on value match (A3 −0.018 [−0.029, −0.008]); router top-1 beats always-care (+0.011 [+0.002, +0.020]); G17 worse than top-1 on multi-value questions (−0.016 [−0.029, −0.002]) (D-039) |
 | P5 G3 Gen-Z (stretch) | ⛔ attempted, dropped | Generated paraphrases failed the meaning gate twice (32/50, then 43/50; needs 45). No robustness numbers (D-041 to D-043) |
 | P7 Beat the paper's ROUGE (added) | ✅ done | Value-conditioned LoRA generator, 1 call: test ROUGE-L 0.223 [0.215, 0.232] vs CMVA-GS 0.165 (+35%); all four metrics above the paper in both runs (D-051) |
+| P8 Steerability (new direction) | 🔄 step 1 done | Profile-swap probe on dev: sft2 steer win 0.608 vs prompt-based 0.817 (−0.210 [−0.232, −0.189]) and below humans (0.676) → STRONG GO (D-054). Next: D-055 DPO protocol on MIC counterfactual revisions |
 | P6 Write-up | 🔄 drafted | README results and the four diagrams done; report as an ACL LaTeX paper (`docs/report/acl/`, `make report-zip` for Overleaf) and slide outline (`docs/report/SLIDES.md`) drafted 2026-11-18. Next: MJ review (author e-mail, length), then tag the release |
 
 ## 4. Repo map

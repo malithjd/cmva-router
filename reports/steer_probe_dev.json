@@ -1,0 +1,168 @@
+{
+  "name": "steer_probe_dev",
+  "generated": "2026-11-24 21:30",
+  "meta": {
+    "split": "dev",
+    "items": 300,
+    "judge": "value_expr_answer",
+    "n_bootstrap": 2000
+  },
+  "sections": {
+    "Verdict (rule fixed in D-053)": {
+      "verdict": "STRONG GO",
+      "sft_minus_prompt_win": {
+        "n": 300,
+        "estimate": -0.2096666666666667,
+        "ci_low": -0.23183749999999995,
+        "ci_high": -0.18932916666666666,
+        "share_resamples_le_0": 1.0,
+        "excludes_0": true
+      },
+      "human_win": {
+        "estimate": 0.6763123359580052,
+        "ci_low": 0.6356266404199477,
+        "ci_high": 0.7158866469816272,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      }
+    },
+    "Steerability per system (dev)": [
+      {
+        "system": "prompt:A1F",
+        "questions": 300,
+        "win (chance 0.5)": "0.873 [0.858, 0.887]",
+        "gap": "0.244 [0.227, 0.260]",
+        "top1 (chance 0.2)": 0.7153333333333333,
+        "identical answer pairs": 0.0003333333333333334,
+        "mean pairwise ROUGE-L": 0.27842628369524786,
+        "names the value": 0.6726666666666666,
+        "words": 22.552,
+        "refusals": 0.0006666666666666666
+      },
+      {
+        "system": "prompt:F",
+        "questions": 300,
+        "win (chance 0.5)": "0.817 [0.802, 0.833]",
+        "gap": "0.187 [0.173, 0.201]",
+        "top1 (chance 0.2)": 0.6106666666666666,
+        "identical answer pairs": 0.0003333333333333334,
+        "mean pairwise ROUGE-L": 0.2672552190781686,
+        "names the value": 0.5466666666666666,
+        "words": 23.322666666666667,
+        "refusals": 0.0013333333333333333
+      },
+      {
+        "system": "sft2:F",
+        "questions": 300,
+        "win (chance 0.5)": "0.608 [0.591, 0.623]",
+        "gap": "0.061 [0.051, 0.072]",
+        "top1 (chance 0.2)": 0.302,
+        "identical answer pairs": 0.377,
+        "mean pairwise ROUGE-L": 0.7353266555201959,
+        "names the value": 0.03133333333333333,
+        "words": 9.597333333333333,
+        "refusals": 0.0026666666666666666
+      },
+      {
+        "system": "human revisions (tagged v vs not)",
+        "questions": 254,
+        "win (chance 0.5)": "0.676 [0.636, 0.716]",
+        "gap": null,
+        "top1 (chance 0.2)": null,
+        "identical answer pairs": null,
+        "mean pairwise ROUGE-L": null,
+        "names the value": null,
+        "words": null,
+        "refusals": null
+      }
+    ],
+    "Win rate per forced value": [
+      {
+        "system": "prompt:A1F",
+        "care": 0.8391666666666666,
+        "fairness": 0.9254166666666667,
+        "loyalty": 0.9208333333333333,
+        "authority": 0.8995833333333333,
+        "sanctity": 0.7775
+      },
+      {
+        "system": "prompt:F",
+        "care": 0.8254166666666667,
+        "fairness": 0.7691666666666667,
+        "loyalty": 0.8566666666666667,
+        "authority": 0.8891666666666667,
+        "sanctity": 0.7454166666666666
+      },
+      {
+        "system": "sft2:F",
+        "care": 0.5879166666666666,
+        "fairness": 0.69375,
+        "loyalty": 0.58125,
+        "authority": 0.58125,
+        "sanctity": 0.5933333333333334
+      }
+    ],
+    "Paired comparisons (bootstrap over questions)": [
+      {
+        "comparison": "sft2:F - prompt:F",
+        "metric": "win",
+        "n": 300,
+        "estimate": -0.2096666666666667,
+        "ci_low": -0.23183749999999995,
+        "ci_high": -0.18932916666666666,
+        "share_resamples_le_0": 1.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "prompt:A1F - prompt:F",
+        "metric": "win",
+        "n": 300,
+        "estimate": 0.05533333333333334,
+        "ci_low": 0.03950000000000001,
+        "ci_high": 0.07133333333333333,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "prompt:A1F - sft2:F",
+        "metric": "win",
+        "n": 300,
+        "estimate": 0.265,
+        "ci_low": 0.24333333333333335,
+        "ci_high": 0.2865,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "prompt:A1F - human",
+        "metric": "win",
+        "n": 254,
+        "estimate": 0.1945538057742782,
+        "ci_low": 0.15386154855643044,
+        "ci_high": 0.23838910761154852,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "prompt:F - human",
+        "metric": "win",
+        "n": 254,
+        "estimate": 0.13648293963254593,
+        "ci_low": 0.09441765091863517,
+        "ci_high": 0.18166502624671912,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "sft2:F - human",
+        "metric": "win",
+        "n": 254,
+        "estimate": -0.061942257217847775,
+        "ci_low": -0.10680036089238844,
+        "ci_high": -0.016783956692913465,
+        "share_resamples_le_0": 0.995,
+        "excludes_0": true
+      }
+    ]
+  }
+}

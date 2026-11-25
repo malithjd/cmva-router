@@ -23,6 +23,16 @@ generator:
     B3_router_top1: {setting: B, calls: 1}
     B4_router_g17: {setting: B, calls: 1}
     B5_router_g17_rag: {setting: B, calls: 1}
+    F_care: {setting: S, calls: 1}            # D-053 steerability probe: forced single value
+    F_fairness: {setting: S, calls: 1}            # D-053 steerability probe: forced single value
+    F_loyalty: {setting: S, calls: 1}            # D-053 steerability probe: forced single value
+    F_authority: {setting: S, calls: 1}            # D-053 steerability probe: forced single value
+    F_sanctity: {setting: S, calls: 1}            # D-053 steerability probe: forced single value
+    A1F_care: {setting: S, calls: 6}          # D-053: aggregator, one-hot profile
+    A1F_fairness: {setting: S, calls: 6}          # D-053: aggregator, one-hot profile
+    A1F_loyalty: {setting: S, calls: 6}          # D-053: aggregator, one-hot profile
+    A1F_authority: {setting: S, calls: 6}          # D-053: aggregator, one-hot profile
+    A1F_sanctity: {setting: S, calls: 6}          # D-053: aggregator, one-hot profile
   rag:                      # G11 / B5: few-shot examples from the train split (src/cmva/generation/retrieval.py)
     method: tfidf           # tfidf | encoder; compared on dev (D-036)
     encoder_model: sentence-transformers/all-MiniLM-L6-v2

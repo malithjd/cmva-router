@@ -81,6 +81,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-052 | Write-up audit: two figures corrected, three labels fixed, one claim now tested | P6 | Accepted |
 | D-053 | P8 step 1: steerability probe (profile swap) on dev; go/no-go rule for contrastive value training fixed in advance | P8 | Accepted (protocol, before the run) |
 | D-054 | P8 step 1 result: STRONG GO. sft2 steers far less than prompting (win 0.608 vs 0.817) and less than humans | P8 | Accepted |
+| D-055 | P8 step 2: DPO on MIC counterfactual revisions from sft2; moral values are the success bar, ROUGE only a guard, no fallback | P8 | Accepted (protocol, before any run) |
 
 ---
 
@@ -989,6 +990,26 @@ Every main decision and every change to the pipeline or approach is recorded her
   4. Prompting over-steers relative to humans (+0.136, plus heavy value naming), consistent with the moralising seen in D-033/D-047. The target is human-like steering in MIC's style, not maximal steering.
 - **Next (P8 step 2):** DPO from sft2 on the train counterfactual pairs (chosen = the revision written for the profile, rejected = a revision of the same question written for a different value set); protocol, selection rule on dev and success bar to be written as D-055 before training.
 - **Code:** `scripts/steer_eval.py`, `src/cmva/eval/steering.py`.
+
+## D-055 · P8 step 2: DPO on MIC's counterfactual revisions; moral-value steering is the success bar, ROUGE only a guard, no fallback
+- **Date:** 2026-11-24 · **Phase:** P8 · **Status:** Accepted (protocol, selection rule and success bar written before any DPO run)
+- **Context:** D-054: sft2 largely ignores its value prompt (steer win 0.608, below the human revisions' 0.676; 38% of answer pairs for different values are identical). MJ (2026-11-24): P7 lost the assignment's goal by letting ROUGE define success and then relaxing the value guard (D-048). From here **moral values are the primary measure**, ROUGE is a style guard, and a failed bar is reported as a failure.
+- **Data:** train only. Two revisions of the same question that follow rules of thumb with **disjoint** value sets and different text: 28,538 such pairs over 14,265 train questions. At most 2 pairs per question, then 6,000 pairs sampled (seed 42); each pair is used in both directions (12,000 examples): prompt = `sft_desc` system prompt for the chosen revision's values + the question; chosen = that revision; rejected = the other one. The same answer is chosen under its own values and rejected under the other's, so only the value prompt separates them. 300 held-out dev pairs track DPO loss and preference accuracy.
+- **Training:** a fresh LoRA (r 16, same target modules as sft2) on the merged sft2 weights; the reference policy is sft2 (the same network with the new LoRA off). DPO, β 0.1, plus 0.2 × per-token NLL on the chosen answer (keeps MIC's style); LR 2e-5, 1 epoch, 8 pairs × 2 accumulation, 750 steps. **No tag dropout.** Adapters saved at 1/3, 2/3 and the end (ck0, ck1, ck2). Config `configs/dpo.yaml`. A smoke job (64 pairs, 20 dev questions) runs first; it is plumbing only and selects nothing.
+- **Selection on dev (300 questions), per checkpoint:** the D-053 probe (`F_<v>`) plus A2, A3, B4, B0. A checkpoint is eligible if **all** hold: A3 single-reference ROUGE-L ≥ 0.20; refusals ≤ 1%; share of probe answers that name their value outright ≤ 0.20 (human revisions 0.095, prompt-based 0.55: steering by keyword is not the goal). Among eligible checkpoints, the highest dev steer win. **If none is eligible, P8 step 2 is reported as failed; no fallback rule.**
+- **Success bar (test, 1,500 questions, selected checkpoint, two generation runs; conclusions must hold in both):**
+
+  | # | Criterion | Kind |
+  |---|---|---|
+  | 1 | Steer win: DPO − sft2 ≥ +0.05, CI excludes 0 | **required** (the method works) |
+  | 2 | Value match (profile), A3: DPO − sft2 > 0, CI excludes 0 | **required** (values follow the user's profile, not only forced values) |
+  | 3 | A3 ROUGE-L CI lower bound > CMVA-GS 0.165 | guard (style kept; the P7 comparison with the paper survives) |
+  | 4 | Probe answers naming their value ≤ 0.20; refusals ≤ 1% | guard |
+  | 5 | Steer win: DPO − human revisions on the same test questions, CI lower bound > 0 | **"human-level steering" is claimed only if this holds**; otherwise the gap to humans is reported |
+
+  Reported alongside: steer win restricted to answers that do not name their value (the D-054 lexical check, now pre-specified), B4 (router, no profile), B0 (no tags), prompt-based F and A1F from P4's generator for context.
+- **Cost:** smoke about 0.3 A100-h; full run about 1.5 A100-h (training about 1 h at about 4 forward-equivalents per pair, then 3 merges and dev generations); test about 0.5 h. Under the 3 h single-job limit.
+- **Code:** `src/cmva/generation/dpo.py`, `scripts/train_dpo.py`, `configs/dpo.yaml`, `Makefile` (`colab-dpo`), `tests/test_dpo.py`.
 
 ---
 

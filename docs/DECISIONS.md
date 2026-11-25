@@ -79,6 +79,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-050 | Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM | Infra | Accepted |
 | D-051 | P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs | P7 | Accepted (figures corrected in D-052) |
 | D-052 | Write-up audit: two figures corrected, three labels fixed, one claim now tested | P6 | Accepted |
+| D-053 | P8 step 1: steerability probe (profile swap) on dev; go/no-go rule for contrastive value training fixed in advance | P8 | Accepted (protocol, before the run) |
 
 ---
 
@@ -935,6 +936,29 @@ Every main decision and every change to the pipeline or approach is recorded her
   Label: in `reports/test_sft2_{a,b}_vs_paper.md` and D-051, the "another human revision" row carries the **human reference's** value match (0.349); `scripts/paper_compare.py` writes it into that row. `docs/RESULTS.md` and the report now show it in its own row.
 - **What it means:** No conclusion changes. The headline result, both guards and the trade-off stand; the reference's rᵀc is 0.750, not 0.757, and A3 is within noise of it.
 - **Code:** `scripts/p7_audit.py`.
+
+## D-053 · P8 step 1: steerability probe (profile swap) on dev; go/no-go rule fixed before the run
+- **Date:** 2026-11-24 · **Phase:** P8 (new direction, Malith) · **Status:** Accepted (protocol and rule written before any probe generation)
+- **Context:** P7 beats CMVA-GS on ROUGE, but the no-tags model B0 scores the same (D-052): the gain is MIC's style, and the value tags move value match by only +0.07. The proposed next direction (Malith, 2026-11-24) is **steerability**: one model whose answer to the *same* question changes with the profile, trained contrastively (DPO) on MIC's naturally occurring counterfactual revisions: 22,553 of 28,412 train questions have revisions written for rules of thumb with different value sets, 59,838 such pairs. That direction only makes sense if the current fine-tuned model steers *less* than prompting does. This probe decides it, cheaply, before any training.
+- **Probe (dev, 300 frozen questions; test untouched):** each question is answered 5 times, once per forced single value v.
+
+  | System | Configs | Calls / answer | Generator |
+  |---|---|---|---|
+  | prompt:F | `F_<v>`, prompt v2 (D-037) | 1 | Ministral-3-8B-Instruct-2512 (P4 generator) |
+  | prompt:A1F | `A1F_<v>`: the 6-call aggregator given the one-hot profile v | 6 | same |
+  | sft2:F | `F_<v>`, prompt `sft_desc` | 1 | sft2 (D-049), merged |
+
+  Scoring with the value-expression judge (D-027). **Primary metric: steer win rate** = share of the 20 (v, u ≠ v) comparisons per question in which the answer written for v scores higher on v than the answer written for u (chance 0.5; the question cancels out). Also reported: gap, top-1 (chance 0.2), identical answer pairs and pairwise ROUGE-L between the five answers (judge-free), share of answers that name the value outright (lexical guard), refusals. **Human reference:** the same statistic for human revisions of the same dev questions (a revision written for a rule tagged v vs one not tagged v; D-027's specificity, kept per question). Paired bootstrap over questions, 2,000 resamples, seed 42.
+- **Go/no-go rule (fixed now):**
+  1. **Validity:** the human reference's CI must exclude 0.5; otherwise the judge cannot measure steering here and the probe is INVALID.
+  2. **GO** (contrastive training has headroom): sft2:F − prompt:F win rate < 0 with the CI excluding 0 **and** the estimate ≤ −0.05.
+  3. **STRONG GO:** GO, and sft2:F's CI upper bound is below the human reference's estimate.
+  4. **NO-GO** otherwise: sft2 already steers about as well as prompting, so DPO has no clear premise; the plan moves to router-weighted value adapters (D2) or the evaluation critique (D5).
+  
+  prompt:A1F vs prompt:F (does aggregation steer more than one call?) is reported for D2 and decides nothing here. The two systems' definitions differ from the human reference (forced single value vs rules of thumb with overlapping value sets), so the reference is context, used only in rule 3.
+- **Already seen before writing this:** a dry run with the mock generator on 8 questions checked the plumbing; it computed the human reference on the 300 dev questions: **0.676 [0.636, 0.716]** (254 questions with tagged/untagged pairs). No model generation has been seen.
+- **Cost:** two A100 jobs, about 30 min each (prompt-based: 300 × 5 × (1 + 6) = 10,500 calls; sft2: upload and merge the adapter, 1,500 calls). Under 1 GPU-hour in total.
+- **Code:** `src/cmva/generation/routing.py` (`F_<v>`, `A1F_<v>`, `forced_value`), `src/cmva/generation/pipelines.py`, `src/cmva/eval/steering.py`, `scripts/steer_eval.py`, `tests/test_steering.py`.
 
 ---
 

@@ -9,7 +9,7 @@ import pandas as pd
 
 from cmva.generation.backends import Backend
 from cmva.generation.prompts import PromptSet, aggregator_messages, chat, compose_system_prompt, ranked
-from cmva.generation.routing import SETTING, routed_weights
+from cmva.generation.routing import SETTING, forced_value, routed_weights
 
 
 def _row(item, config: str, text: str, calls: list, routed: list[str], weights: dict, ps: PromptSet) -> dict:
@@ -31,7 +31,8 @@ def run_single_call(config: str, items: pd.DataFrame, backend: Backend, ps: Prom
     return [_row(r, config, o.text, [o], ranked(w), w, ps) for r, w, o in zip(rows, weights, outs)]
 
 
-def run_aggregator(items: pd.DataFrame, backend: Backend, ps: PromptSet, values: list[str]) -> list[dict]:
+def run_aggregator(items: pd.DataFrame, backend: Backend, ps: PromptSet, values: list[str],
+                   config: str = "A1_aggregator") -> list[dict]:
     """A1 (scaled-down paper baseline): five single-value agents answer, then an aggregator that knows the
     profile c writes the final answer. 6 calls per item."""
     rows = list(items.itertuples(index=False))
@@ -40,7 +41,7 @@ def run_aggregator(items: pd.DataFrame, backend: Backend, ps: PromptSet, values:
     profiles = [{v: float(getattr(r, f"c_{v}")) for v in values} for r in rows]
     finals = backend.generate([aggregator_messages(r.Q, prof, {v: d.text for v, d in zip(values, ds)}, ps)
                                for r, prof, ds in zip(rows, profiles, per_item)])
-    return [_row(r, "A1_aggregator", f.text, [*ds, f], ranked(prof), prof, ps)
+    return [_row(r, config, f.text, [*ds, f], ranked(prof), prof, ps)
             for r, prof, ds, f in zip(rows, profiles, per_item, finals)]
 
 
@@ -48,6 +49,10 @@ def run_config(config: str, items: pd.DataFrame, backend: Backend, ps: PromptSet
                k_max: int = 3, examples: dict | None = None) -> list[dict]:
     if config == "A1_aggregator":
         return run_aggregator(items, backend, ps, values)
+    if config.startswith("A1F_") and forced_value(config):      # D-053: aggregator given a one-hot profile
+        v = forced_value(config)
+        forced = items.assign(**{f"c_{u}": float(u == v) for u in values})
+        return run_aggregator(forced, backend, ps, values, config)
     if config != "B5_router_g17_rag":
         return run_single_call(config, items, backend, ps, values, thresholds, k_max)   # examples are B5's only
     if examples is None:

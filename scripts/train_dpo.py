@@ -4,6 +4,7 @@ and headline configs with vLLM on the VM.
 
   python scripts/train_dpo.py --generate dev_dpo                    # train, then dev generations per checkpoint
   python scripts/train_dpo.py --checkpoint artifacts/dpo/ck1.zip --split test --generate test_dpo --repeats 2
+  python scripts/train_dpo.py --checkpoint ck0=artifacts/dpo/ck0.zip ck1=... --generate dev_dpo   # -> dev_dpo_ck0, ...
   python scripts/train_dpo.py --set dpo.max_pairs=40 dpo.batch_size=2 dpo.log_every=1 --generate dpo_smoke --limit 10
 """
 
@@ -35,6 +36,15 @@ def unpack(path: Path) -> Path:
     return target if (target / "adapter_config.json").exists() else next(target.rglob("adapter_config.json")).parent
 
 
+def checkpoint_specs(specs: list[str]) -> dict:
+    """["TAG=PATH", ...] -> {TAG: adapter dir}; a single untagged PATH -> {None: dir} (run named by --generate)."""
+    if len(specs) == 1 and "=" not in specs[0]:
+        return {None: unpack(resolve(specs[0]))}
+    if any("=" not in s for s in specs):
+        raise SystemExit("--checkpoint: tag every adapter (TAG=PATH) when giving more than one")
+    return {t: unpack(resolve(p)) for t, p in (s.split("=", 1) for s in specs)}
+
+
 def merged_sft(base_model: str, sft_adapter: Path, dtype):
     from peft import PeftModel
     return PeftModel.from_pretrained(load_causal_lm(base_model, dtype), sft_adapter).merge_and_unload()
@@ -49,7 +59,8 @@ def free(device):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--generate", default=None, metavar="NAME", help="generate per checkpoint into runs/NAME_ck<k>.jsonl")
-    ap.add_argument("--checkpoint", default=None, help="skip training: generate from this DPO adapter (dir or .zip)")
+    ap.add_argument("--checkpoint", nargs="+", default=None, metavar="[TAG=]PATH",
+                    help="skip training: generate from these DPO adapters (dir or .zip); untagged = one run named NAME")
     ap.add_argument("--split", default="dev", choices=["dev", "test"])
     ap.add_argument("--configs", default=None)
     ap.add_argument("--limit", type=int, default=None)
@@ -68,7 +79,7 @@ def main(argv=None):
     sft_adapter = unpack(resolve(dc["sft_adapter"]))
 
     if args.checkpoint:
-        adapters = {"sel": unpack(resolve(args.checkpoint))}
+        adapters = checkpoint_specs(args.checkpoint)
     else:
         from peft import LoraConfig, get_peft_model
         ps = PromptSet.from_config(cfg, dc["prompt_version"])
@@ -121,7 +132,7 @@ def main(argv=None):
         copy_support_files(base_dir, merged)
         del m
         free(device)
-        stem = f"{args.generate}_{tag}" if not args.checkpoint else args.generate
+        stem = args.generate if tag is None else f"{args.generate}_{tag}"
         names = [stem] if args.repeats == 1 else [f"{stem}_{chr(97 + k)}" for k in range(args.repeats)]
         for name in names:
             cmd = [sys.executable, str(Path(__file__).with_name("generate.py")), "--name", name, "--split", args.split,

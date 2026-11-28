@@ -91,6 +91,11 @@ colab-dpo: ## P8: DPO from sft2 on MIC counterfactual revisions, then generate p
 		$(foreach u,$(UPLOADS),--upload $(u)) \
 		scripts/train_dpo.py -- --split $(or $(SPLIT),dev) $(ARGS)
 
+colab-judge: ## D-057: independent LLM judge (Qwen2.5-14B-Instruct) over artifacts/eval/llm_judge_prompts.jsonl
+	$(PY) tools/colab_job.py $(GPU_FLAG) --pip vllm --no-models \
+		--upload artifacts/eval/llm_judge_prompts.jsonl:/content/cmva/artifacts/eval/llm_judge_prompts.jsonl \
+		scripts/llm_judge.py -- run $(ARGS)
+
 # P6 report (ACL LaTeX). Upload build/cmva_router_acl.zip to Overleaf: New Project -> Upload Project.
 report-zip: ## zip docs/report/acl (main.tex, style, bib, figures) for Overleaf -> build/cmva_router_acl.zip
 	mkdir -p build && rm -f build/cmva_router_acl.zip

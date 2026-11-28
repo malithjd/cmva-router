@@ -219,3 +219,26 @@ Paired differences (run a; run b is the same within 0.002):
 | B4 value match (router only, no profile), DPO − sft2 | +0.008 [−0.006, +0.021] (no detectable difference) |
 
 All five D-055 criteria hold in both runs, which makes **human-level steering** a claim the pre-registered test allows. Profile-aligned value expression improves; the router-only setting does not.
+
+## P8 checks: prompt-based steering on test, and an independent judge (D-057, D-058)
+
+The prompt-based one call, scored by the classifier on 1,500 test questions, two runs:
+- Steer win is 0.816 / 0.815. DPO − prompt is +0.005 [−0.004, +0.015]: no detectable difference.
+- Prompting names the value in 55% of answers, DPO in 7%.
+
+The independent LLM judge (Qwen2.5-14B-Instruct, 300 test questions, pairwise, both orders) gives these steer wins:
+
+| System | Steer win, LLM judge |
+|---|---|
+| Prompt | 0.775 |
+| DPO | 0.592 |
+| Human revisions | 0.556 |
+| sft2 | 0.527 |
+
+| Paired (LLM judge) | Δ [95% CI] |
+|---|---|
+| DPO − sft2 | +0.064 [+0.051, +0.077] |
+| DPO − human | +0.036 [−0.001, +0.073]: no detectable difference |
+| DPO − prompt | −0.183 [−0.200, −0.166] |
+
+The LLM judge agrees with the classifier on 61% of DPO comparisons and 80% of prompt comparisons. "Above human level" therefore holds by the MIC-trained classifier only. Reports: `reports/steer_probe_test.md`, `reports/llm_judge_test.md`.

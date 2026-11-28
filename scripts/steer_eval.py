@@ -18,7 +18,7 @@ from cmva.data.eval_set import load_eval_set
 from cmva.data.load import REWARD_COLUMNS, load_rows
 from cmva.eval.generation import is_refusal, load_generations
 from cmva.eval.report import write_report
-from cmva.eval.steering import human_per_question, lexical_share, mean_ci, paired_diff, per_question, verdict
+from cmva.eval.steering import human_per_question, lexical_share, mean_ci, paired_diff, per_question, verdict, win_unnamed
 from cmva.generation.routing import forced_value
 from cmva.reward.scorer import ValueExpressionModel
 from cmva.utils import get_logger
@@ -34,12 +34,14 @@ def main(argv=None):
     ap.add_argument("--sft", default="sft2:F", help="system under test for the go/no-go rule")
     ap.add_argument("--prompt", default="prompt:F", help="prompt-based one-call system for the go/no-go rule")
     ap.add_argument("--name", default="steer_probe_dev")
+    ap.add_argument("--split", default="dev", choices=["dev", "test"])
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     args = ap.parse_args(argv)
     cfg, log = load_config("eval", "value_expr", overrides=args.set), get_logger()
     values, ec, seed = cfg["values"], cfg["eval"], cfg["seed"]
     nb = int(ec["n_bootstrap"])
-    ev = load_eval_set(cfg["paths"]["eval_set_dev"], values, ec["eval_set"].get("dev_sha256"))
+    ev = (load_eval_set(cfg["paths"]["eval_set_dev"], values, ec["eval_set"].get("dev_sha256")) if args.split == "dev"
+          else load_eval_set(cfg["paths"]["eval_set"], values, ec["eval_set"].get("sha256")))
     vpath = resolve(cfg["paths"]["artifacts"]) / f"{cfg['value_expr']['out_prefix']}_{cfg['value_expr']['input']}"
     judge = ValueExpressionModel.from_dir(vpath)
 
@@ -60,7 +62,7 @@ def main(argv=None):
 
     # Human counterfactual reference on the same dev questions (D-027 specificity, per question)
     rows = load_rows(cfg["paths"]["data_csv"], values, cfg["splits"], REWARD_COLUMNS)
-    rows = rows[(rows["split"] == "dev") & rows["Q"].isin(ev["Q"])].copy()
+    rows = rows[(rows["split"] == args.split) & rows["Q"].isin(ev["Q"])].copy()
     rows["answer"] = rows["worker_answer"].astype(str).str.strip()
     rows = rows[rows["answer"] != ""].drop_duplicates(["Q", "answer"])
     rows = rows.merge(ev[["eval_id", "Q"]], on="Q")
@@ -75,7 +77,7 @@ def main(argv=None):
         summary.append({"system": s, "questions": len(t), "win (chance 0.5)": ci_cell(mean_ci(t["win"], nb, seed)),
                         "gap": ci_cell(mean_ci(t["gap"], nb, seed)), "top1 (chance 0.2)": float(t["top1"].mean()),
                         "identical answer pairs": float(t["same"].mean()), "mean pairwise ROUGE-L": float(t["rougeL"].mean()),
-                        "names the value": lexical_share(g, values), "words": float(g["response"].str.split().str.len().mean()),
+                        "names the value": lexical_share(g, values), "win, unnamed answers": win_unnamed(g, values), "words": float(g["response"].str.split().str.len().mean()),
                         "refusals": float(g["response"].map(is_refusal).mean())})
     hum = mean_ci(human["win"], nb, seed)
     summary.append({"system": "human revisions (tagged v vs not)", "questions": len(human), "win (chance 0.5)": ci_cell(hum)})
@@ -97,10 +99,10 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     pd.concat(items_all).to_csv(out / f"{args.name}_items.csv", index=False)
     path = write_report(args.name, [("Verdict (rule fixed in D-053)", {"verdict": v, "sft_minus_prompt_win": sp, "human_win": hum}),
-                                    ("Steerability per system (dev)", pd.DataFrame(summary)),
+                                    (f"Steerability per system ({args.split})", pd.DataFrame(summary)),
                                     ("Win rate per forced value", per_value),
                                     ("Paired comparisons (bootstrap over questions)", comps)],
-                        cfg["paths"]["reports"], {"split": "dev", "items": len(ev), "judge": str(vpath.name), "n_bootstrap": nb})
+                        cfg["paths"]["reports"], {"split": args.split, "items": len(ev), "judge": str(vpath.name), "n_bootstrap": nb})
     log.info(f"report: {path}")
 
 

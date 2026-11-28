@@ -1,0 +1,93 @@
+{
+  "name": "test_steer_sft2_b_gen",
+  "generated": "2026-11-28 05:44",
+  "meta": {
+    "generator": "/content/sft_merged",
+    "split": "test",
+    "items": 1500,
+    "prompt_versions": "sft_desc",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "latency_sample": 0,
+    "runtime": "NVIDIA L4 | bfloat16"
+  },
+  "sections": {
+    "Generation summary": [
+      {
+        "prompt_version": "sft_desc",
+        "config": "F_care",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0013333333333333333,
+        "words_mean": 10.124666666666666,
+        "words_p95": 17.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 37.88922391599999,
+        "items_per_second": 39.589092754327304,
+        "completion_tokens_mean": 12.626
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "F_fairness",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.002,
+        "words_mean": 8.866666666666667,
+        "words_p95": 16.0,
+        "over_30_words": 0.0,
+        "thinking_markers": 0.0,
+        "batch_seconds": 38.14807531800011,
+        "items_per_second": 39.320463417776345,
+        "completion_tokens_mean": 11.371333333333334
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "F_loyalty",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0006666666666666666,
+        "words_mean": 9.604666666666667,
+        "words_p95": 16.0,
+        "over_30_words": 0.0006666666666666666,
+        "thinking_markers": 0.0,
+        "batch_seconds": 39.94076446300005,
+        "items_per_second": 37.5556156765491,
+        "completion_tokens_mean": 12.122
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "F_authority",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0006666666666666666,
+        "words_mean": 9.819333333333333,
+        "words_p95": 17.0,
+        "over_30_words": 0.0006666666666666666,
+        "thinking_markers": 0.0,
+        "batch_seconds": 38.45327449699994,
+        "items_per_second": 39.00838146090855,
+        "completion_tokens_mean": 12.504666666666667
+      },
+      {
+        "prompt_version": "sft_desc",
+        "config": "F_sanctity",
+        "items": 1500,
+        "calls_per_item": 1,
+        "empty": 0.0,
+        "refusal": 0.0006666666666666666,
+        "words_mean": 9.378666666666666,
+        "words_p95": 16.0,
+        "over_30_words": 0.0006666666666666666,
+        "thinking_markers": 0.0,
+        "batch_seconds": 45.460749692000036,
+        "items_per_second": 32.99549633832728,
+        "completion_tokens_mean": 12.114666666666666
+      }
+    ]
+  }
+}

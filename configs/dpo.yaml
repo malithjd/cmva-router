@@ -1,0 +1,21 @@
+# P8 — contrastive value training (DPO) on MIC counterfactual revisions, starting from sft2 (D-055).
+dpo:
+  sft_adapter: artifacts/sft2/adapter.zip   # the reference policy: sft2 (D-049), merged into the base before training
+  prompt_version: sft_desc                  # sft2's prompt format
+  out_subdir: dpo                           # artifacts/dpo/ck<k>/ (one LoRA adapter per checkpoint), history.csv
+  max_pairs_per_q: 2                        # unordered disjoint-value pairs per train question
+  max_pairs: 6000                           # unordered pairs in total; both directions -> 12,000 examples
+  dev_pairs: 300                            # held-out dev pairs (both directions) for the DPO loss / preference accuracy
+  beta: 0.1
+  nll_weight: 0.2                           # per-token NLL on the chosen answer: keeps MIC's style (RPO-style)
+  lr: 2.0e-5
+  epochs: 1
+  batch_size: 8                             # pairs per micro-batch (16 sequences + 16 reference passes)
+  grad_accum: 2
+  warmup: 0.05
+  grad_clip: 1.0
+  checkpoints: 3                            # adapters saved at 1/3, 2/3 and the end; each is generated on dev
+  log_every: 25
+  max_len: 192
+  lora: {r: 16, alpha: 32, dropout: 0.05}   # target modules: sft.lora.target_regex
+  gen_configs: F_care,F_fairness,F_loyalty,F_authority,F_sanctity,A2_profile_only,A3_router_profile_g17,B4_router_g17,B0_no_values

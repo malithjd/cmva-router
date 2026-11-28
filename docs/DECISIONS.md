@@ -1076,3 +1076,41 @@ Every main decision and every change to the pipeline or approach is recorded her
   - Tool: `tools/colab_job.py` (fail fast on a lost connection).
   - Generations, local only: `artifacts/runs/test_dpo_{a,b}.jsonl`, `test_steer_sft2_{a,b}.jsonl`.
   - Adapters, local only: `artifacts/dpo/ck{0,1,2}`.
+
+## D-057 · D2 (router-weighted value adapters) dropped; two checks of the D-056 claim fixed before any run
+- **Date:** 2026-11-28 · **Phase:** P8 · **Status:** Accepted (MJ chose this over running D2)
+- **Why D2 is dropped:**
+  - D2's case was "remove the 3-value cap so no profile value is lost". The D-056 test runs show this gains nothing measurable:
+    1. Only 21 of 1,500 test profiles (1.4%) have more than 3 values, so the cap (k_max = 3) can matter for at most those.
+    2. A3 does drop 426 of 2,207 profile values (19%), but through the router's thresholds, not the cap.
+    3. A2 keeps every profile value and uses no router. Its value match equals A3's under DPO: 0.462 vs 0.462, both runs; DPO − sft2 +0.148 vs +0.147.
+  - D2 also needs about 4 GPU-hours plus custom generation code: vLLM cannot mix five adapters with different weights per question. The expected gain does not justify that.
+  - Profile-only conditioning (A2-DPO, all profile values, nothing dropped) is reported next to A3 from now on.
+- **Check 1: prompt-based steering on test.**
+  - **Runs:** the D-053 probe (`F_<v>`, prompt v2, base Ministral-3-8B, one call) on the 1,500 test questions, two runs, NVIDIA A100 (G4 or L4 if refused).
+  - **Reported:**
+    - DPO − prompt steer win, paired by question, run a with run a and b with b.
+    - The share of answers that name their value.
+    - Steer win on answers that do not name their value.
+  - **Claims:**
+    - "DPO steers more than prompting" only if the CI lower bound > 0 in both runs.
+    - "Prompting steers more" only if the CI upper bound < 0 in both runs.
+    - Otherwise "no detectable difference".
+  - **Already fixed:** the D-056 verdict stands whatever this shows.
+- **Check 2: an independent judge.**
+  - **Judge model:** Qwen2.5-14B-Instruct (Apache-2.0, a different model family from the generator, never trained on our data), vLLM, greedy decoding.
+  - **Pairwise form of the steer win:** for question q, value v and another value u, the judge sees q, a definition of v, and the answers a_v and a_u. It is asked which answer expresses v more strongly and replies "A" or "B".
+  - **Both orders:** each comparison is asked with the answers in both orders. The score is 1 if both orders pick a_v, 0 if both pick a_u, and 0.5 if the orders disagree, the answers are identical, or the reply cannot be parsed. The share of unparsable replies is reported.
+  - **Value definitions:** standard Moral Foundations wording, not the generator's prompt text, so a judge cannot be swayed by copied phrasing.
+  - **Sample:** 300 test questions drawn with seed 42 from those that have all five answers in every system.
+  - **Systems:** DPO (run a), sft2 (run a), prompt (run a), and human revisions of the same questions. For the humans: a revision tagged v against one not tagged v, at most 2 pairs per (question, value).
+  - **Claims, bootstrap over the 300 questions:**
+    - "the independent judge confirms DPO > sft2" if the CI of DPO − sft2 excludes 0 and is positive.
+    - "human-level by both judges" only if DPO − human has CI lower bound > 0.
+  - **Agreement with the classifier judge:** share of comparisons where both judges pick the same answer (orders that disagree excluded), and the per-question correlation of win rates.
+- **Check 3 (prepared, not run by me): a blind sheet for MJ.**
+  - **Items:** 90 pairwise items from the same sample, 30 each from DPO, sft2 and prompt.
+  - **Each item:** question, value definition, answers A and B in random order. MJ picks A, B or tie, without knowing the system or which answer was written for the value.
+  - **Storage:** the key is kept separately; both files are in `artifacts/eval/` (MIC text, local only).
+  - **Use:** reported as a small human check, not a test. With n = 30 per system, a system's human win counts as above chance only if its CI lower bound > 0.5.
+- **Cost:** the prompt probe is about 0.3 A100-h for two short jobs. The judge job is about 0.5 A100-h (36k–48k one-token prompts plus a 30 GB model download).

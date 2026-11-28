@@ -1114,3 +1114,54 @@ Every main decision and every change to the pipeline or approach is recorded her
   - **Storage:** the key is kept separately; both files are in `artifacts/eval/` (MIC text, local only).
   - **Use:** reported as a small human check, not a test. With n = 30 per system, a system's human win counts as above chance only if its CI lower bound > 0.5.
 - **Cost:** the prompt probe is about 0.3 A100-h for two short jobs. The judge job is about 0.5 A100-h (36k–48k one-token prompts plus a 30 GB model download).
+
+## D-058 · D-057 checks: prompting steers as much as DPO by the classifier; the independent judge confirms DPO > SFT but finds DPO only human-level and below prompting (follow-up to D-056, D-057)
+- **Date:** 2026-11-28 · **Phase:** P8 · **Status:** Accepted (claims applied as fixed in D-057). This narrows the D-056 reading.
+- **Runs:**
+  - **Prompt probe on test:** two runs, NVIDIA L4 (A100 and G4 refused). Report: `reports/steer_probe_test.md`.
+  - **Judge:** Qwen2.5-14B-Instruct, NVIDIA A100, 32,330 prompts over 300 test questions. Report: `reports/llm_judge_test.md`.
+  - **Cost:** balance 184.75 → about 182 units.
+  - **Ignore one log line:** `steer_eval.py` printed "NO-GO". That is the D-053 sft2-vs-prompt rule, which does not apply here.
+- **Check 1, classifier judge, 1,500 test questions:**
+
+  | System | Steer win (runs a / b) | Names the value | Win, answers not naming the value | Words |
+  |---|---|---|---|---|
+  | DPO | 0.822 / 0.823 | 0.069 | 0.812 | 8.6 |
+  | Prompt, one call | 0.816 / 0.815 | 0.550 | 0.714 | 23.6 |
+  | sft2 | 0.612 | 0.030 | 0.609 | 9.6 |
+  | Human revisions | 0.677 [0.659, 0.695] | | | |
+
+  DPO − prompt is +0.005 [−0.004, +0.015] (run a) and +0.008 [−0.002, +0.017] (run b): **no detectable difference**.
+- **Check 2, independent LLM judge, 300 test questions, pairwise, both orders:**
+
+  | System | LLM-judge win (chance 0.5) | Classifier win, same comparisons | Orders agree | Agreement with classifier | Per-question correlation with classifier |
+  |---|---|---|---|---|---|
+  | Prompt | **0.775** [0.760, 0.790] | 0.814 | 0.80 | 0.80 | 0.64 |
+  | DPO | 0.592 [0.580, 0.603] | 0.823 | 0.72 | 0.61 | 0.21 |
+  | Human revisions | 0.556 [0.521, 0.591] | 0.670 | 0.75 | 0.55 | 0.14 |
+  | sft2 | 0.527 [0.519, 0.536] | 0.613 | 0.60 | 0.54 | 0.25 |
+
+  Unparsable replies: 0.4–1.4%.
+
+  | Paired (LLM judge) | Δ [95% CI] | D-057 claim |
+  |---|---|---|
+  | DPO − sft2 | **+0.064 [+0.051, +0.077]** | ✔ the independent judge confirms DPO > sft2 |
+  | DPO − human | +0.036 [−0.001, +0.073] | ✘ "human-level by both judges" not claimed; no detectable difference from humans |
+  | DPO − prompt | −0.183 [−0.200, −0.166] | prompting steers more by this judge |
+  | prompt − human | +0.223 [+0.183, +0.261] | |
+
+- **Post-hoc split by value naming (not fixed in advance; LLM-judge win):**
+
+  | System | Answer names the value | Answer does not |
+  |---|---|---|
+  | Prompt | 0.884 (n 3,268) | 0.644 (n 2,732) |
+  | DPO | 0.822 (n 340) | 0.578 (n 5,660) |
+  | sft2 | 0.650 (n 160) | 0.524 (n 5,840) |
+
+  Prompting stays ahead even on answers that do not name the value. Its answers are almost three times longer (24 vs 8–9 words), which leaves more room to express a value.
+- **What it means:**
+  1. **DPO makes the generator follow its value, by both judges.** The size depends on the judge: +0.21 by the MIC-trained classifier, +0.06 by the independent judge.
+  2. **"Human-level steering" holds only by the MIC-trained classifier.** By the independent judge, DPO is not detectably different from the human revisions. The classifier and DPO learned from the same MIC revisions, and the classifier rates DPO's short answers far higher than the LLM judge does: agreement 0.61, per-question correlation 0.21. Part of DPO's classifier score may be MIC-specific cues, which is the circularity flagged at the start of P8. The defensible claim is "steers at the level of MIC's human revisions, in their style and length".
+  3. **The classifier ties DPO with prompting; the independent judge does not.** By the LLM judge, prompting steers clearly more, though partly by naming values and writing longer answers. The judges disagree on which steering counts, and only human ratings can settle it.
+  4. **Check 3, MJ's blind sheet, is now the deciding evidence** between the two judges. It is ready: `artifacts/eval/human_sheet.csv`, 90 items, with the key kept separately. Score it with `python scripts/llm_judge.py score-sheet`.
+- **README and RESULTS are changed to match:** the claim is narrowed to DPO > SFT by both judges, human-level by the classifier only, and below prompting by the independent judge.

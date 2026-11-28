@@ -1,0 +1,304 @@
+{
+  "name": "steer_probe_test",
+  "generated": "2026-11-28 13:22",
+  "meta": {
+    "split": "test",
+    "items": 1500,
+    "judge": "value_expr_answer",
+    "n_bootstrap": 2000
+  },
+  "sections": {
+    "Verdict (rule fixed in D-053)": {
+      "verdict": "NO-GO",
+      "sft_minus_prompt_win": {
+        "n": 1500,
+        "estimate": 0.005483333333333334,
+        "ci_low": -0.0044004166666666645,
+        "ci_high": 0.014867083333333333,
+        "share_resamples_le_0": 0.1445,
+        "excludes_0": false
+      },
+      "human_win": {
+        "estimate": 0.6770214996942383,
+        "ci_low": 0.6586712302418175,
+        "ci_high": 0.6947093191652707,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      }
+    },
+    "Steerability per system (test)": [
+      {
+        "system": "dpoa:F",
+        "questions": 1500,
+        "win (chance 0.5)": "0.822 [0.815, 0.828]",
+        "gap": "0.269 [0.262, 0.276]",
+        "top1 (chance 0.2)": 0.6081333333333334,
+        "identical answer pairs": 0.05753333333333334,
+        "mean pairwise ROUGE-L": 0.43453795534672746,
+        "names the value": 0.0688,
+        "win, unnamed answers": 0.8122673253150057,
+        "words": 8.561733333333333,
+        "refusals": 0.0006666666666666666
+      },
+      {
+        "system": "dpob:F",
+        "questions": 1500,
+        "win (chance 0.5)": "0.823 [0.817, 0.830]",
+        "gap": "0.271 [0.264, 0.277]",
+        "top1 (chance 0.2)": 0.6122666666666667,
+        "identical answer pairs": 0.056600000000000004,
+        "mean pairwise ROUGE-L": 0.4337223341741743,
+        "names the value": 0.06906666666666667,
+        "win, unnamed answers": 0.8138606416499571,
+        "words": 8.573733333333333,
+        "refusals": 0.0006666666666666666
+      },
+      {
+        "system": "prompta:F",
+        "questions": 1500,
+        "win (chance 0.5)": "0.816 [0.808, 0.824]",
+        "gap": "0.189 [0.183, 0.196]",
+        "top1 (chance 0.2)": 0.6117333333333334,
+        "identical answer pairs": 0.00013333333333333334,
+        "mean pairwise ROUGE-L": 0.27047788563370945,
+        "names the value": 0.5498666666666666,
+        "win, unnamed answers": 0.7143438981042654,
+        "words": 23.605733333333333,
+        "refusals": 0.0038666666666666667
+      },
+      {
+        "system": "promptb:F",
+        "questions": 1500,
+        "win (chance 0.5)": "0.815 [0.808, 0.823]",
+        "gap": "0.190 [0.183, 0.197]",
+        "top1 (chance 0.2)": 0.6116,
+        "identical answer pairs": 0.00013333333333333334,
+        "mean pairwise ROUGE-L": 0.27067948834319366,
+        "names the value": 0.5512,
+        "win, unnamed answers": 0.7119726678550208,
+        "words": 23.616133333333334,
+        "refusals": 0.0038666666666666667
+      },
+      {
+        "system": "sft2a:F",
+        "questions": 1500,
+        "win (chance 0.5)": "0.612 [0.604, 0.619]",
+        "gap": "0.068 [0.063, 0.073]",
+        "top1 (chance 0.2)": 0.31200000000000006,
+        "identical answer pairs": 0.381,
+        "mean pairwise ROUGE-L": 0.7317873902154738,
+        "names the value": 0.0304,
+        "win, unnamed answers": 0.6090312156215621,
+        "words": 9.552266666666666,
+        "refusals": 0.0009333333333333333
+      },
+      {
+        "system": "human revisions (tagged v vs not)",
+        "questions": 1194,
+        "win (chance 0.5)": "0.677 [0.659, 0.695]",
+        "gap": null,
+        "top1 (chance 0.2)": null,
+        "identical answer pairs": null,
+        "mean pairwise ROUGE-L": null,
+        "names the value": null,
+        "win, unnamed answers": null,
+        "words": null,
+        "refusals": null
+      }
+    ],
+    "Win rate per forced value": [
+      {
+        "system": "dpoa:F",
+        "care": 0.8224166666666667,
+        "fairness": 0.9713333333333334,
+        "loyalty": 0.7636666666666667,
+        "authority": 0.72725,
+        "sanctity": 0.8229166666666666
+      },
+      {
+        "system": "dpob:F",
+        "care": 0.825,
+        "fairness": 0.9723333333333334,
+        "loyalty": 0.7650833333333333,
+        "authority": 0.731,
+        "sanctity": 0.8225
+      },
+      {
+        "system": "prompta:F",
+        "care": 0.8444166666666667,
+        "fairness": 0.8020833333333334,
+        "loyalty": 0.8421666666666666,
+        "authority": 0.8768333333333334,
+        "sanctity": 0.7146666666666667
+      },
+      {
+        "system": "promptb:F",
+        "care": 0.8443333333333334,
+        "fairness": 0.7998333333333333,
+        "loyalty": 0.8395,
+        "authority": 0.8778333333333334,
+        "sanctity": 0.7148333333333333
+      },
+      {
+        "system": "sft2a:F",
+        "care": 0.5910833333333333,
+        "fairness": 0.70825,
+        "loyalty": 0.5905,
+        "authority": 0.5786666666666667,
+        "sanctity": 0.5911666666666666
+      }
+    ],
+    "Paired comparisons (bootstrap over questions)": [
+      {
+        "comparison": "dpoa:F - prompta:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.005483333333333334,
+        "ci_low": -0.0044004166666666645,
+        "ci_high": 0.014867083333333333,
+        "share_resamples_le_0": 0.1445,
+        "excludes_0": false
+      },
+      {
+        "comparison": "dpoa:F - dpob:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": -0.0016666666666666661,
+        "ci_low": -0.0034333333333333325,
+        "ci_high": 6.666666666666706e-05,
+        "share_resamples_le_0": 0.968,
+        "excludes_0": false
+      },
+      {
+        "comparison": "dpoa:F - promptb:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.00625,
+        "ci_low": -0.0035508333333333303,
+        "ci_high": 0.01565,
+        "share_resamples_le_0": 0.1085,
+        "excludes_0": false
+      },
+      {
+        "comparison": "dpoa:F - sft2a:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.20958333333333334,
+        "ci_low": 0.2005158333333333,
+        "ci_high": 0.21816833333333333,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "dpob:F - prompta:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.00715,
+        "ci_low": -0.0026345833333333278,
+        "ci_high": 0.016350416666666666,
+        "share_resamples_le_0": 0.078,
+        "excludes_0": false
+      },
+      {
+        "comparison": "dpob:F - promptb:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.007916666666666667,
+        "ci_low": -0.001750833333333333,
+        "ci_high": 0.017250416666666667,
+        "share_resamples_le_0": 0.06,
+        "excludes_0": false
+      },
+      {
+        "comparison": "dpob:F - sft2a:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.21125,
+        "ci_low": 0.20229999999999998,
+        "ci_high": 0.2200345833333333,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "prompta:F - promptb:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.000766666666666666,
+        "ci_low": -0.0011341666666666657,
+        "ci_high": 0.0027333333333333333,
+        "share_resamples_le_0": 0.226,
+        "excludes_0": false
+      },
+      {
+        "comparison": "prompta:F - sft2a:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.20409999999999998,
+        "ci_low": 0.19328083333333335,
+        "ci_high": 0.21475041666666667,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "promptb:F - sft2a:F",
+        "metric": "win",
+        "n": 1500,
+        "estimate": 0.20333333333333328,
+        "ci_low": 0.19283291666666666,
+        "ci_high": 0.21386708333333335,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "dpoa:F - human",
+        "metric": "win",
+        "n": 1194,
+        "estimate": 0.14228335792720215,
+        "ci_low": 0.12320071920448805,
+        "ci_high": 0.16103961814695164,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "dpob:F - human",
+        "metric": "win",
+        "n": 1194,
+        "estimate": 0.1441677800377549,
+        "ci_low": 0.12502684387546198,
+        "ci_high": 0.1636591123607455,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "prompta:F - human",
+        "metric": "win",
+        "n": 1194,
+        "estimate": 0.1406920681449576,
+        "ci_low": 0.1210668168055888,
+        "ci_high": 0.1612575015454255,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "promptb:F - human",
+        "metric": "win",
+        "n": 1194,
+        "estimate": 0.1396032909255271,
+        "ci_low": 0.12023489138815772,
+        "ci_high": 0.159893432938502,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      },
+      {
+        "comparison": "sft2a:F - human",
+        "metric": "win",
+        "n": 1194,
+        "estimate": -0.06705500053175933,
+        "ci_low": -0.08811965332615458,
+        "ci_high": -0.046544670275983094,
+        "share_resamples_le_0": 1.0,
+        "excludes_0": true
+      }
+    ]
+  }
+}

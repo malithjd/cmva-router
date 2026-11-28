@@ -3,7 +3,7 @@ PY ?= python
 # Colab GPU for the colab-* targets: make colab-router GPU=A100. Empty -> COLAB_GPU (shell or .env), else L4.
 GPU ?=
 GPU_FLAG = $(if $(GPU),--gpu $(GPU))
-.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr colab-generate colab-paraphrase colab-sft report-zip report-pdf
+.PHONY: help setup test test-all lint validate eval-set router-baselines router reward eval-router eval-reward eval-gen colab-smoke colab-gpucheck colab-router colab-reward colab-value-expr colab-generate colab-paraphrase colab-sft colab-dpo report-zip report-pdf
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -80,6 +80,16 @@ colab-sft: ## P7: LoRA fine-tune the generator, merge, and generate on the VM
 		--upload artifacts/router/router_config.json:/content/cmva/artifacts/router/router_config.json \
 		$(foreach u,$(UPLOADS),--upload $(u)) \
 		scripts/train_sft.py -- --split $(or $(SPLIT),dev) $(ARGS)
+
+# P8 DPO on Colab (D-055): make colab-dpo GPU=A100 ARGS="--generate dev_dpo"
+colab-dpo: ## P8: DPO from sft2 on MIC counterfactual revisions, then generate per checkpoint on the VM
+	$(PY) tools/colab_job.py $(GPU_FLAG) --pip vllm --pip peft --pip-uninstall torchao --no-models \
+		--upload data/eval/eval_set$(if $(filter dev,$(or $(SPLIT),dev)),_dev,)_v1.csv:/content/cmva/data/eval/eval_set$(if $(filter dev,$(or $(SPLIT),dev)),_dev,)_v1.csv \
+		--upload artifacts/router/router_preds_$(or $(SPLIT),dev).csv:/content/cmva/artifacts/router/router_preds_$(or $(SPLIT),dev).csv \
+		--upload artifacts/router/router_config.json:/content/cmva/artifacts/router/router_config.json \
+		--upload artifacts/sft2/adapter.zip:/content/cmva/artifacts/sft2/adapter.zip \
+		$(foreach u,$(UPLOADS),--upload $(u)) \
+		scripts/train_dpo.py -- --split $(or $(SPLIT),dev) $(ARGS)
 
 # P6 report (ACL LaTeX). Upload build/cmva_router_acl.zip to Overleaf: New Project -> Upload Project.
 report-zip: ## zip docs/report/acl (main.tex, style, bib, figures) for Overleaf -> build/cmva_router_acl.zip

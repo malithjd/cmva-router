@@ -317,3 +317,23 @@ def test_sh_fails_when_the_step_marker_is_missing():
         colab_job.sh(["echo", "hello"], expect=colab_job.STEP_OK)
     with pytest.raises(subprocess.CalledProcessError):
         colab_job.sh(["false"])
+
+
+def test_sh_fails_fast_when_the_connection_is_lost(monkeypatch):
+    class FakePopen:
+        killed = False
+
+        def __init__(self, *a, **k):
+            self.stdin = type("S", (), {"write": lambda self, x: None, "close": lambda self: None})()
+            self.stdout = iter(["setting up\n", "RuntimeError: Connection was lost.\n", "never read\n"])
+
+        def kill(self):
+            FakePopen.killed = True
+
+        def wait(self):
+            return -9
+
+    monkeypatch.setattr(colab_job.subprocess, "Popen", FakePopen)
+    with pytest.raises(ConnectionError):
+        colab_job.sh(["colab", "exec"], stdin="print(1)", expect="ok")
+    assert FakePopen.killed

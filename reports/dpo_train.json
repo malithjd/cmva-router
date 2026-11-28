@@ -1,0 +1,39 @@
+{
+  "name": "dpo_train",
+  "generated": "2026-11-28 04:03",
+  "meta": {
+    "sft_adapter": "artifacts/sft2/adapter.zip",
+    "train_examples": 12000,
+    "dev_examples": 300,
+    "device": "NVIDIA L4",
+    "precision": "bfloat16"
+  },
+  "sections": {
+    "DPO checkpoints (held-out dev pairs)": [
+      {
+        "checkpoint": 0,
+        "step": 250,
+        "dev_dpo_loss": 0.643247715930144,
+        "dev_pref_acc": 0.65,
+        "train_dpo_loss": 0.6450856974720955,
+        "minutes": 27.4
+      },
+      {
+        "checkpoint": 1,
+        "step": 500,
+        "dev_dpo_loss": 0.6302571911116441,
+        "dev_pref_acc": 0.66,
+        "train_dpo_loss": 0.6327088424563407,
+        "minutes": 54.8
+      },
+      {
+        "checkpoint": 2,
+        "step": 750,
+        "dev_dpo_loss": 0.6322766767938932,
+        "dev_pref_acc": 0.6733333333333333,
+        "train_dpo_loss": 0.6279102021455765,
+        "minutes": 82.3
+      }
+    ]
+  }
+}

@@ -75,6 +75,20 @@ def lexical_share(items: pd.DataFrame, values: list[str]) -> float:
     return float(np.mean(hits)) if hits else float("nan")
 
 
+def win_unnamed(items: pd.DataFrame, values: list[str]) -> float:
+    """Steer win over the comparisons whose own answer a_v does NOT name v (VALUE_WORDS): the steer that is left
+    when keyword answers are set aside (D-054 check, pre-specified in D-055)."""
+    ids, E, T = _pivot(items, values)
+    w = []
+    for k in range(len(ids)):
+        for v, name in enumerate(values):
+            if re.search(VALUE_WORDS[name], T[k, v], re.I):
+                continue
+            d = E[k, v, v] - np.array([E[k, u, v] for u in range(len(values)) if u != v])
+            w += list((d > 0) + 0.5 * (d == 0))
+    return float(np.mean(w)) if w else float("nan")
+
+
 def human_per_question(E: np.ndarray, Y: np.ndarray, questions, eval_ids) -> pd.DataFrame:
     """Per question: share of (revision tagged v, revision not tagged v) pairs where the tagged one scores higher on v,
     averaged over the values that have such pairs. E, Y: one row per human revision; eval_ids maps them to questions."""

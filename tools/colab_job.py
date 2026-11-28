@@ -93,6 +93,10 @@ def sh(cmd: list[str], stdin: str | None = None, expect: str | None = None) -> s
     for line in p.stdout:
         print(line, end="", flush=True)
         lines.append(line)
+        if "Connection was lost" in line:      # the client prints this and then never exits (D-045): fail now
+            p.kill()
+            p.wait()
+            raise ConnectionError(f"connection lost during: {' '.join(cmd)}")
     code = p.wait()
     if code != 0:
         raise subprocess.CalledProcessError(code, cmd)

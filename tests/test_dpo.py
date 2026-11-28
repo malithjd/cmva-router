@@ -93,3 +93,9 @@ def test_checkpoint_specs(tmp_path):
     assert checkpoint_specs([f"ck0={a}", f"ck1={b}"]) == {"ck0": tmp_path / "ck0", "ck1": tmp_path / "ck1"}
     with pytest.raises(SystemExit):
         checkpoint_specs([a, b])
+
+
+def test_test_bar_helpers():
+    from dpo_test_bar import cell, specs
+    assert specs(["a=x.jsonl", "b=y=z.jsonl"]) == {"a": "x.jsonl", "b": "y=z.jsonl"}
+    assert cell({"estimate": 0.21, "ci_low": 0.2, "ci_high": 0.22}) == "+0.210 [+0.200, +0.220]"

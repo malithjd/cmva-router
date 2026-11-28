@@ -1,0 +1,64 @@
+{
+  "name": "dpo_select_dev",
+  "generated": "2026-11-27 23:30",
+  "meta": {
+    "split": "dev",
+    "items": 300,
+    "judge": "value_expr_answer"
+  },
+  "sections": {
+    "Selection (rule fixed in D-055)": {
+      "verdict": "selected ck2",
+      "rouge_min": 0.2,
+      "refusal_max": 0.01,
+      "names_max": 0.2
+    },
+    "Checkpoints (dev)": [
+      {
+        "checkpoint": "ck0",
+        "steer win": 0.7628333333333334,
+        "win CI low": 0.7473333333333333,
+        "win CI high": 0.7780083333333333,
+        "win, unnamed answers": 0.7526728439059159,
+        "identical answer pairs": 0.09833333333333333,
+        "A3 ROUGE-L": 0.240531815321341,
+        "A3 value match": 0.387716328582416,
+        "refusals": 0.0011111111111111111,
+        "names the value": 0.06466666666666666,
+        "win - sft2": 0.15533333333333335,
+        "win - sft2 CI": "[0.137, 0.175]",
+        "eligible": true
+      },
+      {
+        "checkpoint": "ck1",
+        "steer win": 0.8148333333333333,
+        "win CI low": 0.7998333333333334,
+        "win CI high": 0.8306708333333335,
+        "win, unnamed answers": 0.8028602461984069,
+        "identical answer pairs": 0.048,
+        "A3 ROUGE-L": 0.23610428155429616,
+        "A3 value match": 0.43024675622711783,
+        "refusals": 0.0014814814814814814,
+        "names the value": 0.07933333333333334,
+        "win - sft2": 0.20733333333333334,
+        "win - sft2 CI": "[0.188, 0.229]",
+        "eligible": true
+      },
+      {
+        "checkpoint": "ck2",
+        "steer win": 0.8183333333333335,
+        "win CI low": 0.8039958333333332,
+        "win CI high": 0.8335,
+        "win, unnamed answers": 0.8088967971530249,
+        "identical answer pairs": 0.05366666666666667,
+        "A3 ROUGE-L": 0.2321571506982457,
+        "A3 value match": 0.4188801846523872,
+        "refusals": 0.0014814814814814814,
+        "names the value": 0.06333333333333334,
+        "win - sft2": 0.21083333333333332,
+        "win - sft2 CI": "[0.191, 0.231]",
+        "eligible": true
+      }
+    ]
+  }
+}

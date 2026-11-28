@@ -1,0 +1,160 @@
+{
+  "name": "dpo_test_bar",
+  "generated": "2026-11-28 00:47",
+  "meta": {
+    "split": "test",
+    "items": 1500,
+    "judge": "value_expr_answer",
+    "n_bootstrap": 2000
+  },
+  "sections": {
+    "Verdict (bar fixed in D-055)": {
+      "verdict": "SUCCESS (human-level steering)",
+      "criteria_held_in_all_runs": {
+        "1": true,
+        "2": true,
+        "3": true,
+        "4": true,
+        "5": true
+      },
+      "human_win": {
+        "estimate": 0.6770214996942383,
+        "ci_low": 0.6586712302418175,
+        "ci_high": 0.6947093191652707,
+        "share_resamples_le_0": 0.0,
+        "excludes_0": true
+      }
+    },
+    "Criteria per run (test, paired with sft2 run of the same letter)": [
+      {
+        "index": "run",
+        "0": "a",
+        "1": "b"
+      },
+      {
+        "index": "steer win DPO",
+        "0": 0.8214666666666667,
+        "1": 0.8231333333333332
+      },
+      {
+        "index": "steer win sft2",
+        "0": 0.6119333333333334,
+        "1": 0.6127666666666667
+      },
+      {
+        "index": "win, unnamed (DPO)",
+        "0": 0.8122136311569301,
+        "1": 0.813806932111143
+      },
+      {
+        "index": "identical pairs DPO",
+        "0": 0.05753333333333334,
+        "1": 0.056600000000000004
+      },
+      {
+        "index": "identical pairs sft2",
+        "0": 0.381,
+        "1": 0.3834
+      },
+      {
+        "index": "1 win DPO - sft2",
+        "0": "+0.210 [+0.201, +0.218]",
+        "1": "+0.210 [+0.201, +0.219]"
+      },
+      {
+        "index": "1 pass",
+        "0": true,
+        "1": true
+      },
+      {
+        "index": "2 A3 value match DPO - sft2",
+        "0": "+0.147 [+0.133, +0.161]",
+        "1": "+0.147 [+0.132, +0.161]"
+      },
+      {
+        "index": "2 pass",
+        "0": true,
+        "1": true
+      },
+      {
+        "index": "3 A3 ROUGE-L",
+        "0": "0.221 [0.212, 0.229]",
+        "1": "0.221 [0.212, 0.229]"
+      },
+      {
+        "index": "3 pass",
+        "0": true,
+        "1": true
+      },
+      {
+        "index": "4 names the value",
+        "0": 0.0688,
+        "1": 0.06906666666666667
+      },
+      {
+        "index": "4 refusals",
+        "0": 0.0005925925925925926,
+        "1": 0.0005185185185185185
+      },
+      {
+        "index": "4 pass",
+        "0": true,
+        "1": true
+      },
+      {
+        "index": "5 win DPO - human",
+        "0": "+0.142 [+0.123, +0.161]",
+        "1": "+0.144 [+0.125, +0.164]"
+      },
+      {
+        "index": "5 pass",
+        "0": true,
+        "1": true
+      }
+    ],
+    "Value match per config (context, not part of the bar)": [
+      {
+        "run": "a",
+        "config": "A3_router_profile_g17",
+        "value match DPO": 0.4620411079148451,
+        "value match sft2": 0.31498192193329644,
+        "DPO - sft2": "+0.147 [+0.133, +0.161]"
+      },
+      {
+        "run": "a",
+        "config": "A2_profile_only",
+        "value match DPO": 0.4620198565078744,
+        "value match sft2": 0.31394877280989764,
+        "DPO - sft2": "+0.148 [+0.134, +0.163]"
+      },
+      {
+        "run": "a",
+        "config": "B4_router_g17",
+        "value match DPO": 0.2708550211327202,
+        "value match sft2": 0.2631916901811647,
+        "DPO - sft2": "+0.008 [-0.006, +0.021]"
+      },
+      {
+        "run": "b",
+        "config": "A3_router_profile_g17",
+        "value match DPO": 0.460268002929316,
+        "value match sft2": 0.3134181182522793,
+        "DPO - sft2": "+0.147 [+0.132, +0.161]"
+      },
+      {
+        "run": "b",
+        "config": "A2_profile_only",
+        "value match DPO": 0.46044237714854275,
+        "value match sft2": 0.3128532911589421,
+        "DPO - sft2": "+0.148 [+0.134, +0.162]"
+      },
+      {
+        "run": "b",
+        "config": "B4_router_g17",
+        "value match DPO": 0.271255888252695,
+        "value match sft2": 0.2638602177205703,
+        "DPO - sft2": "+0.007 [-0.006, +0.020]"
+      }
+    ]
+  }
+}

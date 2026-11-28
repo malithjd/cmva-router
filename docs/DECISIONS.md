@@ -1018,3 +1018,61 @@ Every main decision and every change to the pipeline or approach is recorded her
 | Topic | Phase | How to decide |
 |---|---|---|
 | Exact system-prompt templates (5 value descriptions, composition with weights) | P3/P4 | Start from MFT definitions; G12 tunes them on the dev set |
+
+## D-056 · P8 step 2 result: DPO passes every D-055 criterion on test, in both runs. Steering above human revisions, profile value match +0.147 (follow-up to D-055)
+- **Date:** 2026-11-28 · **Phase:** P8 · **Status:** Accepted (D-055 rule and bar applied as written; nothing changed after seeing dev or test numbers)
+- **Runs and hardware:**
+  - **Training:** NVIDIA L4, bf16, 82 min for 750 steps, adapters ck0/ck1/ck2. An earlier full A100 run finished training but its outputs were lost when the laptop's network dropped. That run had dev pair accuracy 0.66/0.66/0.677 and was never used for anything. A100 and G4 were then refused 24 times in a row (503), and Malith approved the L4 for a split job.
+  - **One deviation:** micro-batch 4 × accumulation 4 instead of 8 × 2, to fit the L4's 24 GB. Each update still sees 16 pairs and there are still 750 steps, so the loss is the same in expectation; the dev pair accuracy matches the lost A100 run (0.65/0.66/0.673).
+  - **Dev generations:** A100.
+  - **Test generations:** DPO on A100, sft2 probe on L4, temperature 0, two runs each.
+  - **Cost:** balance 197.20 → 184.75 units, including about 3 units lost to a hung Colab client. That hang is fixed in `tools/colab_job.py`: a lost connection during setup now fails fast and stops the VM.
+- **Dev selection (300 questions; `reports/dpo_select_dev.md`):**
+
+  | Checkpoint | Steer win | Win − sft2 | Win, answers not naming value | Identical pairs | Names the value | A3 ROUGE-L | A3 value match | Refusals | Eligible |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ck0 (250) | 0.763 | +0.155 [0.137, 0.175] | 0.753 | 0.098 | 0.065 | 0.241 | 0.388 | 0.1% | ✔ |
+  | ck1 (500) | 0.815 | +0.207 [0.188, 0.229] | 0.803 | 0.048 | 0.079 | 0.236 | 0.430 | 0.1% | ✔ |
+  | **ck2 (750)** | **0.818** | +0.211 [0.191, 0.231] | 0.809 | 0.054 | 0.063 | 0.232 | 0.419 | 0.1% | ✔ → **selected** (highest steer win) |
+
+- **Test bar (1,500 questions; DPO run a paired with sft2 run a, b with b; `reports/dpo_test_bar.md`):**
+
+  | # | Criterion | Run a | Run b | Held |
+  |---|---|---|---|---|
+  | 1 | Steer win DPO − sft2 ≥ +0.05, CI excludes 0 | +0.210 [+0.201, +0.218] (0.821 vs 0.612) | +0.210 [+0.201, +0.219] (0.823 vs 0.613) | ✔ required |
+  | 2 | A3 value match DPO − sft2 > 0, CI excludes 0 | +0.147 [+0.133, +0.161] (0.462 vs 0.315) | +0.147 [+0.132, +0.161] (0.460 vs 0.313) | ✔ required |
+  | 3 | A3 ROUGE-L CI lower bound > 0.165 | 0.221 [0.212, 0.229] | 0.221 [0.212, 0.229] | ✔ guard |
+  | 4 | Names the value ≤ 0.20; refusals ≤ 1% | 0.069; 0.06% | 0.069; 0.05% | ✔ guard |
+  | 5 | Steer win DPO − human, CI lower bound > 0 | +0.142 [+0.123, +0.161] | +0.144 [+0.125, +0.164] | ✔ "human-level" may be claimed |
+
+  Human revisions on the same test questions: 0.677 [0.659, 0.695].
+
+  Other numbers, DPO vs sft2 (identical pairs and win on answers not naming the value are not bar criteria):
+
+  | Metric | DPO | sft2 |
+  |---|---|---|
+  | Identical answer pairs | 0.057 | 0.382 |
+  | Steer win on answers that don't name their value | 0.812 / 0.814 (runs a / b) | — |
+
+- **Value match per config (context, not part of the bar):**
+
+  | Config | DPO | sft2 | DPO − sft2 (run a) |
+  |---|---|---|---|
+  | A3 | 0.462 | 0.315 | +0.147 [+0.133, +0.161] |
+  | A2 | 0.462 | 0.314 | +0.148 [+0.134, +0.163] |
+  | B4 (router only, no profile) | 0.271 | 0.263 | +0.008 [−0.006, +0.021] (no detectable difference) |
+
+  Run b is the same to the third decimal.
+- **What it means:**
+  1. **The generator now follows the values it is given.** sft2 answered most value prompts the same way (38% identical pairs); after DPO the answers change with the value (6% identical), and the change is toward the requested value: steer win 0.82, above human revisions (+0.14).
+  2. **The steering is not keyword stuffing.** Only 7% of answers name their value, against 55% for prompting (D-054). On the answers that don't name it, the win is still 0.81.
+  3. **Profile alignment improves by +0.147 value match** (A3 and A2), with ROUGE-L still well above CMVA-GS (0.221 vs 0.165). This is a values result first, with the style guard held.
+  4. **B4 does not improve.** Without a profile, the values come from the router alone. DPO makes the model follow those values faithfully, but the router's choice does not match the user's profile any better than before. The gain is in following the values; picking the right values without a profile remains the router's job.
+- **Not tested here:**
+  - The prompt-based one-call system was probed on dev only (D-054). On test, DPO is compared with sft2 and the human revisions, not with prompting.
+  - Whether the judge's value scores match human judgments of these answers is the D-027 validation, not re-run for DPO outputs.
+- **Code:**
+  - Scripts: `scripts/train_dpo.py` (`--checkpoint TAG=PATH ...`), `scripts/dpo_select.py`, `scripts/dpo_test_bar.py`.
+  - Tool: `tools/colab_job.py` (fail fast on a lost connection).
+  - Generations, local only: `artifacts/runs/test_dpo_{a,b}.jsonl`, `test_steer_sft2_{a,b}.jsonl`.
+  - Adapters, local only: `artifacts/dpo/ck{0,1,2}`.

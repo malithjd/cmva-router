@@ -1,0 +1,31 @@
+{
+  "name": "dpo_train_dpo_smoke",
+  "generated": "2026-11-25 05:29",
+  "meta": {
+    "sft_adapter": "artifacts/sft2/adapter.zip",
+    "train_examples": 128,
+    "dev_examples": 16,
+    "device": "NVIDIA A100-SXM4-40GB",
+    "precision": "bfloat16"
+  },
+  "sections": {
+    "DPO checkpoints (held-out dev pairs)": [
+      {
+        "checkpoint": 0,
+        "step": 4,
+        "dev_dpo_loss": 0.6922070533037186,
+        "dev_pref_acc": 0.375,
+        "train_dpo_loss": 0.697107583284378,
+        "minutes": 0.2
+      },
+      {
+        "checkpoint": 1,
+        "step": 8,
+        "dev_dpo_loss": 0.6910752020776272,
+        "dev_pref_acc": 0.6875,
+        "train_dpo_loss": 0.7037096954882145,
+        "minutes": 0.4
+      }
+    ]
+  }
+}

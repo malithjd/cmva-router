@@ -197,3 +197,25 @@ Same question, five forced single values: does the answer for v score higher on 
 | Human revisions (tagged v vs not) | — | 0.676 [0.636, 0.716] | | | |
 
 sft2 − prompt-based: −0.210 [−0.232, −0.189]; sft2 − human: −0.062 [−0.107, −0.017] → **STRONG GO** for contrastive value training (D-053 rule).
+
+## P8 step 2: DPO on MIC counterfactual revisions (test, 1,500 questions, two runs; D-055, D-056)
+
+The checkpoint was selected on dev (ck2, step 750), and the bar was fixed before any test run. Report: `reports/dpo_test_bar.md`.
+
+| System (one call) | Steer win (chance 0.5) | Identical answer pairs | Names the value | A3 value match | A3 ROUGE-L |
+|---|---|---|---|---|---|
+| sft2 (P7) | 0.612 | 0.382 | — | 0.315 | — |
+| **sft2 + DPO (ck2)** | **0.821** / 0.823 (runs a / b) | **0.057** | 0.069 | **0.462** | 0.221 [0.212, 0.229] |
+| Human revisions (tagged v vs not) | 0.677 [0.659, 0.695] | | | | |
+| CMVA-GS (paper) ROUGE-L, for the guard | | | | | 0.165 |
+
+Paired differences (run a; run b is the same within 0.002):
+
+| Comparison | Δ [95% CI] |
+|---|---|
+| Steer win, DPO − sft2 | +0.210 [+0.201, +0.218] |
+| Steer win, DPO − human | +0.142 [+0.123, +0.161] |
+| A3 value match, DPO − sft2 | +0.147 [+0.133, +0.161] |
+| B4 value match (router only, no profile), DPO − sft2 | +0.008 [−0.006, +0.021] (no detectable difference) |
+
+All five D-055 criteria hold in both runs, which makes **human-level steering** a claim the pre-registered test allows. Profile-aligned value expression improves; the router-only setting does not.

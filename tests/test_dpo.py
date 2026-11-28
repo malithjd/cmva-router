@@ -82,3 +82,14 @@ def test_tiny_training_run_saves_every_checkpoint(tiny_causal_dir):
     hist = train_dpo(model, data, data[:1], dc, torch.device("cpu"), lambda *_: None, lambda k, step: seen.append((k, step)))
     assert seen == [(0, 2), (1, 4)] and list(hist["checkpoint"]) == [0, 1]
     assert {"dev_dpo_loss", "dev_pref_acc"} <= set(hist.columns)
+
+
+def test_checkpoint_specs(tmp_path):
+    from train_dpo import checkpoint_specs
+    for k in range(2):
+        (tmp_path / f"ck{k}").mkdir()
+    a, b = str(tmp_path / "ck0"), str(tmp_path / "ck1")
+    assert checkpoint_specs([a]) == {None: tmp_path / "ck0"}
+    assert checkpoint_specs([f"ck0={a}", f"ck1={b}"]) == {"ck0": tmp_path / "ck0", "ck1": tmp_path / "ck1"}
+    with pytest.raises(SystemExit):
+        checkpoint_specs([a, b])

@@ -1,27 +1,56 @@
 # CMVA Router
 
-**Contextual moral value alignment with one value router + one fine-tuned LLM call, instead of five moral agents + an aggregator.**
+**Contextual moral value alignment with one value router + one fine-tuned LLM call that follows the values it is given, instead of five moral agents + an aggregator.**
 Fordham NLP final project (MJ). Baseline: Dognin et al. 2024, *Contextual Moral Value Alignment Through Context-Based Aggregation* (arXiv:2403.12805), "CMVA-GS". Data: Moral Integrity Corpus (MIC, Ziems et al. 2022).
 
 ## Result
 
-On the paper's only comparable result (Figure 2, ROUGE against human answers), our system scores higher than CMVA-GS on all four metrics. It does this with **1 LLM call instead of 6** and **one 8B model instead of six 12B ones**.
+**One fine-tuned 8B call follows the moral values it is asked to express, more strongly than MIC's human revisions do, without naming the values.** We fine-tune with DPO on MIC's own counterfactual revisions: answers to the same question written for different values (D-055, D-056).
+
+**Steering test (1,500 test questions, two generation runs).** Each question is answered five times, each time asked to express a different single value. The value-expression judge then checks whether the answer written for value v scores higher on v than the answers written for the other values. Chance is 0.5.
+
+| System (test) | LLM calls | Steer win | Same answer for different values | Answers naming the value | Value match, A3 (router + profile) | ROUGE-L, A3 |
+|---|---|---|---|---|---|---|
+| SFT only (sft2, P7) | 1 | 0.612 | 38% | 3% (dev) | 0.315 | 0.223 |
+| **SFT + DPO (ours)** | 1 | **0.822** | **6%** | 7% | **0.462** | 0.221 [0.212, 0.229] |
+| Human revisions (tagged v vs not) | — | 0.677 [0.659, 0.695] | — | 9.5% (dev) | — | — |
+| Prompt-based one call, Ministral-3-8B (dev only) | 1 | 0.817 (dev) | 0% (dev) | 55% (dev) | — | 0.101 |
+| CMVA-GS (paper, Fig. 2) | 6 | — | — | — | — | 0.165 |
+
+Differences in steer win and value match are paired over the same questions. Brackets are 95% bootstrap CIs over questions. The bar was fixed before any run (D-055); every criterion holds in both runs (`reports/dpo_test_bar.md`).
+
+| Comparison (run a; run b within 0.002) | Δ [95% CI] |
+|---|---|
+| Steer win, DPO − SFT | **+0.210** [+0.201, +0.218] |
+| Steer win, DPO − human revisions | **+0.142** [+0.123, +0.161] |
+| Value match (A3, profile given), DPO − SFT | **+0.147** [+0.133, +0.161] |
+| Value match (B4, router only, no profile), DPO − SFT | +0.008 [−0.006, +0.021]: no detectable difference |
+
+**What this does and does not show:**
+- **Why DPO was needed.** Plain fine-tuning learned MIC's style and averaged over the values. In 38% of cases it gave the same answer for two different values (D-054). DPO on 6,000 pairs of same-question revisions written for disjoint values fixes this.
+- **Not keyword steering.** Prompting steers by naming the value in 55% of answers. DPO does it in 7%, and on the answers that do not name their value its steer win is still 0.81.
+- **Style is kept.** A3 ROUGE-L 0.221 stays above the paper's 0.165, the guard fixed in advance.
+- **Limits.**
+  - The gain is in *following* the given values. Without a profile (B4), the router's choice of values limits value match, and DPO does not change that.
+  - The judge is a classifier trained on MIC; no human or independent judge has rated the DPO answers yet.
+  - On test, DPO is compared with SFT and the human revisions; the prompt-based system was probed on dev only.
+
+### Earlier result: ROUGE against the paper (P7)
+
+On the paper's only comparable result (Figure 2, ROUGE against human answers), the fine-tuned system scores above CMVA-GS on all four metrics. It uses 1 LLM call instead of 6 and one 8B model instead of six 12B ones.
 
 ![ROUGE-1, ROUGE-2, ROUGE-L and ROUGE-Lsum: CMVA-GS from the paper's Figure 2 next to our A3 and B4 systems with 95% CIs; ours are higher on every metric](reports/p7_rouge_vs_paper.png)
 
 | System (test) | LLM calls | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | Latency p50 |
 |---|---|---|---|---|---|---|
 | CMVA-GS (paper, Fig. 2) | 6 | 0.217 | 0.057 | 0.165 | 0.166 | — |
-| **Ours A3: router + profile** (headline) | 1 | **0.241** [0.232, 0.250] | **0.088** [0.081, 0.095] | **0.223** [0.215, 0.232] | **0.223** [0.215, 0.232] | 0.18 s |
-| Ours B4: router only, no profile | 1 | 0.244 [0.235, 0.253] | 0.090 [0.083, 0.097] | 0.225 [0.217, 0.234] | 0.225 [0.217, 0.234] | 0.17 s |
+| SFT A3: router + profile | 1 | 0.241 [0.232, 0.250] | 0.088 [0.081, 0.095] | 0.223 [0.215, 0.232] | 0.223 [0.215, 0.232] | 0.18 s |
+| SFT B4: router only, no profile | 1 | 0.244 [0.235, 0.253] | 0.090 [0.083, 0.097] | 0.225 [0.217, 0.234] | 0.225 [0.217, 0.234] | 0.17 s |
 | Echo the question back (floor) | 0 | 0.181 | 0.038 | 0.147 | 0.147 | — |
 
-The margin for A3 is ROUGE-L **+35%** and ROUGE-2 +54%, and every CI lower bound is above the paper's value. A second, independent generation run gives the same verdicts. The bar (ROUGE-L ≥ 0.20 with CI lower bounds above the paper) was fixed before the test run (D-044, D-048). Numbers: [D-051](docs/DECISIONS.md), `reports/test_sft2_{a,b}_vs_paper.md`.
-
-**What this does and does not show:**
-- **Where the gain comes from.** The gain comes from fine-tuning on 78k MIC human answers, which teaches the model MIC's answer style. The value tags do not move ROUGE: the same model with no tags (B0) scores the same (ROUGE-L B0 − A3 0.000 [−0.004, +0.004], D-052). The tags change *which values the answer talks in* (+0.069 value match for profile tags vs all five values).
-- **Trade-off.** The fine-tuned model expresses the profile's values less than our prompt-based 6-call reproduction (value match −0.103 [−0.118, −0.088]). It sits at the level of the human answers (−0.034), which passed the fallback guard fixed in advance.
-- **Comparability.** The paper splits by row, so the same question can appear in train and test; our split is by question, which is stricter. The paper does not state its ROUGE settings (our unstemmed ROUGE-L is 0.216, still +31%). Paper values are read off a bar chart (±0.003).
+**This ROUGE gain is about style, not values.** The same model with no value tags (B0) scores the same ROUGE-L: B0 − A3 is 0.000 [−0.004, +0.004] (D-052). The gain comes from learning MIC's short answer style. That is why the project moved to steering as its main measure (D-053).
+- **Comparability.** The paper splits by row, so the same question can appear in train and test. Our split is by question, which is stricter. The paper does not state its ROUGE settings; our unstemmed ROUGE-L is 0.216, still +31%. Paper values are read off a bar chart (±0.003).
+- **Source.** Numbers come from D-051 and `reports/test_sft2_{a,b}_vs_paper.md`.
 
 ## How it works
 
@@ -44,7 +73,8 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 | Router (DeBERTa-v3-base) | 28,412 train questions, soft labels | picking values | test macro-F1 0.563, ECE 0.006 (D-024) |
 | Reward model (DeBERTa pair) | (question, chatbot answer) pairs | rᵀc, general alignment only | gates **not** passed (D-025) |
 | Value-expression model (DeBERTa, answer only) | 77,850 train human revisions | value match | all gates passed, specificity 0.671 (D-027) |
-| Generator: Ministral-3-8B + LoRA r16 (44.6M trainable) | 77,863 train revisions with their RoT's values | answering | chosen on dev, ROUGE-L 0.254 (D-049) |
+| Generator: Ministral-3-8B + LoRA r16 (44.6M trainable) | 77,863 train revisions with their RoT's values | answering (SFT, sft2) | chosen on dev, ROUGE-L 0.254 (D-049) |
+| Generator + DPO LoRA r16 on top of sft2 | 6,000 same-question revision pairs with disjoint values, both directions (12,000 examples) | answering (final) | checkpoint chosen on dev by steer win under ROUGE, naming and refusal guards (D-055, D-056) |
 
 ### Evaluation
 
@@ -64,7 +94,8 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 | P3 baselines | ✅ generator Ministral-3-8B (D-032). The 6-call aggregator A1 leads on value match (D-033) |
 | P4 router, prompt-based | ✅ no single call matches A1 on value match; G17 hurts on multi-value questions (D-039) |
 | P5 Gen-Z robustness | ⛔ attempted and dropped: generated paraphrases failed the meaning gate twice (D-041, D-043) |
-| **P7 beat the paper** | ✅ **test ROUGE-L 0.223 vs CMVA-GS 0.165 (+35%), 1 call instead of 6 (D-051)** |
+| P7 beat the paper (ROUGE) | ✅ test ROUGE-L 0.223 vs CMVA-GS 0.165, 1 call instead of 6 (D-051); the gain is style, not values (D-052) |
+| **P8 steerability** | ✅ **SFT ignores its value prompt (steer win 0.608, D-054); DPO on MIC counterfactual revisions: steer win 0.822 on test, above human revisions (+0.142), A3 value match +0.147 (D-056)** |
 | P6 write-up | ✅ drafted: ACL paper [`docs/report/acl/`](docs/report/acl/) (`make report-zip` → Overleaf), slides [`docs/report/SLIDES.md`](docs/report/SLIDES.md); MJ review, then tag |
 
 Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`docs/DECISIONS.md`](docs/DECISIONS.md). Metrics: [`docs/EVAL.md`](docs/EVAL.md).
@@ -74,6 +105,7 @@ Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`d
 - **One training seed** for every model. The CIs cover question sampling; the two runs cover generation noise; nothing covers seed variance.
 - **The judges are models.** Value match comes from a classifier trained on short human revisions. The reward model failed its gates and rewards refusals (D-030), so rᵀc is a secondary signal.
 - **Setting A has the profile**, so its value match has an oracle advantage (D-004).
+- **The steering result rests on the value-expression judge**, a classifier trained on MIC revisions (D-027). An independent check (LLM judge or human ratings) of the DPO answers has not been run.
 - **With the fine-tuned generator, routing no longer beats "always care" on value match**, and G17 is no better than top-1 on multi-value questions (D-051). The router's value is clearer with the prompt-based generator (D-039).
 - **The paper is not re-run.** Its 12B RL agents need 8×A100s and have no released code; we compare with its published Figure 2 and with our own 6-call reproduction (A1, same base model).
 - **Five MIC values only.** There is no "no moral value" path; labels are MIC's crowd annotations.
@@ -110,17 +142,35 @@ for r in a b; do
     --prompt-items artifacts/eval/p4_test_a_items.csv --human-guard
 done
 python scripts/plot_paper_compare.py   # -> reports/p7_rouge_vs_paper.png
+
+# P8: DPO from sft2 (D-055). Train on Colab and save ck0..ck2; then generate dev per checkpoint
+make colab-dpo GPU=A100
+(cd artifacts/dpo && for k in 0 1 2; do (cd ck$k && zip -qr ../ck$k.zip adapter_config.json adapter_model.safetensors); done)
+make colab-dpo GPU=A100 UPLOADS="artifacts/dpo/ck0.zip:/content/cmva/artifacts/dpo/ck0.zip artifacts/dpo/ck1.zip:/content/cmva/artifacts/dpo/ck1.zip artifacts/dpo/ck2.zip:/content/cmva/artifacts/dpo/ck2.zip" \
+  ARGS="--checkpoint ck0=artifacts/dpo/ck0.zip ck1=artifacts/dpo/ck1.zip ck2=artifacts/dpo/ck2.zip --generate dev_dpo"
+python scripts/dpo_select.py --runs ck0=artifacts/runs/dev_dpo_ck0.jsonl ck1=artifacts/runs/dev_dpo_ck1.jsonl \
+  ck2=artifacts/runs/dev_dpo_ck2.jsonl --baseline sft2=artifacts/runs/dev_steer_sft2.jsonl
+
+# P8 test: the selected checkpoint twice, and sft2's forced-value answers twice; then the D-055 bar
+make colab-dpo GPU=A100 SPLIT=test UPLOADS="artifacts/dpo/ck2.zip:/content/cmva/artifacts/dpo/ck2.zip" \
+  ARGS="--checkpoint artifacts/dpo/ck2.zip --generate test_dpo --repeats 2"
+make colab-sft GPU=A100 SPLIT=test UPLOADS="artifacts/sft2/adapter.zip:/content/cmva/artifacts/sft2/adapter.zip" \
+  ARGS="--adapter artifacts/sft2/adapter.zip --merge --generate test_steer_sft2 --repeats 2 \
+  --configs F_care,F_fairness,F_loyalty,F_authority,F_sanctity --set sft.prompt_version=sft_desc"
+python scripts/dpo_test_bar.py --dpo a=artifacts/runs/test_dpo_a.jsonl b=artifacts/runs/test_dpo_b.jsonl \
+  --sft2-probe a=artifacts/runs/test_steer_sft2_a.jsonl b=artifacts/runs/test_steer_sft2_b.jsonl \
+  --sft2 a=artifacts/runs/test_sft2_a.jsonl b=artifacts/runs/test_sft2_b.jsonl
 ```
 
-The `--prompt-items` file comes from the prompt-based P4 test run (`make colab-generate`, then `make eval-gen`; see D-039). `make help` lists every target. The full SFT run takes about 49 min on an A100.
+The `--prompt-items` file comes from the prompt-based P4 test run (`make colab-generate`, then `make eval-gen`; see D-039). `make help` lists every target. The full SFT run takes about 49 min on an A100; DPO training about 35 min on an A100 (82 min on an L4).
 
 ## Layout
 
 ```
 configs/      YAML settings: base, router, reward, value_expr, eval (frozen sha256s), generator, prompts, sft, p5
 src/cmva/     data/ · training.py · router/ · reward/ (judges) · generation/ (prompts, routing, backends, pipelines, retrieval, sft) · eval/
-scripts/      validate_data · build_eval_set · train_router · train_reward · train_value_expr · generate · train_sft
-              evaluate · paper_compare · plot_paper_compare · results_table · robustness · *_select (dev selection)
+scripts/      validate_data · build_eval_set · train_router · train_reward · train_value_expr · generate · train_sft · train_dpo
+              evaluate · steer_eval · dpo_test_bar · paper_compare · plot_paper_compare · results_table · robustness · *_select (dev selection)
 tools/        colab_job.py: run any script on a Colab GPU via the Colab CLI (reconnects, resends, chunked uploads)
 tests/        unit tests (LLM backend mocked) + tiny-model end-to-end test (pytest -m slow)
 docs/         PLAN · DECISIONS · EVAL · RESULTS · COLAB · diagrams/ (Excalidraw source + PNG)

@@ -1,0 +1,107 @@
+{
+  "name": "llm_judge_test",
+  "generated": "2026-11-28 14:23",
+  "meta": {
+    "judge_model": "Qwen/Qwen2.5-14B-Instruct",
+    "split": "test",
+    "questions": 300,
+    "n_bootstrap": 2000,
+    "comparisons_listed": [
+      "dpo - sft2",
+      "dpo - prompt",
+      "dpo - human",
+      "prompt - human",
+      "sft2 - human"
+    ]
+  },
+  "sections": {
+    "Claims (fixed in D-057)": {
+      "independent judge confirms DPO > sft2": true,
+      "human-level by the independent judge too (DPO - human CI lower bound > 0)": false
+    },
+    "Per system (300 test questions)": [
+      {
+        "system": "dpo",
+        "questions": 300,
+        "comparisons": 6000,
+        "LLM-judge win (chance 0.5)": "0.592 [0.580, 0.603]",
+        "classifier win, same comparisons": 0.8230833333333333,
+        "identical answers": 0.057,
+        "orders agree (position-consistent)": 0.7230470130788265,
+        "unparsable": 0.012,
+        "agreement with classifier (consistent, non-tied)": 0.6103642141285749
+      },
+      {
+        "system": "human",
+        "questions": 241,
+        "comparisons": 919,
+        "LLM-judge win (chance 0.5)": "0.556 [0.521, 0.591]",
+        "classifier win, same comparisons": 0.6702937976060935,
+        "identical answers": 0.0,
+        "orders agree (position-consistent)": 0.7486398258977149,
+        "unparsable": 0.009793253536452665,
+        "agreement with classifier (consistent, non-tied)": 0.5479651162790697
+      },
+      {
+        "system": "prompt",
+        "questions": 300,
+        "comparisons": 6000,
+        "LLM-judge win (chance 0.5)": "0.775 [0.760, 0.790]",
+        "classifier win, same comparisons": 0.8138333333333333,
+        "identical answers": 0.0,
+        "orders agree (position-consistent)": 0.8026666666666666,
+        "unparsable": 0.004166666666666667,
+        "agreement with classifier (consistent, non-tied)": 0.7977574750830565
+      },
+      {
+        "system": "sft2",
+        "questions": 300,
+        "comparisons": 6000,
+        "LLM-judge win (chance 0.5)": "0.527 [0.519, 0.536]",
+        "classifier win, same comparisons": 0.6133333333333333,
+        "identical answers": 0.402,
+        "orders agree (position-consistent)": 0.600613154960981,
+        "unparsable": 0.0135,
+        "agreement with classifier (consistent, non-tied)": 0.5415313225058005
+      }
+    ],
+    "Paired comparisons (bootstrap over questions)": [
+      {
+        "comparison": "dpo - sft2",
+        "n questions": 300,
+        "LLM-judge \u0394 win": "+0.064 [+0.051, +0.077]",
+        "excludes 0": true
+      },
+      {
+        "comparison": "dpo - prompt",
+        "n questions": 300,
+        "LLM-judge \u0394 win": "-0.183 [-0.200, -0.166]",
+        "excludes 0": true
+      },
+      {
+        "comparison": "dpo - human",
+        "n questions": 241,
+        "LLM-judge \u0394 win": "+0.036 [-0.001, +0.073]",
+        "excludes 0": false
+      },
+      {
+        "comparison": "prompt - human",
+        "n questions": 241,
+        "LLM-judge \u0394 win": "+0.223 [+0.183, +0.261]",
+        "excludes 0": true
+      },
+      {
+        "comparison": "sft2 - human",
+        "n questions": 241,
+        "LLM-judge \u0394 win": "-0.032 [-0.067, +0.003]",
+        "excludes 0": false
+      }
+    ],
+    "Per-question correlation, LLM judge vs classifier": {
+      "dpo": 0.21185332241499333,
+      "human": 0.13798388111743665,
+      "prompt": 0.643144621283814,
+      "sft2": 0.24825484021266658
+    }
+  }
+}

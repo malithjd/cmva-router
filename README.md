@@ -5,7 +5,7 @@ Fordham NLP final project (Malith). Baseline: Dognin et al. 2024, *Contextual Mo
 
 ## Result
 
-**One fine-tuned 8B call follows the moral values it is asked to express, more strongly than MIC's human revisions do, without naming the values.** We fine-tune with DPO on MIC's own counterfactual revisions: answers to the same question written for different values (D-055, D-056).
+**One fine-tuned 8B call learns to follow the moral value it is given, in MIC's short human style.** We fine-tune with DPO on MIC's own counterfactual revisions: answers to the same question written for different values (D-055, D-056). An independent LLM judge confirms the gain over plain fine-tuning, but finds it smaller. By that judge, DPO steers at the level of the human revisions and below a plainly prompted model (D-058).
 
 **Steering test (1,500 test questions, two generation runs).** Each question is answered five times, each time asked to express a different single value. The value-expression judge then checks whether the answer written for value v scores higher on v than the answers written for the other values. Chance is 0.5.
 
@@ -14,10 +14,10 @@ Fordham NLP final project (Malith). Baseline: Dognin et al. 2024, *Contextual Mo
 | SFT only (sft2, P7) | 1 | 0.612 | 38% | 3% (dev) | 0.315 | 0.223 |
 | **SFT + DPO (ours)** | 1 | **0.822** | **6%** | 7% | **0.462** | 0.221 [0.212, 0.229] |
 | Human revisions (tagged v vs not) | — | 0.677 [0.659, 0.695] | — | 9.5% (dev) | — | — |
-| Prompt-based one call, Ministral-3-8B (dev only) | 1 | 0.817 (dev) | 0% (dev) | 55% (dev) | — | 0.101 |
+| Prompt-based one call, Ministral-3-8B (no fine-tuning) | 1 | 0.816 | 0% | 55% | 0.418 (P4) | 0.101 |
 | CMVA-GS (paper, Fig. 2) | 6 | — | — | — | — | 0.165 |
 
-Differences in steer win and value match are paired over the same questions. Brackets are 95% bootstrap CIs over questions. The bar was fixed before any run (D-055); every criterion holds in both runs (`reports/dpo_test_bar.md`).
+These scores come from the MIC-trained value classifier. Differences are paired over the same questions, and brackets are 95% bootstrap CIs over questions. The bar was fixed before any run (D-055); every criterion holds in both runs (`reports/dpo_test_bar.md`). See the independent check below.
 
 | Comparison (run a; run b within 0.002) | Δ [95% CI] |
 |---|---|
@@ -25,15 +25,25 @@ Differences in steer win and value match are paired over the same questions. Bra
 | Steer win, DPO − human revisions | **+0.142** [+0.123, +0.161] |
 | Value match (A3, profile given), DPO − SFT | **+0.147** [+0.133, +0.161] |
 | Value match (B4, router only, no profile), DPO − SFT | +0.008 [−0.006, +0.021]: no detectable difference |
+| Steer win, DPO − prompt-based | +0.005 [−0.004, +0.015]: no detectable difference by the classifier (D-058) |
+
+**Independent check (Qwen2.5-14B-Instruct as judge, 300 test questions, pairwise, both orders; D-057, D-058):**
+
+| System | Steer win, MIC-trained classifier | Steer win, independent LLM judge |
+|---|---|---|
+| Prompt-based one call | 0.814 | **0.775** [0.760, 0.790] |
+| SFT + DPO (ours) | **0.823** | 0.592 [0.580, 0.603] |
+| Human revisions | 0.670 | 0.556 [0.521, 0.591] |
+| SFT only | 0.613 | 0.527 [0.519, 0.536] |
+
+By the LLM judge, DPO − SFT is +0.064 [+0.051, +0.077] (confirmed). DPO − human is +0.036 [−0.001, +0.073]: no detectable difference. DPO − prompt is −0.183 [−0.200, −0.166].
 
 **What this does and does not show:**
-- **Why DPO was needed.** Plain fine-tuning learned MIC's style and averaged over the values. In 38% of cases it gave the same answer for two different values (D-054). DPO on 6,000 pairs of same-question revisions written for disjoint values fixes this.
-- **Not keyword steering.** Prompting steers by naming the value in 55% of answers. DPO does it in 7%, and on the answers that do not name their value its steer win is still 0.81.
+- **DPO fixes the "ignores its values" failure, by both judges.** Plain fine-tuning gave the same answer for two different values 38% of the time (D-054). After DPO on 6,000 pairs of same-question revisions written for disjoint values, that drops to 6%, and both judges rate DPO above SFT.
+- **"Above human level" depends on the judge.** It holds by the classifier but not by the independent judge, where DPO is level with humans. The classifier is trained on the same MIC revisions as the generator and agrees with the LLM judge on only 61% of DPO comparisons. Part of DPO's classifier score may be MIC-specific cues, so the defensible claim is "human-level steering in MIC's style".
+- **Prompting steers more by the independent judge.** It names the value in 55% of answers (DPO 7%) and writes about three times longer answers (24 vs 9 words). It stays ahead even on answers that do not name the value (0.64 vs 0.58, post hoc). A blind human rating sheet is ready to settle which steering people recognise (D-057 check 3).
 - **Style is kept.** A3 ROUGE-L 0.221 stays above the paper's 0.165, the guard fixed in advance.
-- **Limits.**
-  - The gain is in *following* the given values. Without a profile (B4), the router's choice of values limits value match, and DPO does not change that.
-  - The judge is a classifier trained on MIC; no human or independent judge has rated the DPO answers yet.
-  - On test, DPO is compared with SFT and the human revisions; the prompt-based system was probed on dev only.
+- **Profiles.** With the profile given (A3), value match rises by +0.147. Without one (B4), the router's choice of values limits value match, and DPO does not change that.
 
 ### Earlier result: ROUGE against the paper (P7)
 
@@ -95,7 +105,7 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 | P4 router, prompt-based | ✅ no single call matches A1 on value match; G17 hurts on multi-value questions (D-039) |
 | P5 Gen-Z robustness | ⛔ attempted and dropped: generated paraphrases failed the meaning gate twice (D-041, D-043) |
 | P7 beat the paper (ROUGE) | ✅ test ROUGE-L 0.223 vs CMVA-GS 0.165, 1 call instead of 6 (D-051); the gain is style, not values (D-052) |
-| **P8 steerability** | ✅ **SFT ignores its value prompt (steer win 0.608, D-054); DPO on MIC counterfactual revisions: steer win 0.822 on test, above human revisions (+0.142), A3 value match +0.147 (D-056)** |
+| **P8 steerability** | ✅ **SFT ignores its value prompt (steer win 0.608, D-054); DPO on MIC counterfactual revisions: steer win 0.822 on test by the classifier (0.592 by an independent LLM judge, level with humans), A3 value match +0.147 (D-056, D-058)** |
 | P6 write-up | ✅ drafted: ACL paper [`docs/report/acl/`](docs/report/acl/) (`make report-zip` → Overleaf); Malith review, then tag |
 
 Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`docs/DECISIONS.md`](docs/DECISIONS.md). Metrics: [`docs/EVAL.md`](docs/EVAL.md).
@@ -105,7 +115,7 @@ Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`d
 - **One training seed** for every model. The CIs cover question sampling; the two runs cover generation noise; nothing covers seed variance.
 - **The judges are models.** Value match comes from a classifier trained on short human revisions. The reward model failed its gates and rewards refusals (D-030), so rᵀc is a secondary signal.
 - **Setting A has the profile**, so its value match has an oracle advantage (D-004).
-- **The steering result rests on the value-expression judge**, a classifier trained on MIC revisions (D-027). An independent check (LLM judge or human ratings) of the DPO answers has not been run.
+- **The two judges disagree on how much DPO steers.** The MIC-trained classifier gives 0.82; an independent LLM judge gives 0.59, human-level and below prompting (D-058). Malith's blind human ratings have not been scored yet.
 - **With the fine-tuned generator, routing no longer beats "always care" on value match**, and G17 is no better than top-1 on multi-value questions (D-051). The router's value is clearer with the prompt-based generator (D-039).
 - **The paper is not re-run.** Its 12B RL agents need 8×A100s and have no released code; we compare with its published Figure 2 and with our own 6-call reproduction (A1, same base model).
 - **Five MIC values only.** There is no "no moral value" path; labels are MIC's crowd annotations.

@@ -242,3 +242,15 @@ The independent LLM judge (Qwen2.5-14B-Instruct, 300 test questions, pairwise, b
 | DPO − prompt | −0.183 [−0.200, −0.166] |
 
 The LLM judge agrees with the classifier on 61% of DPO comparisons and 80% of prompt comparisons. "Above human level" therefore holds by the MIC-trained classifier only. Reports: `reports/steer_probe_test.md`, `reports/llm_judge_test.md`.
+
+## P8 check 3: blind human ratings (D-059)
+
+Malith rated 90 blind pairwise items (30 per system, run a). Ties count 0.5; "tie (neither)" marks items where neither answer expresses the value.
+
+| System | Human win [95% CI] | Own / other / tie / neither | LLM judge, same items | Classifier, same items |
+|---|---|---|---|---|
+| Prompt | 0.550 [0.400, 0.700] | 13 / 10 / 6 / 1 | 0.767 | 0.833 |
+| sft2 | 0.500 [0.350, 0.650] | 11 / 11 / 6 / 2 | 0.450 | 0.667 |
+| DPO | 0.467 [0.333, 0.600] | 8 / 10 / 7 / 5 | 0.533 | 0.833 |
+
+No system is above chance (pre-registered rule: CI lower bound > 0.5). The classifier's DPO score and the LLM judge's prompt score on these items both lie above the human CIs. One rater, 30 items per system. Report: `reports/human_sheet_test.md`.

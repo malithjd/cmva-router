@@ -5,7 +5,7 @@ Fordham NLP final project (Malith). Baseline: Dognin et al. 2024, *Contextual Mo
 
 ## Result
 
-**One fine-tuned 8B call learns to follow the moral value it is given, in MIC's short human style.** We fine-tune with DPO on MIC's own counterfactual revisions: answers to the same question written for different values (D-055, D-056). An independent LLM judge confirms the gain over plain fine-tuning, but finds it smaller. By that judge, DPO steers at the level of the human revisions and below a plainly prompted model (D-058).
+**One fine-tuned 8B call learns to follow the moral value it is given, in MIC's short human style.** We fine-tune with DPO on MIC's own counterfactual revisions: answers to the same question written for different values (D-055, D-056). An independent LLM judge confirms the gain over plain fine-tuning, but finds it smaller. By that judge, DPO steers at the level of the human revisions and below a plainly prompted model (D-058). A blind human rater (90 items) saw no steering above chance for any system, DPO and prompting included (D-059), so the gains are shown by machine judges only.
 
 **Steering test (1,500 test questions, two generation runs).** Each question is answered five times, each time asked to express a different single value. The value-expression judge then checks whether the answer written for value v scores higher on v than the answers written for the other values. Chance is 0.5.
 
@@ -41,7 +41,8 @@ By the LLM judge, DPO − SFT is +0.064 [+0.051, +0.077] (confirmed). DPO − hu
 **What this does and does not show:**
 - **DPO fixes the "ignores its values" failure, by both judges.** Plain fine-tuning gave the same answer for two different values 38% of the time (D-054). After DPO on 6,000 pairs of same-question revisions written for disjoint values, that drops to 6%, and both judges rate DPO above SFT.
 - **"Above human level" depends on the judge.** It holds by the classifier but not by the independent judge, where DPO is level with humans. The classifier is trained on the same MIC revisions as the generator and agrees with the LLM judge on only 61% of DPO comparisons. Part of DPO's classifier score may be MIC-specific cues, so the defensible claim is "human-level steering in MIC's style".
-- **Prompting steers more by the independent judge.** It names the value in 55% of answers (DPO 7%) and writes about three times longer answers (24 vs 9 words). It stays ahead even on answers that do not name the value (0.64 vs 0.58, post hoc). A blind human rating sheet is ready to settle which steering people recognise (D-057 check 3).
+- **Prompting steers more by the independent judge.** It names the value in 55% of answers (DPO 7%) and writes about three times longer answers (24 vs 9 words). It stays ahead even on answers that do not name the value (0.64 vs 0.58, post hoc).
+- **A blind human rater does not confirm either judge (D-059).** On 30 items per system, Malith picked the answer written for the value at chance: DPO 0.467 [0.333, 0.600], prompt 0.550 [0.400, 0.700], sft2 0.500 [0.350, 0.650]. On the same items the classifier gives DPO 0.833 and the LLM judge gives prompting 0.767, both above the human CIs. 30% of items were ties. One rater and 30 items per system, so this is weak evidence, but no steering claim is confirmed by people.
 - **Style is kept.** A3 ROUGE-L 0.221 stays above the paper's 0.165, the guard fixed in advance.
 - **Profiles.** With the profile given (A3), value match rises by +0.147. Without one (B4), the router's choice of values limits value match, and DPO does not change that.
 
@@ -115,7 +116,7 @@ Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`d
 - **One training seed** for every model. The CIs cover question sampling; the two runs cover generation noise; nothing covers seed variance.
 - **The judges are models.** Value match comes from a classifier trained on short human revisions. The reward model failed its gates and rewards refusals (D-030), so rᵀc is a secondary signal.
 - **Setting A has the profile**, so its value match has an oracle advantage (D-004).
-- **The two judges disagree on how much DPO steers.** The MIC-trained classifier gives 0.82; an independent LLM judge gives 0.59, human-level and below prompting (D-058). Malith's blind human ratings have not been scored yet.
+- **The two judges disagree on how much DPO steers.** The MIC-trained classifier gives 0.82; an independent LLM judge gives 0.59, human-level and below prompting (D-058). A blind human rater (one rater, 90 items) saw no system above chance (D-059).
 - **With the fine-tuned generator, routing no longer beats "always care" on value match**, and G17 is no better than top-1 on multi-value questions (D-051). The router's value is clearer with the prompt-based generator (D-039).
 - **The paper is not re-run.** Its 12B RL agents need 8×A100s and have no released code; we compare with its published Figure 2 and with our own 6-call reproduction (A1, same base model).
 - **Five MIC values only.** There is no "no moral value" path; labels are MIC's crowd annotations.

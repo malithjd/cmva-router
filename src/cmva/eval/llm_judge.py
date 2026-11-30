@@ -94,6 +94,22 @@ def score(comp: pd.DataFrame, replies: pd.DataFrame) -> pd.DataFrame:
     return out.reset_index()
 
 
+SHEET_CHOICES = {"A": "A", "B": "B", "TIE": "tie", "TIE (NEITHER)": "neither"}
+
+
+def sheet_choice(raw: str) -> str:
+    """Normalise a rater's choice: 'A', 'B', 'tie' (both express the value equally) or 'neither' (neither does)."""
+    c = " ".join(str(raw).strip().upper().split())
+    if c not in SHEET_CHOICES:
+        raise ValueError(f"unknown sheet choice {raw!r}; use A, B, tie or tie (neither)")
+    return SHEET_CHOICES[c]
+
+
+def sheet_score(choice: str, own: str) -> float:
+    """1 if the rater picked the answer written for the value, 0 if the other, 0.5 for both kinds of tie."""
+    return 0.5 if choice in ("tie", "neither") else float(choice == own)
+
+
 def per_question(scored: pd.DataFrame) -> pd.DataFrame:
     """Per (system, question): mean score over its comparisons (the judge's steer win for that question)."""
     return scored.groupby(["system", "eval_id"], as_index=False)["score"].mean().rename(columns={"score": "win"})

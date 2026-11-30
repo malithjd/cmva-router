@@ -40,3 +40,13 @@ def test_score_both_orders():
     assert s["score"].tolist() == [1.0, 0.0, 0.5, 0.5, 0.5]
     assert s["consistent"].tolist() == [True, True, False, False, False]
     assert per_question(s.reset_index())["win"].iloc[0] == 0.5
+
+
+def test_sheet_choice_and_score():
+    from cmva.eval.llm_judge import sheet_choice, sheet_score
+    assert [sheet_choice(c) for c in ("a", " B ", "Tie", "tie (neither)", "TIE  (NEITHER)")] == ["A", "B", "tie", "neither", "neither"]
+    assert sheet_score("A", "A") == 1.0 and sheet_score("B", "A") == 0.0
+    assert sheet_score("tie", "B") == 0.5 and sheet_score("neither", "B") == 0.5
+    import pytest
+    with pytest.raises(ValueError):
+        sheet_choice("C")

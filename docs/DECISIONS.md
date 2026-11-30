@@ -1165,3 +1165,25 @@ Every main decision and every change to the pipeline or approach is recorded her
   3. **The classifier ties DPO with prompting; the independent judge does not.** By the LLM judge, prompting steers clearly more, though partly by naming values and writing longer answers. The judges disagree on which steering counts, and only human ratings can settle it.
   4. **Check 3, MJ's blind sheet, is now the deciding evidence** between the two judges. It is ready: `artifacts/eval/human_sheet.csv`, 90 items, with the key kept separately. Score it with `python scripts/llm_judge.py score-sheet`.
 - **README and RESULTS are changed to match:** the claim is narrowed to DPO > SFT by both judges, human-level by the classifier only, and below prompting by the independent judge.
+
+## D-059 — Check 3: MJ's blind ratings see no steering above chance for any system (2026-11-30)
+- **What:** MJ rated the 90-item blind sheet from D-057: 30 pairwise items each for DPO, sft2 and prompt, with system names and A/B order hidden. Each item asks which of two answers to the same question expresses the given moral value more strongly.
+- **Code change:** MJ used a fourth choice, `tie (neither)`, for 8 items where neither answer expressed the value. `score-sheet` mapped only `tie` to 0.5, so it would have scored those 8 as losses. Now `sheet_choice` / `sheet_score` (`src/cmva/eval/llm_judge.py`) count both kinds of tie as 0.5 and reject any other entry. Both tie counts are reported, and there is a test for this.
+- **Rule (fixed in D-057):** a system's human win is above chance only if its CI lower bound is > 0.5.
+- **Result** (`reports/human_sheet_test.md`; judge columns score the same 90 items):
+
+  | System | Human win [95% CI] | Above chance | Own / other / tie / neither | LLM judge, same items | Classifier, same items |
+  |---|---|---|---|---|---|
+  | Prompt | 0.550 [0.400, 0.700] | ✘ | 13 / 10 / 6 / 1 | 0.767 | 0.833 |
+  | sft2 | 0.500 [0.350, 0.650] | ✘ | 11 / 11 / 6 / 2 | 0.450 | 0.667 |
+  | DPO | 0.467 [0.333, 0.600] | ✘ | 8 / 10 / 7 / 5 | 0.533 | 0.833 |
+
+  27 of 90 items (30%) are ties; 8 are "neither", 5 of them DPO's. On items where MJ picked an answer (A or B), agreement with the LLM judge was 0.77 for DPO (n 13), 0.50 for prompt (n 20) and 0.58 for sft2 (n 19). Agreement with the classifier was 0.39–0.48. Small samples, post hoc.
+- **What it means:**
+  1. **No system steers visibly to a blind human rater.** Not DPO, not prompting, not sft2.
+  2. **The human CIs exclude two machine numbers on the same items.** The classifier's 0.833 for DPO is above DPO's human upper bound of 0.600. The LLM judge's 0.767 for prompting is above prompting's human upper bound of 0.700. Neither judge's headline win is confirmed by the human rater.
+  3. **The sheet cannot settle DPO vs prompting.** The CIs are ±0.15 wide and overlap. The pre-registered rule asks only whether each system is above chance, and none is.
+  4. **The machine-judged gains (D-056, D-058) are real for those judges but are not shown to be perceptible.** Many answer pairs differ in ways a reader does not read as "more of value v". The "neither" ties (5 of 30 for DPO) suggest some DPO answers express no value at all.
+- **Limits:** one rater, who is also the project owner; 30 items per system; one generation run (a). This is weak evidence against perceptible steering, not proof that there is none.
+- **Claims after D-059:** DPO > SFT by both machine judges (D-056, D-058). The steering is not confirmed by a blind human rater, and the README says so. No further human-rating round is planned without MJ's decision; a larger multi-rater sheet would be the next step if the steering claim is to be made to people.
+

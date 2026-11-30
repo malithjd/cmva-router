@@ -7,7 +7,7 @@
   python scripts/llm_judge.py run
   # local: score, compare systems, agreement with the classifier judge
   python scripts/llm_judge.py score
-  # local, after MJ fills artifacts/eval/human_sheet.csv (column "choice": A, B or tie)
+  # local, after MJ fills artifacts/eval/human_sheet.csv (column "choice": A, B, tie, or tie (neither) when neither answer expresses the value)
   python scripts/llm_judge.py score-sheet
 """
 
@@ -23,7 +23,7 @@ from cmva.config import load_config, resolve
 from cmva.data.eval_set import load_eval_set
 from cmva.data.load import REWARD_COLUMNS, load_rows
 from cmva.eval.generation import load_generations
-from cmva.eval.llm_judge import JUDGE_DEFS, comparisons, per_question, prompts, score
+from cmva.eval.llm_judge import JUDGE_DEFS, comparisons, per_question, prompts, score, sheet_choice, sheet_score
 from cmva.eval.report import write_report
 from cmva.eval.stats import paired_bootstrap
 from cmva.eval.steering import mean_ci, paired_diff
@@ -160,10 +160,14 @@ def score_sheet(args, cfg, log):
     sheet = pd.read_csv(p["sheet"], keep_default_na=False)
     key = pd.read_csv(p["key"])
     m = sheet.merge(key, on="item")
-    ch = m["choice (A, B or tie)"].str.strip().str.upper()
-    if (ch == "").any():
-        raise SystemExit(f"{int((ch == '').sum())} items have no choice yet")
-    m["human_score"] = np.where(ch == "TIE", 0.5, (ch == m["own"]).astype(float))
+    raw = m["choice (A, B or tie)"].str.strip()
+    if (raw == "").any():
+        raise SystemExit(f"{int((raw == '').sum())} items have no choice yet")
+    try:
+        m["choice"] = raw.map(sheet_choice)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+    m["human_score"] = [sheet_score(c, o) for c, o in zip(m["choice"], m["own"])]
     nb, seed = int(cfg["eval"]["n_bootstrap"]), cfg["seed"]
     rows = []
     scored = p["comp"].with_name("llm_judge_scored.csv")
@@ -172,7 +176,11 @@ def score_sheet(args, cfg, log):
         x = g["human_score"].to_numpy()
         w = paired_bootstrap(lambda i: x[i].mean(), len(x), n_boot=nb, seed=seed)
         row = {"system": name, "items": len(g), "human win (chance 0.5)": f"{w['estimate']:.3f} [{w['ci_low']:.3f}, {w['ci_high']:.3f}]",
-               "above chance (CI lower > 0.5)": bool(w["ci_low"] > 0.5)}
+               "above chance (CI lower > 0.5)": bool(w["ci_low"] > 0.5),
+               "own wins": int((x == 1).sum()), "other wins": int((x == 0).sum()),
+               "tie (both)": int((g["choice"] == "tie").sum()), "tie (neither)": int((g["choice"] == "neither").sum())}
+        decisive = x[x != 0.5]
+        row["own share of decisive picks"] = float(decisive.mean()) if len(decisive) else float("nan")
         if llm is not None:
             j = llm.loc[g["cid"]]
             row["agree with LLM judge"] = float((np.sign(x - 0.5) == np.sign(j["score"].to_numpy() - 0.5)).mean())

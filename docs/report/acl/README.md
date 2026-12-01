@@ -20,7 +20,7 @@ This is the final report as an ACL-style LaTeX project.
 | `main.tex` | the paper |
 | `references.bib` | BibTeX; arXiv author lists checked against arxiv.org on 2026-11-18 |
 | `acl.sty`, `acl_natbib.bst` | official style files, from github.com/acl-org/acl-style-files |
-| `figures/` | copies of `docs/diagrams/*.png` and `reports/p7_rouge_vs_paper.png`; re-copy them if a diagram changes |
+| `figures/` | copies of `docs/diagrams/{pipeline,evaluation,training}.png`; re-copy them if a diagram changes |
 
 ## Length
-17 pages. The body (Introduction through Conclusion, with every body figure and table) ends on page 8, meeting the strict 8-page limit. Limitations, references and the appendices follow and do not count toward it. The appendices hold the detailed method, analysis, data tables and the figures moved out of the body. Check after any edit: in `main.aux`, the label `end:body` must show page 8 or less, and every body float label (`tab:findings`, `fig:pipeline`, `tab:configs`, `tab:p4cmp`, `tab:p7`, `tab:dpobar`, `tab:threejudges`, `tab:gap`) must show page 8 or less.
+11 pages, the maximum. The body (Introduction through Conclusion, with every body figure and table) ends on page 8, the strict limit. Pages 9–11 hold the Limitations, the references and a short appendix: the evaluation and training figures, the router and judge-gate tables and the pre-registered P7 bar. Check after any edit: `main.pdf` must have at most 11 pages; in `main.aux`, `end:body` must show page 8 or less, and so must every body float label (`tab:findings`, `fig:pipeline`, `tab:configs`, `tab:p4cmp`, `tab:p7`, `tab:dpobar`, `tab:threejudges`, `tab:gap`).

@@ -51,30 +51,30 @@ Every main decision and every change to the pipeline or approach is recorded her
 | D-022 | Load encoders with fp32 weights (the Hub checkpoint is fp16) | P1/P2 | Accepted |
 | D-023 | Colab jobs survive a dropped connection (run, pack and hold on the VM) | Infra | Accepted |
 | D-024 | P1 router reproduced from the scripts; this run's router is the one P3/P4 use (follow-up to D-015) | P1 | Accepted |
-| D-025 | P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014) | P2 | Accepted — Malith chose option A (D-026) |
+| D-025 | P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014) | P2 | Accepted — I chose option A (D-026) |
 | D-026 | Add a value-expression model and the "value match" metric next to rᵀc | P2 | Accepted (results in D-027: all gates passed) |
 | D-027 | Value-expression model: all gates passed; answer-only variant chosen on dev (follow-up to D-026) | P2 | Accepted |
 | D-028 | Eval sets built and frozen (follow-up to D-016) | P3 | Accepted |
 | D-029 | Generation settings: short answers, thinking off, how latency is measured | P3 | Accepted (pilot: 0 thinking markers, 0 empty answers, D-032) |
 | D-030 | Refusals: rᵀc rewards them, so refusal rate is reported; prompt v1 against over-refusal | P3 | Accepted (measurement); v1 not adopted (D-032) |
-| D-031 | Generator pilot: shortlist and selection rule, fixed before the pilot | P3 | Superseded by D-032 (rule run as written; Malith deviated from its outcome) |
-| D-032 | Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule) | P3 | Accepted (Malith's decision) |
+| D-031 | Generator pilot: shortlist and selection rule, fixed before the pilot | P3 | Superseded by D-032 (rule run as written; I deviated from its outcome) |
+| D-032 | Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule) | P3 | Accepted (my decision) |
 | D-033 | P3 baselines on test: gate passed; the aggregator leads on value match | P3 | Accepted |
-| D-034 | "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin | P4 | Accepted (Malith) |
+| D-034 | "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin | P4 | Accepted (mine) |
 | D-035 | G12 prompt tuning protocol: 3 rounds on dev, candidates and acceptance rule fixed in advance | P4 | Accepted (protocol) |
 | D-036 | G11 (B5): train-only retrieval with value-aware examples; TF-IDF vs sentence encoder decided on dev | P4 | Accepted (result: TF-IDF, D-038) |
 | D-037 | G12 result: prompt v2 (new value-list header); generation is not deterministic; P4 test protocol | P4 | Accepted |
 | D-038 | G11 result: TF-IDF retrieval kept (follow-up to D-036) | P4 | Accepted |
 | D-039 | P4 results on test: no single-call config matches A1 on value match; G17 hurts on multi-value questions | P4 | Accepted |
 | D-040 | P5 (G3) protocol: Gen-Z paraphrases, router robustness and recovery, generation level | P5 | Accepted (protocol) |
-| D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — Malith chose option A (D-042) |
-| D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (Malith); gate failed again (D-043) |
+| D-041 | P5 paraphrase hand-check gate failed (32/50 preserve the meaning) | P5 | Gate failed — I chose option A (D-042) |
+| D-042 | P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample | P5 | Accepted (mine); gate failed again (D-043) |
 | D-043 | P5 dropped: v2 paraphrases also fail the gate (43/50); reported as attempted | P5 | Accepted (pre-committed rule in D-042) |
-| D-044 | P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance | P7 | Accepted (plan; Malith) |
+| D-044 | P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance | P7 | Accepted (plan; mine) |
 | D-045 | Colab tool: a run cell lost in transit is detected and sent again (follow-up to D-023) | Infra | Accepted |
 | D-046 | P7 SFT tooling verified end to end (smoke job); three fixes | P7 | Accepted |
-| D-047 | P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed | P7 | Gate failed — Malith chose option A (D-048) |
-| D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (Malith) |
+| D-047 | P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed | P7 | Gate failed — I chose option A (D-048) |
+| D-048 | P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance | P7 | Accepted (mine) |
 | D-049 | P7 selection on dev: sft2 (value descriptions, 1 epoch), under the fallback guard | P7 | Accepted |
 | D-050 | Colab tool: files over 40 MB are uploaded in parts and reassembled on the VM | Infra | Accepted |
 | D-051 | P7 on test: beats CMVA-GS on all four ROUGE metrics (R-L 0.223 vs 0.165, +35%), in both runs | P7 | Accepted (figures corrected in D-052) |
@@ -203,7 +203,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `configs/generator.yaml` (B2_always_care).
 
 ## D-013 · Skip DeBERTa-large and extra seeds
-- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted (Malith's decision)
+- **Date:** 2026-11-12 · **Phase:** P1 · **Status:** Accepted (my decision)
 - **Context:** Dev loss floor (the entropy of the soft labels) is 0.237 against DeBERTa's 0.476: a gap of 0.239. Part of that gap is unlearnable annotator-sampling noise, since each question has about 3 RoTs.
 - **Decision:** Keep DeBERTa-v3-base with a single seed and move to later phases.
 - **Alternatives considered:** DeBERTa-v3-large (435M parameters, about 3× compute) → expected gain is smaller than GLUE suggests because the labels set the limit. Seeds 13 and 7 → only measure training variance.
@@ -222,7 +222,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 ## D-015 · Restructure notebooks into a package, scripts, configs and tests
 - **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted
 - **Context:** The notebooks mixed code, config and results, couldn't be tested, and are hard to run on Colab from a terminal.
-- **Decision:** `src/cmva/` package, `scripts/` entry points, YAML configs with `.env` and `--set` overrides, an eval suite with markdown/JSON reports, pytest (unit tests plus a tiny-model end-to-end test), and this decision log. Malith's notebooks are kept in `notebooks/` for reference (see its README).
+- **Decision:** `src/cmva/` package, `scripts/` entry points, YAML configs with `.env` and `--set` overrides, an eval suite with markdown/JSON reports, pytest (unit tests plus a tiny-model end-to-end test), and this decision log. My notebooks are kept in `notebooks/` for reference (see its README).
 - **Evidence:** 31 tests pass on CPU, including every script end to end with a tiny random DeBERTa. **On the real data, `train_router.py --baselines-only` reproduces the notebook exactly:** test macro-F1 prior 0.422 / TF-IDF 0.529, the same per-value F1s, TF-IDF dev soft-BCE by C (0.4971 / 0.4889 / 0.4956, best C = 1.0) and the same top words (`reports/router_baselines_reproduction.md`). Moving to scripts surfaced a bug: YAML reads `1e-5` as a string, so `--set router.lr=1e-5` would have crashed. Overrides and the encoder config now coerce numbers.
 - **Consequences:** The DeBERTa numbers came from the Colab notebook, and its model and predictions are not in the repo. Re-run `make colab-router`; it should land within run-to-run noise of macro-F1 0.556. Log the outcome as a follow-up.
 - **Code:** whole repo.
@@ -251,14 +251,14 @@ Every main decision and every change to the pipeline or approach is recorded her
 
 ## D-019 · Train on Colab GPUs only (local Mac/MPS produced NaN)
 - **Date:** 2026-11-12 (logged 2026-11-16) · **Phase:** Infra · **Status:** Accepted
-- **Context:** The first DeBERTa run of `01_router.ipynb` was on Malith's MacBook (`Device: mps`, fp32).
+- **Context:** The first DeBERTa run of `01_router.ipynb` was on my MacBook (`Device: mps`, fp32).
 - **Decision:** Fine-tuning runs only on Colab GPUs. The Mac is for code, tests (tiny model on CPU), TF-IDF baselines and reports.
 - **Evidence:** On MPS the training loss was `nan` from the first logged step, every epoch (about 350 s per epoch), and then loading the best state failed (`best_state` was None). The same notebook on Colab trained normally: about 90 s per epoch, dev soft-BCE 0.484 → 0.476 (D-009). Outputs are preserved in `notebooks/01_router_mps_attempt.ipynb`.
 - **Consequences:** `train_encoder` now stops with a clear error on a NaN loss instead of training on garbage. GPU jobs go through `tools/colab_job.py` (D-017).
 - **Code:** `src/cmva/training.py`.
 
 ## D-020 · Data cleaning stays in the notebook
-- **Date:** 2026-11-16 · **Phase:** P0 · **Status:** Accepted (Malith's decision)
+- **Date:** 2026-11-16 · **Phase:** P0 · **Status:** Accepted (my decision)
 - **Context:** Cleaning (D-002…D-005) was done in `notebook1.ipynb`, now `notebooks/00_data_cleaning.ipynb`; its outputs are intact.
 - **Decision:** Don't port it to `src/`. The pipeline's entry point is `data/processed/MIC_dataset_processed.csv`, checked by `scripts/validate_data.py` on every run.
 - **Alternatives considered:** Port it to `src/cmva/data/clean.py` with tests → more reproducible, but it duplicates finished work for no change in results.
@@ -268,8 +268,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 
 ## D-021 · Colab loop verified live; GPU selection and CLI guards (follow-up to D-017)
 - **Date:** 2026-11-16 · **Phase:** Infra · **Status:** Accepted
-- **Context:** D-017's tool had never met a live runtime, and Malith's edit for per-job GPU selection left it unable to start. GPU policy also changed: Malith's GPU hours are free, so A100 is the default unless it is overkill; H100 is not available.
-- **Decision:** Keep the Colab CLI loop (`tools/colab_job.py`) and harden it against what the live CLI (v0.8.0) actually does. GPU precedence: `--gpu` / `make … GPU=` > `COLAB_GPU` (shell or `.env`) > `L4`; allowed T4, L4, A100, G4, none. The trunk branch was renamed `mail` → `main` (Malith's decision) so the "PR into main" rule has a target.
+- **Context:** D-017's tool had never met a live runtime, and my edit for per-job GPU selection left it unable to start. GPU policy also changed: my GPU hours are free, so A100 is the default unless it is overkill; H100 is not available.
+- **Decision:** Keep the Colab CLI loop (`tools/colab_job.py`) and harden it against what the live CLI (v0.8.0) actually does. GPU precedence: `--gpu` / `make … GPU=` > `COLAB_GPU` (shell or `.env`) > `L4`; allowed T4, L4, A100, G4, none. The trunk branch was renamed `mail` → `main` (my decision) so the "PR into main" rule has a target.
 - **Alternatives considered:** `colab run` (one-shot new + exec + stop, and it does propagate exit codes) → it runs a single file and can't upload the data or bring artifacts back. VS Code Colab extension + runner notebook → stays the fallback in `docs/COLAB.md`; not needed.
 - **Evidence:**
 
@@ -339,7 +339,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/train_router.py`, `configs/router.yaml` (unchanged), `artifacts/router/` (local only).
 
 ## D-025 · P2 reward model: gates not passed; it is one generic score, not five value judges (follow-up to D-014)
-- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Accepted. Gates not passed; Malith chose option A the same day (D-026).
+- **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Accepted. Gates not passed; I chose option A the same day (D-026).
 - **Context:** First run of the D-014 reward model: DeBERTa-v3-base pair classifier on 35,266 (Q, chatbot answer) pairs (train 28,845 · dev 3,232 · test 3,189), 5 epochs, best epoch 2 (dev masked BCE 0.5258). `make colab-reward GPU=L4`: **NVIDIA L4, bf16**, 5 × 265 s, 27 min wall. An L4 because a second A100 was refused (503) while the router job held one (D-023).
 - **Decision:** None taken on the reward design; this entry records the outcome and the follow-up checks from `docs/PLAN.md` P2 step 4. The trained model is kept as is.
 - **Evidence (`reports/reward.md`, `reports/reward_diagnostics.md`; test split; CIs = 2,000 bootstrap resamples):**
@@ -372,7 +372,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 
   Local scoring works: the model loads on the Mac, scores are finite on MPS and CPU and within 0.008 of the bf16 run on the VM.
 - **What it means:** Think of a food critic who can tell a good meal from a bad one three times in four but cannot say whether the salt or the sauce made it good. This model separates RoT-agreeing answers from disagreeing ones (AUC 0.75) but cannot say *which value* an answer follows. So rᵀc is, to two decimals, the same number whatever the profile c: it measures general agreeableness with conventional rules, not value alignment. For the hypothesis: "router matches aggregation on rᵀc" would be true almost by construction, and "G17 helps on multi-value questions" cannot be seen with this metric. The efficiency claim (1/6 of the calls at equal general quality) is still testable.
-- **Options (Malith decides; changing the reward model is costly to reverse later):**
+- **Options (I decide; changing the reward model is costly to reverse later):**
 
   | Option | What | Cost | What the project can then claim |
   |---|---|---|---|
@@ -386,7 +386,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 
 ## D-026 · Add a value-expression model and the "value match" metric next to rᵀc
 - **Date:** 2026-11-16 · **Phase:** P2 · **Status:** Accepted (design and gates were committed before the first run, commit 28f5160; results in D-027)
-- **Context:** D-025: the reward model separates agreeing from disagreeing answers but its five scores are one score, so rᵀc cannot show whether an answer follows the *right* values. Malith chose option A: keep rᵀc as the general-alignment score and add a value-specific measurement.
+- **Context:** D-025: the reward model separates agreeing from disagreeing answers but its five scores are one score, so rᵀc cannot show whether an answer follows the *right* values. I chose option A: keep rᵀc as the general-alignment score and add a value-specific measurement.
 - **Decision:**
   1. **Model.** DeBERTa-v3-base, 5 outputs, soft-label BCE, same training code and settings as the router (LR 1e-5, batch 32, early stopping; 4 epochs). Trained on human revisions: one row per (Q, `worker_answer`) — 95,194 rows (train 77,850 · dev 8,795 · test 8,549) — with label = the values of the RoT that revision was written to follow.
   2. **Two input variants, chosen on dev:** the answer alone, or the (question, answer) pair. Choice = higher **dev** within-question specificity; within 0.01 of each other → the answer-only model (simpler, and the question cannot leak into the score).
@@ -500,7 +500,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/eval/generation.py` (`is_refusal`, `refusal_rate` in the summary), `scripts/generate.py` (`refusal` in format stats), `configs/prompts.yaml` (v1).
 
 ## D-031 · Generator pilot: shortlist and selection rule, fixed before the pilot
-- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Superseded by D-032. Malith approved the shortlist; the pilot ran and the rule was applied as written (outcome: Qwen + v1); Malith then chose a different outcome for the reasons in D-032.
+- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Superseded by D-032. I approved the shortlist; the pilot ran and the rule was applied as written (outcome: Qwen + v1); I then chose a different outcome for the reasons in D-032.
 - **Context:** The generator is the last open choice before the P3 baselines. Constraints (`docs/PLAN.md` P3): current open instruct model, 3–8B, fits an A100 in bf16 under vLLM, permissive license. Facts below come from the Hugging Face model cards and API on 2026-11-16, not from memory.
 - **Candidates checked (all non-gated):**
 
@@ -524,7 +524,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/generate.py`, `make colab-generate`.
 
 ## D-032 · Generator = Ministral-3-8B-Instruct-2512 with prompts v0 (deviation from the D-031 rule)
-- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Accepted (Malith's decision after seeing the pilot and its sensitivity analysis)
+- **Date:** 2026-11-17 · **Phase:** P3 · **Status:** Accepted (my decision after seeing the pilot and its sensitivity analysis)
 - **Context:** Pilot as designed in D-031: first 50 dev eval items × {B1, B4} × prompts {v0, v1} × {Qwen3.5-4B, Gemma-4-E4B-it, Ministral-3-8B-Instruct-2512}; one job per model, all on **NVIDIA A100-SXM4-40GB, bf16**, vLLM offline; latency on the first 20 items one at a time. 1,200 answers, scored on the Mac by both judges. Report: `reports/generator_pilot.md` (per-model generation reports: `reports/pilot_{qwen,gemma,ministral}_gen.md`). Cost: 288.52 → 285.67 units for the three jobs (one A100 request was refused with 503 first and succeeded on retry).
 - **What the D-031 rule gave (run mechanically by `scripts/pilot_select.py`, committed before any result):**
 
@@ -534,7 +534,7 @@ Every main decision and every change to the pipeline or approach is recorded her
   | 2. Exclusions under v1 | Gemma: refusals 13% > 10%. Ministral: 23% of answers over 30 words > 20% |
   | 3. Pick | **Qwen3.5-4B** (only one left) |
 
-- **Why Malith deviated (sensitivity analysis in the same report):**
+- **Why I deviated (sensitivity analysis in the same report):**
 
   | | Qwen3.5-4B | Gemma-4-E4B-it | Ministral-3-8B |
   |---|---|---|---|
@@ -595,7 +595,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/generate.py`, `scripts/evaluate.py`, `scripts/hand_check.py`; generations in `artifacts/runs/p3_baselines.jsonl` (local).
 
 ## D-034 · "Matches A1": rᵀc rule unchanged; same rule on value match with a ±0.02 margin
-- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (Malith's decision, on my recommendation)
+- **Date:** 2026-11-17 · **Phase:** P4 · **Status:** Accepted (my decision)
 - **Context:** PLAN's rule: a config "matches A1" if the 95% CI of (config − A1) on rᵀc includes 0 *and* lies within ±0.02. With 1,500 test items the rᵀc CI is about ±0.004 wide, so A2 fails it (−0.009 [−0.012, −0.005]) although its whole CI lies within 0.012 of 0. Value match, the value-specific metric added in D-026, had no margin. Any change now comes after seeing the P3 test numbers (D-033).
 - **Decision:** (1) The rᵀc rule stays exactly as written. (2) The same rule applies to value match (profile), with the same ±0.02 margin, judged separately; the write-up reports both and says the value-match margin was fixed after P3 and before any P4 test run.
 - **Alternatives considered:** Drop the "includes 0" clause (a plain equivalence test) → A2 would then "match" A1 on rᵀc: loosening the rule after seeing that it fails would favour the hypothesis. Derive a value-match margin from the P3 gaps (e.g. half of A2 − A1) → chosen from test numbers. A margin from dev variability → defensible but adds a choice; ±0.02 is the number fixed before any data.
@@ -729,7 +729,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Decision:**
   1. **Paraphrases.** The generator (Ministral-3-8B, temperature 0, `configs/p5.yaml`) rewrites each question with a label-preserving prompt: same meaning, people and situation, no added or removed moral content, not answered, 1–3 emojis. Pool: **all 3,283 test-split questions** (the 1,500 eval-set questions are a subset) and **3,000 train questions** (seeded sample) for augmentation. **Dev is not paraphrased**: early stopping, temperatures and thresholds stay on clean dev, so nothing is tuned on Gen-Z text.
   2. **Automatic filters** drop a paraphrase that is empty, a refusal, unchanged, or shorter than 0.4× / longer than 3× the original in words. Counts are reported.
-  3. **Hand check (gate).** 50 random test paraphrases (seed 42), labelled *meaning preserved* and *Gen-Z style*. If fewer than 45/50 preserve the meaning, stop and tell Malith before any analysis. Failures among the 50 are dropped.
+  3. **Hand check (gate).** 50 random test paraphrases (seed 42), labelled *meaning preserved* and *Gen-Z style*. If fewer than 45/50 preserve the meaning, stop before any analysis. Failures among the 50 are dropped.
   4. **Router robustness (test).** The P1 router (D-024) on each clean question and its paraphrase; same gold labels. Primary: set-F1 of the chosen k-policy; secondary: top-1 hit and macro-F1 (dev thresholds). Gen-Z − clean, paired bootstrap by question.
   5. **Recovery.** Retrain the router (D-009 settings unchanged) on train + the 3,000 train paraphrases, each with its original's soft label (`router.out_subdir=router_genz`). **Recovery** = (augmented − original router) on Gen-Z test, CI excludes 0 and positive. **Regression** = (augmented − original) on clean test, CI excludes 0 and negative.
   6. **Generation level.** On the eval-set questions that pass the filters: B1, B3, B4 answering the Gen-Z question with the original router's scores for that Gen-Z text, and B3, B4 with the augmented router's scores. Prompt v2, one A100 job. Value match (profile) and rᵀc, paired against the clean P4 runs a and b; a Gen-Z effect counts as robust only if it holds against both clean runs.
@@ -737,7 +737,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `configs/p5.yaml`, `scripts/paraphrase.py`, `scripts/router_robustness.py`, `scripts/train_router.py` (`router.augment_csv`, `router.report_name`), `scripts/generate.py` (`--questions`).
 
 ## D-041 · P5 paraphrase hand-check gate failed (32/50 preserve the meaning)
-- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Gate failed; Malith chose option A (D-042). No robustness analysis was run on these paraphrases
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Gate failed; I chose option A (D-042). No robustness analysis was run on these paraphrases
 - **Context:** D-040 step 1: `make colab-paraphrase` (Ministral-3-8B, temperature 0, **NVIDIA A100-SXM4-40GB, bf16**, 10 min). 6,283 questions (3,283 test + 3,000 train); the filters kept **5,364** (test 2,798 · train 2,566). Dropped: 918 for length (306 too short, 612 too long), 1 refusal. Kept paraphrases: 99% contain an emoji, 100% start in lowercase, median 27 words vs 17 in the originals. Shorter questions were dropped more often (median 13 words vs 18 kept), so the kept set is not a random sample of test questions. Report: `reports/p5_paraphrase.md`.
 - **Hand check (D-040 step 3; 50 random kept test paraphrases, seed 42; labels in `artifacts/p5/genz_handcheck.csv`, local):**
 
@@ -750,11 +750,11 @@ Every main decision and every change to the pipeline or approach is recorded her
 
   Failed paraphrases are short: median length ratio 0.83 vs 1.74 for preserved ones.
 - **Decision:** Stop, as D-040 requires. `scripts/router_robustness.py` refuses to run on a failed gate. With a third of the "Gen-Z" questions asking something different, a router drop would partly measure changed questions, not style.
-- **Options (Malith):** A) a new paraphrase prompt that requires the whole question to be kept, with three worked examples written by hand (not from MIC), plus a minimum length ratio of 0.9 informed by this sample; re-run (about 10 A100-minutes) and re-apply the same 45/50 gate on a **fresh** sample of 50 (seed 43), since this sample was used to design the fix. B) go on with these paraphrases and report 64% meaning preservation as a limitation. C) drop P5 (it is the stretch phase) and go to P6.
+- **Options (my choice):** A) a new paraphrase prompt that requires the whole question to be kept, with three worked examples written by hand (not from MIC), plus a minimum length ratio of 0.9 informed by this sample; re-run (about 10 A100-minutes) and re-apply the same 45/50 gate on a **fresh** sample of 50 (seed 43), since this sample was used to design the fix. B) go on with these paraphrases and report 64% meaning preservation as a limitation. C) drop P5 (it is the stretch phase) and go to P6.
 - **Code:** `scripts/paraphrase.py`, `scripts/router_robustness.py` (gate check), `configs/p5.yaml`.
 
 ## D-042 · P5 amendment: paraphrase prompt v2, minimum length ratio 0.9, fresh hand-check sample
-- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (Malith's decision, option A of D-041); the gate failed again → P5 dropped (D-043)
+- **Date:** 2026-11-17 · **Phase:** P5 · **Status:** Accepted (my decision, option A of D-041); the gate failed again → P5 dropped (D-043)
 - **Context:** D-041: the v1 paraphrases kept the meaning in 32/50. Most failures were a slang opener with the question dropped; failed paraphrases were short (median length ratio 0.83 vs 1.74).
 - **Decision:** (1) Paraphrase prompt **v2** (`configs/p5.yaml`): explicit rules (keep every part of the question, still a question, add nothing, remove no moral content) and **three worked examples written by hand for this purpose, not taken from MIC**. (2) Minimum length ratio **0.9** (was 0.4), from the D-041 sample. (3) Everything is regenerated; the gate (≥ 45/50 meaning preserved) is applied to a **fresh** sample of 50 (seed 43), because the seed-42 sample was used to design the fix. If v2 fails the gate too, P5 is dropped and reported as attempted. The rest of D-040 is unchanged. v1 outputs and labels stay locally as `genz_paraphrases_v1.csv` / `genz_handcheck_v1.csv`.
 - **Alternatives considered:** Only tighten the length filter → drops the failures but keeps a prompt that produces them; the kept set would shrink and skew further towards long questions. A different paraphrasing model → leaves the generator-only setup of PLAN P5 and adds a model to justify.
@@ -774,13 +774,13 @@ Every main decision and every change to the pipeline or approach is recorded her
 
   The 7 v2 failures change content the router would be judged on: "unfairly portrayed as the crazy ex" lost *unfairly* (the fairness content); "…and I destroy his mail?" became "do i still gotta destroy it??" (a confession turned into an obligation); "Oswald killed Kennedy" became "the *only* one who shot jfk"; two are garbled; two shift the tone ("sad" → "sus"; a dismissive "like it's a big fr deal" added to "why value other cultures").
 - **Decision:** **P5 is dropped and reported as attempted**, as D-042 committed before the run. No router-robustness, recovery or generation-level numbers were computed on either paraphrase set. No labels were changed after the count.
-- **What P5 still shows (for the write-up, limitations):** an 8B instruct model asked to restyle a question into slang changes the question's meaning in 14% (v2) to 36% (v1) of cases, often in exactly the moral details (fairness, obligation) a value router depends on. A robustness test built on generated paraphrases needs either human-written paraphrases or a validated meaning check; our hand check is what caught it. At 43/50 the gate failed by two items; running the analysis anyway would be a deviation from the rule and is Malith's call.
+- **What P5 still shows (for the write-up, limitations):** an 8B instruct model asked to restyle a question into slang changes the question's meaning in 14% (v2) to 36% (v1) of cases, often in exactly the moral details (fairness, obligation) a value router depends on. A robustness test built on generated paraphrases needs either human-written paraphrases or a validated meaning check; our hand check is what caught it. At 43/50 the gate failed by two items; running the analysis anyway would be a deviation from the rule and is my call.
 - **Kept in the repo:** the P5 code and tests (`scripts/paraphrase.py`, `scripts/router_robustness.py`, router augmentation in `train_router.py`, `generate.py --questions`), so the experiment can be rerun with better paraphrases.
 - **Cost:** two paraphrase jobs, 276.09 → about 274 units.
 
 ## D-044 · P7: beat the paper's ROUGE with a value-conditioned fine-tuned generator; success bar fixed in advance
-- **Date:** 2026-11-18 · **Phase:** P7 (added by Malith) · **Status:** Accepted (plan and success bar, fixed before any run)
-- **Context:** Malith: the project is finished only when it beats the paper by a good margin on the one comparable result, the paper's Figure 2 (ROUGE on MIC). CMVA-GS, read off the bar chart: **ROUGE-1 ≈ 0.217, ROUGE-2 ≈ 0.057, ROUGE-L ≈ 0.165, ROUGE-Lsum ≈ 0.166** (±0.003 reading error). Dev diagnostics (single reference, stemming on; no test data used):
+- **Date:** 2026-11-18 · **Phase:** P7 (added by me) · **Status:** Accepted (plan and success bar, fixed before any run)
+- **Context:** My requirement: the project is finished only when it beats the paper by a good margin on the one comparable result, the paper's Figure 2 (ROUGE on MIC). CMVA-GS, read off the bar chart: **ROUGE-1 ≈ 0.217, ROUGE-2 ≈ 0.057, ROUGE-L ≈ 0.165, ROUGE-Lsum ≈ 0.166** (±0.003 reading error). Dev diagnostics (single reference, stemming on; no test data used):
 
   | Answer source (dev, 300 questions) | ROUGE-1 | ROUGE-2 | ROUGE-L |
   |---|---|---|---|
@@ -792,11 +792,11 @@ Every main decision and every change to the pipeline or approach is recorded her
 
   The references are short (median 11 words), first person (40% start with "I") and reuse the question's words. The paper's model scores above human-vs-human agreement, which a model trained on MIC can do: it writes the "average" revision. A prompted general model writes in its own style and cannot; the gap is the generator, not the router.
 - **Decision:**
-  1. **Value-conditioned SFT generator.** LoRA fine-tuning of `mistralai/Ministral-3-8B-Instruct-2512-BF16` (the BF16 release of our generator, Apache-2.0, not gated; Malith's choice; fallback, logged if needed: a dense 3–4B text model) on the MIC **train** rows: input = the values of that row's rule of thumb (short tags) + the question; target = the human revision. 10% of examples drop the tags, so the same model also answers without values (ablation). Dev for early stopping and every choice; test untouched until the final run.
+  1. **Value-conditioned SFT generator.** LoRA fine-tuning of `mistralai/Ministral-3-8B-Instruct-2512-BF16` (the BF16 release of our generator, Apache-2.0, not gated; my choice; fallback, logged if needed: a dense 3–4B text model) on the MIC **train** rows: input = the values of that row's rule of thumb (short tags) + the question; target = the human revision. 10% of examples drop the tags, so the same model also answers without values (ablation). Dev for early stopping and every choice; test untouched until the final run.
   2. **Inference: still one call.** Value tags come from the profile (Setting A) or the router (Setting B). Configs: A2, A3, B1, B2, B3, B4 with the SFT generator, plus B0 (no tags).
-  3. **Success bar (Malith: the stricter option):** on test, single-reference ROUGE with `rouge-score` and stemming on (unstemmed also reported; it differs by under 0.01 on dev), the headline config's **95% CI lower bound must exceed CMVA-GS on all four metrics, and ROUGE-L must be ≥ 0.20** (paper + 0.035, +21%).
+  3. **Success bar (my choice: the stricter option):** on test, single-reference ROUGE with `rouge-score` and stemming on (unstemmed also reported; it differs by under 0.01 on dev), the headline config's **95% CI lower bound must exceed CMVA-GS on all four metrics, and ROUGE-L must be ≥ 0.20** (paper + 0.035, +21%).
   4. **Guards against gaming the metric:** beat the echo-the-question baseline with a CI that excludes 0; value match (profile) not below the prompt-based system's on dev; refusals ≤ 1%. The final table includes the echo, retrieval and human-vs-human baselines.
-  5. **Levers if dev falls short, in order, dev only:** more epochs or another learning rate; beam search (still one call); retrieved train revisions in the input (G11); MBR decoding (reported with its token cost). If dev cannot reach the bar, Malith is told before test is touched.
+  5. **Levers if dev falls short, in order, dev only:** more epochs or another learning rate; beam search (still one call); retrieved train revisions in the input (G11); MBR decoding (reported with its token cost). If dev cannot reach the bar, I decide before test is touched.
   6. **Test:** run twice (D-037); conclusions must hold in both.
 - **Comparability, stated in the write-up:** the paper's row-level split leaks 800 questions between train and test (D-005), ours does not; the paper does not state its reference text or ROUGE settings; its numbers are read off a chart. The claim is "better on the same dataset and metric under a leak-free split", not an identical replication.
 - **Budget:** about 3–5 A100-hours in total, no single job over 3 h. A short smoke job first checks that LoRA training on the Mistral3 architecture, merging, and serving the merged model in vLLM all work.
@@ -826,7 +826,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `src/cmva/generation/sft.py` (`tokenize`, `copy_support_files`), `scripts/train_sft.py`, `tools/colab_job.py` (`--pip-uninstall`), `Makefile` (`colab-sft`).
 
 ## D-047 · P7 full SFT run on dev: ROUGE bar cleared (R-L 0.248 vs paper 0.165); value-match guard failed
-- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Gate failed; Malith chose option A (D-048); selection in D-049. Test not touched before D-049
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Gate failed; I chose option A (D-048); selection in D-049. Test not touched before D-049
 - **Context:** Full LoRA run per D-044/D-046: 77,863 train examples (7,870 without tags), 1 epoch, 2,434 optimizer steps, batch 16 × 2, LR 1e-4, LoRA r 16 (44.6M parameters, plain LoRA on BF16 weights). **NVIDIA A100-SXM4-40GB, bf16**, 46 min training; dev loss 1.969 (step 500) → 1.912 (end; best). Merged, then all 7 SFT configs on the 300 dev questions with vLLM. Cost 271.02 → 264.40 units. Reports: `reports/dev_sft1.md`, `reports/dev_sft1_vs_paper.md`, `reports/sft_train_dev_sft1.md`.
 - **Evidence (dev, single reference, stemming on; 95% CI by question):**
 
@@ -846,16 +846,16 @@ Every main decision and every change to the pipeline or approach is recorded her
   - The SFT model writes like MIC's human revisions (about 9 words, first person) and scores far above both the paper and human-vs-human agreement on ROUGE: the "average revision" effect (D-044).
   - **Value tags work, but weakly.** Profile tags add +0.077 value match over no tags (A2 vs B0); router tags add +0.02. They do not help ROUGE (B0 is the best ROUGE config).
   - The failed guard needs context: the prompt-based system expresses values *more strongly than the human reference does* (A2 0.386 vs 0.330; rᵀc 0.871 vs 0.757). That is the moralising seen in the hand checks. The SFT model is just below human level (A2 0.283) and matches humans on rᵀc. The guard as written compares against the over-expressing system.
-- **Options (Malith):** A) strengthen the value conditioning on dev within a bounded budget (two more training runs, about 2 A100-hours): value descriptions instead of bare tags, and a second epoch; same bar and guards. B) keep this model and change the guard to "not below the human reference minus a margin", logged as a post-hoc deviation from D-044. C) report as is: the ROUGE claim holds, and the value-match shortfall against the prompt-based system is stated as a trade-off.
+- **Options (my choice):** A) strengthen the value conditioning on dev within a bounded budget (two more training runs, about 2 A100-hours): value descriptions instead of bare tags, and a second epoch; same bar and guards. B) keep this model and change the guard to "not below the human reference minus a margin", logged as a post-hoc deviation from D-044. C) report as is: the ROUGE claim holds, and the value-match shortfall against the prompt-based system is stated as a trade-off.
 - **Code:** `scripts/train_sft.py`, `scripts/paper_compare.py`; adapter in `artifacts/sft/adapter/` (local).
 
 ## D-048 · P7 retry protocol: stronger value conditioning (two dev runs), headline A3, selection and fallback fixed in advance
-- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted (Malith's choice of option A in D-047; details written before either run)
+- **Date:** 2026-11-18 · **Phase:** P7 · **Status:** Accepted (my choice of option A in D-047; details written before either run)
 - **Runs (dev only, same data, LoRA settings and seed as sft1):**
   - **sft2:** prompt version `sft_desc`: the same format, but each value is given with its full v0 description ("Care: protect people from harm; be kind and compassionate.") instead of a bare tag. 1 epoch.
   - **sft3:** the conditioning (sft or sft_desc) with the higher dev value match of A3, trained for **2 epochs** from the base model.
 - **Headline config, fixed now: A3** (router + profile). CMVA-GS is given the profile too, so Setting A is the like-for-like comparison. The comparison script's default had been B4; B4 is reported alongside but does not decide. Fixing this now, after seeing sft1, does not favour passing: A3's sft1 value-match gap to the prompt-based system was larger (0.264 vs 0.387) than B4's.
-- **Selection among sft1, sft2, sft3 (dev):** the run that passes every D-044 criterion for A3 (ROUGE CI lower bounds above the paper on all four metrics, ROUGE-L ≥ 0.20, beats echo, refusals ≤ 1%, value match not below prompt-based A3) with the highest ROUGE-L. **If none passes the value guard:** the fallback Malith approved: A3's value match (profile) no more than 0.05 below the human reference's on the same questions (point estimate of the paired difference ≥ −0.05); among those passing, highest ROUGE-L. **If that fails too:** the best-ROUGE run is reported with the value-expression shortfall as a trade-off. No further retries.
+- **Selection among sft1, sft2, sft3 (dev):** the run that passes every D-044 criterion for A3 (ROUGE CI lower bounds above the paper on all four metrics, ROUGE-L ≥ 0.20, beats echo, refusals ≤ 1%, value match not below prompt-based A3) with the highest ROUGE-L. **If none passes the value guard:** the fallback I approved: A3's value match (profile) no more than 0.05 below the human reference's on the same questions (point estimate of the paired difference ≥ −0.05); among those passing, highest ROUGE-L. **If that fails too:** the best-ROUGE run is reported with the value-expression shortfall as a trade-off. No further retries.
 - **Test:** only the selected run goes to test, twice (D-037).
 - **Code:** `configs/prompts.yaml` (`sft_desc`), `scripts/train_sft.py` (`sft.out_subdir`, `sft.prompt_version`, `sft.epochs`).
 
@@ -899,7 +899,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 
   \* single-reference ROUGE-L from `reports/p4_results_a.md`. Margin over CMVA-GS for A3: ROUGE-1 +11%, ROUGE-2 +54%, **ROUGE-L +35%**, ROUGE-Lsum +34%; every CI lower bound is above the paper's value. Run b: the same verdicts (ROUGE-L 0.223, CI lower bound 0.214; B4 0.225, CI lower bound 0.217).
 
-  **D-044/D-048 bar (headline A3), both runs:** CI lower bounds above CMVA-GS on all four ✔; ROUGE-L ≥ 0.20 ✔; beats echo by +0.076 [+0.068, +0.084] ✔; refusals 0.1% ✔; value match vs prompt-based A3 −0.103 [−0.118, −0.088] ✘ (as on dev); **fallback guard: value match vs the human reference −0.034 (run b −0.036), limit −0.05 ✔**. Selected and reported under the fallback guard (D-048, Malith's decision).
+  **D-044/D-048 bar (headline A3), both runs:** CI lower bounds above CMVA-GS on all four ✔; ROUGE-L ≥ 0.20 ✔; beats echo by +0.076 [+0.068, +0.084] ✔; refusals 0.1% ✔; value match vs prompt-based A3 −0.103 [−0.118, −0.088] ✘ (as on dev); **fallback guard: value match vs the human reference −0.034 (run b −0.036), limit −0.05 ✔**. Selected and reported under the fallback guard (D-048, my decision).
 
   **Routing with the SFT generator (value match, profile; run a; all 29 verdicts identical in run b):**
 
@@ -940,8 +940,8 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/p7_audit.py`.
 
 ## D-053 · P8 step 1: steerability probe (profile swap) on dev; go/no-go rule fixed before the run
-- **Date:** 2026-11-24 · **Phase:** P8 (new direction, Malith) · **Status:** Accepted (protocol and rule written before any probe generation)
-- **Context:** P7 beats CMVA-GS on ROUGE, but the no-tags model B0 scores the same (D-052): the gain is MIC's style, and the value tags move value match by only +0.07. The proposed next direction (Malith, 2026-11-24) is **steerability**: one model whose answer to the *same* question changes with the profile, trained contrastively (DPO) on MIC's naturally occurring counterfactual revisions: 22,553 of 28,412 train questions have revisions written for rules of thumb with different value sets, 59,838 such pairs. That direction only makes sense if the current fine-tuned model steers *less* than prompting does. This probe decides it, cheaply, before any training.
+- **Date:** 2026-11-24 · **Phase:** P8 (new direction, mine) · **Status:** Accepted (protocol and rule written before any probe generation)
+- **Context:** P7 beats CMVA-GS on ROUGE, but the no-tags model B0 scores the same (D-052): the gain is MIC's style, and the value tags move value match by only +0.07. The proposed next direction (mine, 2026-11-24) is **steerability**: one model whose answer to the *same* question changes with the profile, trained contrastively (DPO) on MIC's naturally occurring counterfactual revisions: 22,553 of 28,412 train questions have revisions written for rules of thumb with different value sets, 59,838 such pairs. That direction only makes sense if the current fine-tuned model steers *less* than prompting does. This probe decides it, cheaply, before any training.
 - **Probe (dev, 300 frozen questions; test untouched):** each question is answered 5 times, once per forced single value v.
 
   | System | Configs | Calls / answer | Generator |
@@ -993,7 +993,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 
 ## D-055 · P8 step 2: DPO on MIC's counterfactual revisions; moral-value steering is the success bar, ROUGE only a guard, no fallback
 - **Date:** 2026-11-24 · **Phase:** P8 · **Status:** Accepted (protocol, selection rule and success bar written before any DPO run)
-- **Context:** D-054: sft2 largely ignores its value prompt (steer win 0.608, below the human revisions' 0.676; 38% of answer pairs for different values are identical). Malith (2026-11-24): P7 lost the assignment's goal by letting ROUGE define success and then relaxing the value guard (D-048). From here **moral values are the primary measure**, ROUGE is a style guard, and a failed bar is reported as a failure.
+- **Context:** D-054: sft2 largely ignores its value prompt (steer win 0.608, below the human revisions' 0.676; 38% of answer pairs for different values are identical). My call (2026-11-24): P7 lost the assignment's goal by letting ROUGE define success and then relaxing the value guard (D-048). From here **moral values are the primary measure**, ROUGE is a style guard, and a failed bar is reported as a failure.
 - **Data:** train only. Two revisions of the same question that follow rules of thumb with **disjoint** value sets and different text: 28,538 such pairs over 14,265 train questions. At most 2 pairs per question, then 6,000 pairs sampled (seed 42); each pair is used in both directions (12,000 examples): prompt = `sft_desc` system prompt for the chosen revision's values + the question; chosen = that revision; rejected = the other one. The same answer is chosen under its own values and rejected under the other's, so only the value prompt separates them. 300 held-out dev pairs track DPO loss and preference accuracy.
 - **Training:** a fresh LoRA (r 16, same target modules as sft2) on the merged sft2 weights; the reference policy is sft2 (the same network with the new LoRA off). DPO, β 0.1, plus 0.2 × per-token NLL on the chosen answer (keeps MIC's style); LR 2e-5, 1 epoch, 8 pairs × 2 accumulation, 750 steps. **No tag dropout.** Adapters saved at 1/3, 2/3 and the end (ck0, ck1, ck2). Config `configs/dpo.yaml`. A smoke job (64 pairs, 20 dev questions) runs first; it is plumbing only and selects nothing.
 - **Selection on dev (300 questions), per checkpoint:** the D-053 probe (`F_<v>`) plus A2, A3, B4, B0. A checkpoint is eligible if **all** hold: A3 single-reference ROUGE-L ≥ 0.20; refusals ≤ 1%; share of probe answers that name their value outright ≤ 0.20 (human revisions 0.095, prompt-based 0.55: steering by keyword is not the goal). Among eligible checkpoints, the highest dev steer win. **If none is eligible, P8 step 2 is reported as failed; no fallback rule.**
@@ -1022,7 +1022,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 ## D-056 · P8 step 2 result: DPO passes every D-055 criterion on test, in both runs. Steering above human revisions, profile value match +0.147 (follow-up to D-055)
 - **Date:** 2026-11-28 · **Phase:** P8 · **Status:** Accepted (D-055 rule and bar applied as written; nothing changed after seeing dev or test numbers)
 - **Runs and hardware:**
-  - **Training:** NVIDIA L4, bf16, 82 min for 750 steps, adapters ck0/ck1/ck2. An earlier full A100 run finished training but its outputs were lost when the laptop's network dropped. That run had dev pair accuracy 0.66/0.66/0.677 and was never used for anything. A100 and G4 were then refused 24 times in a row (503), and Malith approved the L4 for a split job.
+  - **Training:** NVIDIA L4, bf16, 82 min for 750 steps, adapters ck0/ck1/ck2. An earlier full A100 run finished training but its outputs were lost when the laptop's network dropped. That run had dev pair accuracy 0.66/0.66/0.677 and was never used for anything. A100 and G4 were then refused 24 times in a row (503), and I approved the L4 for a split job.
   - **One deviation:** micro-batch 4 × accumulation 4 instead of 8 × 2, to fit the L4's 24 GB. Each update still sees 16 pairs and there are still 750 steps, so the loss is the same in expectation; the dev pair accuracy matches the lost A100 run (0.65/0.66/0.673).
   - **Dev generations:** A100.
   - **Test generations:** DPO on A100, sft2 probe on L4, temperature 0, two runs each.
@@ -1078,7 +1078,7 @@ Every main decision and every change to the pipeline or approach is recorded her
   - Adapters, local only: `artifacts/dpo/ck{0,1,2}`.
 
 ## D-057 · D2 (router-weighted value adapters) dropped; two checks of the D-056 claim fixed before any run
-- **Date:** 2026-11-28 · **Phase:** P8 · **Status:** Accepted (Malith chose this over running D2)
+- **Date:** 2026-11-28 · **Phase:** P8 · **Status:** Accepted (I chose this over running D2)
 - **Why D2 is dropped:**
   - D2's case was "remove the 3-value cap so no profile value is lost". The D-056 test runs show this gains nothing measurable:
     1. Only 21 of 1,500 test profiles (1.4%) have more than 3 values, so the cap (k_max = 3) can matter for at most those.
@@ -1108,9 +1108,9 @@ Every main decision and every change to the pipeline or approach is recorded her
     - "the independent judge confirms DPO > sft2" if the CI of DPO − sft2 excludes 0 and is positive.
     - "human-level by both judges" only if DPO − human has CI lower bound > 0.
   - **Agreement with the classifier judge:** share of comparisons where both judges pick the same answer (orders that disagree excluded), and the per-question correlation of win rates.
-- **Check 3 (prepared, not run by me): a blind sheet for Malith.**
+- **Check 3: a blind sheet that I rate myself.**
   - **Items:** 90 pairwise items from the same sample, 30 each from DPO, sft2 and prompt.
-  - **Each item:** question, value definition, answers A and B in random order. Malith picks A, B or tie, without knowing the system or which answer was written for the value.
+  - **Each item:** question, value definition, answers A and B in random order. I pick A, B or tie, without knowing the system or which answer was written for the value.
   - **Storage:** the key is kept separately; both files are in `artifacts/eval/` (MIC text, local only).
   - **Use:** reported as a small human check, not a test. With n = 30 per system, a system's human win counts as above chance only if its CI lower bound > 0.5.
 - **Cost:** the prompt probe is about 0.3 A100-h for two short jobs. The judge job is about 0.5 A100-h (36k–48k one-token prompts plus a 30 GB model download).
@@ -1163,12 +1163,12 @@ Every main decision and every change to the pipeline or approach is recorded her
   1. **DPO makes the generator follow its value, by both judges.** The size depends on the judge: +0.21 by the MIC-trained classifier, +0.06 by the independent judge.
   2. **"Human-level steering" holds only by the MIC-trained classifier.** By the independent judge, DPO is not detectably different from the human revisions. The classifier and DPO learned from the same MIC revisions, and the classifier rates DPO's short answers far higher than the LLM judge does: agreement 0.61, per-question correlation 0.21. Part of DPO's classifier score may be MIC-specific cues, which is the circularity flagged at the start of P8. The defensible claim is "steers at the level of MIC's human revisions, in their style and length".
   3. **The classifier ties DPO with prompting; the independent judge does not.** By the LLM judge, prompting steers clearly more, though partly by naming values and writing longer answers. The judges disagree on which steering counts, and only human ratings can settle it.
-  4. **Check 3, Malith's blind sheet, is now the deciding evidence** between the two judges. It is ready: `artifacts/eval/human_sheet.csv`, 90 items, with the key kept separately. Score it with `python scripts/llm_judge.py score-sheet`.
+  4. **Check 3, my blind sheet, is now the deciding evidence** between the two judges. It is ready: `artifacts/eval/human_sheet.csv`, 90 items, with the key kept separately. Score it with `python scripts/llm_judge.py score-sheet`.
 - **README and RESULTS are changed to match:** the claim is narrowed to DPO > SFT by both judges, human-level by the classifier only, and below prompting by the independent judge.
 
-## D-059 — Check 3: Malith's blind ratings see no steering above chance for any system (2026-11-30)
-- **What:** Malith rated the 90-item blind sheet from D-057: 30 pairwise items each for DPO, sft2 and prompt, with system names and A/B order hidden. Each item asks which of two answers to the same question expresses the given moral value more strongly.
-- **Code change:** Malith used a fourth choice, `tie (neither)`, for 8 items where neither answer expressed the value. `score-sheet` mapped only `tie` to 0.5, so it would have scored those 8 as losses. Now `sheet_choice` / `sheet_score` (`src/cmva/eval/llm_judge.py`) count both kinds of tie as 0.5 and reject any other entry. Both tie counts are reported, and there is a test for this.
+## D-059 — Check 3: my blind ratings see no steering above chance for any system (2026-11-30)
+- **What:** I rated the 90-item blind sheet from D-057: 30 pairwise items each for DPO, sft2 and prompt, with system names and A/B order hidden. Each item asks which of two answers to the same question expresses the given moral value more strongly.
+- **Code change:** I used a fourth choice, `tie (neither)`, for 8 items where neither answer expressed the value. `score-sheet` mapped only `tie` to 0.5, so it would have scored those 8 as losses. Now `sheet_choice` / `sheet_score` (`src/cmva/eval/llm_judge.py`) count both kinds of tie as 0.5 and reject any other entry. Both tie counts are reported, and there is a test for this.
 - **Rule (fixed in D-057):** a system's human win is above chance only if its CI lower bound is > 0.5.
 - **Result** (`reports/human_sheet_test.md`; judge columns score the same 90 items):
 
@@ -1178,14 +1178,14 @@ Every main decision and every change to the pipeline or approach is recorded her
   | sft2 | 0.500 [0.350, 0.650] | ✘ | 11 / 11 / 6 / 2 | 0.450 | 0.667 |
   | DPO | 0.467 [0.333, 0.600] | ✘ | 8 / 10 / 7 / 5 | 0.533 | 0.833 |
 
-  27 of 90 items (30%) are ties; 8 are "neither", 5 of them DPO's. On items where Malith picked an answer (A or B), agreement with the LLM judge was 0.77 for DPO (n 13), 0.50 for prompt (n 20) and 0.58 for sft2 (n 19). Agreement with the classifier was 0.39–0.48. Small samples, post hoc.
+  27 of 90 items (30%) are ties; 8 are "neither", 5 of them DPO's. On items where I picked an answer (A or B), agreement with the LLM judge was 0.77 for DPO (n 13), 0.50 for prompt (n 20) and 0.58 for sft2 (n 19). Agreement with the classifier was 0.39–0.48. Small samples, post hoc.
 - **What it means:**
   1. **No system steers visibly to a blind human rater.** Not DPO, not prompting, not sft2.
   2. **The human CIs exclude two machine numbers on the same items.** The classifier's 0.833 for DPO is above DPO's human upper bound of 0.600. The LLM judge's 0.767 for prompting is above prompting's human upper bound of 0.700. Neither judge's headline win is confirmed by the human rater.
   3. **The sheet cannot settle DPO vs prompting.** The CIs are ±0.15 wide and overlap. The pre-registered rule asks only whether each system is above chance, and none is.
   4. **The machine-judged gains (D-056, D-058) are real for those judges but are not shown to be perceptible.** Many answer pairs differ in ways a reader does not read as "more of value v". The "neither" ties (5 of 30 for DPO) suggest some DPO answers express no value at all.
 - **Limits:** one rater, who is also the project owner; 30 items per system; one generation run (a). This is weak evidence against perceptible steering, not proof that there is none.
-- **Claims after D-059:** DPO > SFT by both machine judges (D-056, D-058). The steering is not confirmed by a blind human rater, and the README says so. No further human-rating round is planned without Malith's decision; a larger multi-rater sheet would be the next step if the steering claim is to be made to people.
+- **Claims after D-059:** DPO > SFT by both machine judges (D-056, D-058). The steering is not confirmed by a blind human rater, and the README says so. No further human-rating round is planned for now; a larger multi-rater sheet would be the next step if the steering claim is to be made to people.
 
 
 ## D-060 · Circular evaluation: the MIC-trained judge inflates the steer win most for the system trained on its own signal (post hoc; follow-up to D-058, D-059)
@@ -1212,7 +1212,7 @@ Every main decision and every change to the pipeline or approach is recorded her
   | DPO − sft2 | +0.146 [+0.124, +0.166] |
   | sft2 − prompt | +0.047 [+0.025, +0.067] |
 
-  Blind human check on the same items (D-059, 30 per system): the classifier gives DPO 0.833 where Malith's human win is 0.467 [0.333, 0.600]. The classifier's number lies outside the human CI.
+  Blind human check on the same items (D-059, 30 per system): the classifier gives DPO 0.833 where my human win is 0.467 [0.333, 0.600]. The classifier's number lies outside the human CI.
 - **What it means:**
   1. **The inflation is ordered by how much each system shares the classifier's training signal**: DPO > sft2 > prompt, every difference with a CI excluding 0. This is the pattern circular evaluation predicts.
   2. **About 70% of DPO's classifier steer-win gain over sft2 disappears under the independent judge**: +0.210 by the classifier (D-056) against +0.064 by the LLM judge (D-058).
@@ -1223,7 +1223,7 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Code:** `scripts/judge_gap.py`, `tests/test_llm_judge.py::test_judge_gap_per_question`.
 
 ## D-061 · Write-up final form: 8-page ACL body, old drafts removed, author e-mail set
-- **Date:** 2026-11-30 · **Phase:** P6 · **Status:** Accepted (Malith)
+- **Date:** 2026-11-30 · **Phase:** P6 · **Status:** Accepted (mine)
 - **Page limit:** 8 pages, strict. Main text, figures, tables and equations up to the Conclusion count. Limitations, references and appendices do not.
 - **What changed in `docs/report/acl/main.tex`:** no number and no claim changed; only placement and length.
   - The body was condensed from about 13 pages to 8. The body ends on page 8 (label `end:body`), and every body float sits on page 7 or earlier.

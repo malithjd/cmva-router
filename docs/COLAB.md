@@ -54,7 +54,7 @@ The official **Colab** extension (`google.colab`) connects a *notebook* in VS Co
 
 ## Which GPU for which job
 
-Malith's GPU hours are free, so the rule is: **A100 unless it is overkill.** Never H100.
+My GPU hours are free, so the rule is: **A100 unless it is overkill.** Never H100.
 
 | Job | GPU | Why |
 |---|---|---|

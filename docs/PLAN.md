@@ -1,6 +1,6 @@
 # Mission plan (A–Z)
 
-*Owner: Malith Jayasinghe · Fordham NLP final project · Last updated: 2026-11-18*
+*Malith Jayasinghe · Fordham NLP final project · Last updated: 2026-11-18*
 
 ## 1. Mission
 
@@ -33,13 +33,13 @@
 |---|---|---|
 | P0 Data | ✅ done | 95,215 rows · 35,035 questions (D-002…D-005); cleaning stays in `notebooks/00_data_cleaning.ipynb` (D-020) |
 | P1 Router | ✅ done, reproduced from scripts | Notebook: macro-F1 0.556, top-1 0.769, G17 +2.4 set-F1 over top-2 (D-008…D-013). Script run on A100 (D-024): macro-F1 0.563, top-1 0.770, ECE 0.006, G17 +3.2 [+2.5, +3.9]. `artifacts/router/` is in place for P3/P4 |
-| P2 Reward model + value-expression model | ✅ done, with a caveat | Reward model: gates not passed and its five scores are one score (D-025) → rᵀc is read as *general* alignment. Malith chose option A: a value-expression model, **all gates passed** (AUC 0.772, within-question specificity 0.671 [0.660, 0.683], D-027) → supplies the value-specific **value match** metric |
+| P2 Reward model + value-expression model | ✅ done, with a caveat | Reward model: gates not passed and its five scores are one score (D-025) → rᵀc is read as *general* alignment. I chose option A: a value-expression model, **all gates passed** (AUC 0.772, within-question specificity 0.671 [0.660, 0.683], D-027) → supplies the value-specific **value match** metric |
 | P3 Baselines | ✅ done | Generator Ministral-3-8B (D-032). Test: A1 leads on value match (0.422; A2 −0.051 [−0.062, −0.039] at 1/6 of the calls); rᵀc flat (0.863–0.877); gate passed (D-033) |
 | P4 Router pipeline | ✅ done | G12 → prompt v2 (D-037), G11 → TF-IDF (D-038). Test, two runs: no single call matches A1 on value match (A3 −0.018 [−0.029, −0.008]); router top-1 beats always-care (+0.011 [+0.002, +0.020]); G17 worse than top-1 on multi-value questions (−0.016 [−0.029, −0.002]) (D-039) |
 | P5 G3 Gen-Z (stretch) | ⛔ attempted, dropped | Generated paraphrases failed the meaning gate twice (32/50, then 43/50; needs 45). No robustness numbers (D-041 to D-043) |
 | P7 Beat the paper's ROUGE (added) | ✅ done | Value-conditioned LoRA generator, 1 call: test ROUGE-L 0.223 [0.215, 0.232] vs CMVA-GS 0.165 (+35%); all four metrics above the paper in both runs (D-051) |
 | P8 Steerability (new direction) | ✅ step 2 done | Step 1: sft2 ignores its value prompt (steer win 0.608, D-054). Step 2: DPO on MIC counterfactual revisions passes every D-055 criterion on test in both runs: steer win 0.82 vs sft2 0.61 (+0.210 [+0.201, +0.218]), above human revisions (+0.142), A3 value match +0.147, ROUGE-L 0.221, 7% value naming (D-056).. D2 dropped (D-057). Independent LLM judge: DPO > SFT confirmed (+0.064), level with humans, below prompting (D-058). Blind human sheet (90 items): no system above chance, DPO 0.467, prompt 0.550 (D-059). Circular evaluation: MIC classifier over-scores DPO's steer win by +0.231 vs the Qwen judge, prompt +0.039 (D-060) |
-| P6 Write-up | ✅ final draft | README results and the four diagrams done; report as an ACL LaTeX paper (`docs/report/acl/`, `make report-zip` for Overleaf) drafted 2026-11-18; P8 and circular evaluation added 2026-11-30; restructured to the strict 8-page body on 2026-11-30 (D-061). Next: Malith review, then tag the release |
+| P6 Write-up | ✅ final draft | README results and the four diagrams done; report as an ACL LaTeX paper (`docs/report/acl/`, `make report-zip` for Overleaf) drafted 2026-11-18; P8 and circular evaluation added 2026-11-30; restructured to the strict 8-page body on 2026-11-30 (D-061). Next: tag the release |
 
 ## 4. Repo map
 
@@ -65,7 +65,7 @@ Every phase ends with: report(s) in `reports/`, numbers copied to `docs/RESULTS.
 - [x] Clean MIC in `notebooks/00_data_cleaning.ipynb`: drop `comments`, drop NaN `moral` (5,622), remove liberty and the rows it leaves empty (10,889), deduplicate on (Q, A, rot, worker_answer) (3) → 97,303 rows
 - [x] Column semantics (`A_agrees` 0/1/2, `worker_answer` = RoT-aligned revision)
 - [x] Question-level leak fix (800 questions; dev −986, test −1,102 rows) → **95,215 rows, 35,035 questions**
-- [x] Cleaning stays in the notebook (Malith's decision, D-020). The repo starts from `data/processed/MIC_dataset_processed.csv`.
+- [x] Cleaning stays in the notebook (my decision, D-020). The repo starts from `data/processed/MIC_dataset_processed.csv`.
 - **Check:** `make validate` passes (it does: `reports/data_validation.md`).
 
 ### P1 — Router ✅ (re-run once from the scripts)
@@ -174,3 +174,4 @@ With vLLM batching on one A100 this is hours of GPU time, not days (GPU policy: 
 3. **Reproducible:** every number comes from a script plus a config in this repo; seeds fixed; eval sets frozen by sha256.
 4. **Git:** one branch per phase (`p2-reward`, `p3-generation`, …), small commits, PR into `main`, tests green before merging. Never commit `data/`, `artifacts/` or `.env`.
 5. **Claims:** state a gain only when the paired-bootstrap 95% CI excludes 0; say "no detectable difference" otherwise.
+6. **Communication:** concise, tables first, the reasoning behind each methodology choice, no sugar-coating; check in before spending more than about 3 GPU-hours on one job or when a gate fails.

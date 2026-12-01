@@ -74,7 +74,7 @@ def main(argv=None):
     hc = pd.read_csv(hc_path)
     meaning_ok = int((pd.to_numeric(hc["human_meaning"]) == 1).sum())
     gate = {"meaning_preserved": f"{meaning_ok}/{len(hc)}", "genz_style": f"{int((pd.to_numeric(hc['human_genz']) == 1).sum())}/{len(hc)}",
-            "gate": "pass" if meaning_ok >= pc["hand_check_min_ok"] else "FAIL — stop and tell Malith"}
+            "gate": "pass" if meaning_ok >= pc["hand_check_min_ok"] else "FAIL — stop before any analysis"}
     assert meaning_ok >= pc["hand_check_min_ok"], f"hand-check gate failed: {gate}"
 
     df = load_rows(cfg["paths"]["data_csv"], values, cfg["splits"], ROUTER_COLUMNS)

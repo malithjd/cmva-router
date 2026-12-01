@@ -1,12 +1,12 @@
 # human_sheet_test
 
-_generated 2026-11-30 21:18_
+_generated 2026-11-30 21:42_
 
 | key | value |
 |---|---|
 | items | 90 |
 
-## Blind pairwise ratings by Malith (D-057 check 3)
+## Blind pairwise human ratings (D-057 check 3)
 
 | system | items | human win (chance 0.5) | above chance (CI lower > 0.5) | own wins | other wins | tie (both) | tie (neither) | own share of decisive picks | LLM judge win, same items | classifier win, same items | agree with LLM judge | agree with classifier |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

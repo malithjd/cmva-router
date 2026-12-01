@@ -7,7 +7,7 @@
   python scripts/llm_judge.py run
   # local: score, compare systems, agreement with the classifier judge
   python scripts/llm_judge.py score
-  # local, after Malith fills artifacts/eval/human_sheet.csv (column "choice": A, B, tie, or tie (neither) when neither answer expresses the value)
+  # local, after the blind sheet artifacts/eval/human_sheet.csv is filled (column "choice": A, B, tie, or tie (neither) when neither answer expresses the value)
   python scripts/llm_judge.py score-sheet
 """
 
@@ -190,7 +190,7 @@ def score_sheet(args, cfg, log):
         rows.append(row)
     t = pd.DataFrame(rows)
     log.info(t.to_string())
-    log.info(f"report: {write_report('human_sheet_test', [('Blind pairwise ratings by Malith (D-057 check 3)', t)], cfg['paths']['reports'], {'items': len(m)})}")
+    log.info(f"report: {write_report('human_sheet_test', [('Blind pairwise human ratings (D-057 check 3)', t)], cfg['paths']['reports'], {'items': len(m)})}")
 
 
 def main(argv=None):

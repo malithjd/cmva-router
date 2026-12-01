@@ -1,0 +1,57 @@
+{
+  "name": "judge_gap_test",
+  "generated": "2026-11-30 21:18",
+  "meta": {
+    "split": "test",
+    "n_bootstrap": 2000,
+    "status": "post hoc (D-060)"
+  },
+  "sections": {
+    "Steer win by judge, same comparisons (test, run a, 300 questions, chance 0.5)": [
+      {
+        "system": "dpo",
+        "questions": 300,
+        "classifier win": 0.8230833333333333,
+        "LLM-judge win": 0.5915833333333335,
+        "gap (classifier - LLM judge)": "+0.231 [+0.215, +0.248]",
+        "per-question correlation": 0.21185332241499336
+      },
+      {
+        "system": "prompt",
+        "questions": 300,
+        "classifier win": 0.8138333333333333,
+        "LLM-judge win": 0.7746666666666667,
+        "gap (classifier - LLM judge)": "+0.039 [+0.026, +0.053]",
+        "per-question correlation": 0.6431446212838138
+      },
+      {
+        "system": "sft2",
+        "questions": 300,
+        "classifier win": 0.6133333333333333,
+        "LLM-judge win": 0.5274166666666666,
+        "gap (classifier - LLM judge)": "+0.086 [+0.069, +0.102]",
+        "per-question correlation": 0.2482548402126666
+      }
+    ],
+    "Is the classifier's excess larger for DPO? (paired over questions; post hoc)": [
+      {
+        "comparison": "gap dpo - gap prompt",
+        "n questions": 300,
+        "difference": "+0.192 [+0.171, +0.212]",
+        "excludes 0": true
+      },
+      {
+        "comparison": "gap dpo - gap sft2",
+        "n questions": 300,
+        "difference": "+0.146 [+0.124, +0.166]",
+        "excludes 0": true
+      },
+      {
+        "comparison": "gap sft2 - gap prompt",
+        "n questions": 300,
+        "difference": "+0.047 [+0.025, +0.067]",
+        "excludes 0": true
+      }
+    ]
+  }
+}

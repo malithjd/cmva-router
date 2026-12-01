@@ -8,6 +8,7 @@ Four suites, one statistical protocol, one report format. All code is in `src/cm
 | **W** | Reward model (P2) | `python scripts/evaluate.py reward` (also run at the end of `train_reward.py`) | `reports/reward*.md` |
 | **V** | Value-expression model (P2b, D-026) | runs at the end of `scripts/train_value_expr.py` | `reports/value_expr_<input>.md` |
 | **G** | Generated answers (P3–P5) | `python scripts/evaluate.py generation --generations runs/x.jsonl --name x [--dev]` | `reports/x.md` + `artifacts/eval/x_items.csv` |
+| **S** | Steering (P8, D-053 to D-060) | `scripts/steer_eval.py`, `dpo_test_bar.py`, `llm_judge.py`, `judge_gap.py` | `reports/steer_probe_*.md`, `dpo_test_bar.md`, `llm_judge_test.md`, `human_sheet_test.md`, `judge_gap_test.md` |
 
 ## Statistical protocol (all suites)
 
@@ -110,6 +111,25 @@ Breakdown: rᵀc and value match on single-value vs multi-value questions. Compa
 | B | B3 router top-1 | | | | | 1 | |
 | B | B4 router + G17 | | | | | 1 | |
 | B | B5 + G11 RAG | | | | | 1 | |
+
+## Suite S — steering (P8)
+
+Each question is answered once per forced single value v (configs `F_<v>`). The question is the same inside every comparison, so its own pull toward a value cancels.
+
+| Metric | Definition | Scale |
+|---|---|---|
+| Steer win | Share of the 20 (v, u ≠ v) comparisons per question in which the answer written for v is judged to express v more than the answer written for u; ties 0.5; mean over questions | 0–1, chance 0.5 |
+| Identical answer pairs | Share of the 10 answer pairs per question that are the same string (judge-free) | 0–1, lower = reacts to the value |
+| Names the value | Share of answers containing a word for their value (`VALUE_WORDS` in `src/cmva/eval/steering.py`) | 0–1 |
+| Win, unnamed answers | Steer win over comparisons whose own answer does not name its value | 0–1, chance 0.5 |
+| Human reference | Same statistic on MIC revisions of the question: one for a rule tagged v vs one not tagged v | 0–1, chance 0.5 |
+
+**Judges.**
+- **MIC classifier:** the value-expression model (Suite V). It scores every answer, and a comparison is won if the classifier's score for v is higher on a_v than on a_u. 1,500 test questions.
+- **LLM judge:** Qwen2.5-14B-Instruct. It sees the question, a Moral Foundations definition of v and both answers, and replies A or B. Each comparison is asked in both orders and scores 1 (both orders pick a_v), 0 (both pick a_u) or 0.5 (otherwise). 300 test questions, seed 42 (D-057).
+- **Human:** a blind pairwise sheet, 30 items per system. Choices are A, B, `tie` or `tie (neither)`; both ties count 0.5. A system is above chance only if its CI lower bound is > 0.5 (D-057, D-059).
+
+**Circular-evaluation check (D-060, post hoc):** per question, gap = MIC-classifier steer win − LLM-judge steer win on the same comparisons. Gaps are compared between systems with a paired bootstrap over questions. The MIC classifier shares training data with SFT and DPO, so it is not the only judge of a steering claim.
 
 ## Reports
 

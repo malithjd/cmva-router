@@ -1,6 +1,6 @@
 # CMVA Router report, ACL format
 
-This is the final report as an ACL-style LaTeX project; it replaces `../REPORT.md` as the version to submit.
+This is the final report as an ACL-style LaTeX project.
 
 ## Compile on Overleaf
 1. `make report-zip` (from the repo root) builds `build/cmva_router_acl.zip`.
@@ -23,4 +23,4 @@ This is the final report as an ACL-style LaTeX project; it replaces `../REPORT.m
 | `figures/` | copies of `docs/diagrams/*.png` and `reports/p7_rouge_vs_paper.png`; re-copy them if a diagram changes |
 
 ## Length
-15 pages: about 13 pages of body (§8, steerability and circular evaluation, is pages 11–12), then the Limitations section, references and appendix. ACL long papers allow 8 pages of body, with Limitations, references and appendices excluded. If the course enforces that limit, the easiest cuts are §7.3–7.5 and Tables 8 and 11.
+17 pages. The body (Introduction through Conclusion, with every body figure and table) ends on page 8, meeting the strict 8-page limit. Limitations, references and the appendices follow and do not count toward it. The appendices hold the detailed method, analysis, data tables and the figures moved out of the body. Check after any edit: in `main.aux`, the label `end:body` must show page 8 or less, and every body float label (`tab:findings`, `fig:pipeline`, `tab:configs`, `tab:p4cmp`, `tab:p7`, `tab:dpobar`, `tab:threejudges`, `tab:gap`) must show page 8 or less.

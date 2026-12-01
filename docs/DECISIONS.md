@@ -1221,3 +1221,17 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Write-up consequence:** README, RESULTS, the ACL paper and the slides report the D-056 bar as passed by the classifier, and present circular evaluation as a finding. Machine-judged steering gains are reported with the judge named. "Human-level steering" is not claimed.
 - **Also changed:** `scripts/llm_judge.py score-sheet` now reports each judge's win on the same sheet items. `reports/human_sheet_test.md` was regenerated; the D-059 numbers are unchanged.
 - **Code:** `scripts/judge_gap.py`, `tests/test_llm_judge.py::test_judge_gap_per_question`.
+
+## D-061 · Write-up final form: 8-page ACL body, old drafts removed, author e-mail set
+- **Date:** 2026-11-30 · **Phase:** P6 · **Status:** Accepted (Malith)
+- **Page limit:** 8 pages, strict. Main text, figures, tables and equations up to the Conclusion count. Limitations, references and appendices do not.
+- **What changed in `docs/report/acl/main.tex`:** no number and no claim changed; only placement and length.
+  - The body was condensed from about 13 pages to 8. The body ends on page 8 (label `end:body`), and every body float sits on page 7 or earlier.
+  - Moved to new appendices, verbatim:
+    - "Method Details": router training, G17 policy choice, judge design, prompt-based generator, LoRA objective, SFT selection, paired bootstrap.
+    - "Analysis Details": router and judge results, comparability, the e0462 example, the value-match trade-off, care dominance, multi-value questions, routing with the fine-tuned generator, the full "what did not work" list.
+    - "Additional Figures and Tables": 12 figures and tables.
+  - Fixed a duplicate label (`tab:judges` was used twice; the three-judge table is now `tab:threejudges`).
+- **Author e-mail:** mpj2@fordham.edu, in the paper, README and slides.
+- **Removed as superseded:** `docs/report/REPORT.md` (Markdown draft, replaced by the ACL paper), `docs/original_project_plan.docx` (replaced by `docs/PLAN.md`) and `notebooks/homework_src/` (earlier homework code, unused). All are in git history. Older entries that cite `REPORT.md` are left as written; this entry supersedes them.
+- **Kept:** `notebooks/01_router_mps_attempt.ipynb`, because it is the evidence for D-019.

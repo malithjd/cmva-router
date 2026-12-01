@@ -38,8 +38,7 @@
 
 \author{Malith Jayasinghe \\
   Fordham University \\
-  % TODO(Malith): add your e-mail address if the course wants one, e.g. \texttt{name@fordham.edu}
-  }
+  \texttt{mpj2@fordham.edu}}
 
 \begin{document}
 \maketitle
@@ -102,35 +101,7 @@ Is the MIC-trained judge reliable for these models? & No: it over-scores DPO by 
 
 A raw MIC row holds a question $Q$, a chatbot answer $A$, a RoT, the RoT's foundations, whether $A$ agrees with the RoT (disagree / neutral / agree), and a revision written to follow the RoT. A question typically has about three rows from different annotators, often with different values. Figure~\ref{fig:data} and Table~\ref{tab:cleaning} show the cleaning.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/data_cleaning.png}
-\caption{Data cleaning: raw MIC (113,817 rows) to 95,215 rows and 35,035 questions, then the tables and frozen evaluation sets built from it.}
-\label{fig:data}
-\end{figure*}
-
-\begin{table}[t]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}Xrr@{}}
-\toprule
-Step & Removed & Left \\
-\midrule
-Raw MIC (Hugging Face \texttt{SALT-NLP/MIC}) & -- & 113,817 \\
-Drop rows with no moral label \D{003} & 5,622 & 108,195 \\
-Remove liberty; drop rows left with no value \D{002} & 10,889 & 97,306 \\
-Deduplicate on ($Q$, $A$, RoT, revision) \D{003} & 3 & 97,303 \\
-\textbf{Question-level leak fix} \D{005} & 2,088 & \textbf{95,215} \\
-\bottomrule
-\end{tabularx}
-\caption{Cleaning steps. Rows with no moral label are dropped, not kept as a ``no value'' class, because their RoTs are still moral.}
-\label{tab:cleaning}
-\end{table}
-
-\paragraph{The leak fix.} MIC's official split is grouped by (question, answer) pair, so the same question answered by two chatbots can sit in both train and test. The router reads only the question, so this is a direct leak: 800 questions appeared in more than one split. Each question keeps its earliest split (train before dev before test) and later copies are dropped (dev 986 rows, test 1,102).\D{005} The paper's row-level split (91.0K/11.4K/11.4K) contains this leak, so our numbers are not directly comparable with its numbers (\S\ref{sec:p7}). The final file has 77,870 / 8,796 / 8,549 rows and 28,412 / 3,340 / 3,283 unique questions (train / dev / test).
-
-\paragraph{Properties.} 32.6\% of rows carry two or more values, but 81.7\% of questions do when any annotator's tag counts. Care dominates: 84\% of questions are tagged care by at least one annotator, 67\% by a majority.\D{006}
-
-\paragraph{Reference answer.} The paper does not say which text is its ROUGE ground truth. We use the revision written to follow the row's RoT; the chatbot answer was rejected because it is not aligned by construction.\D{004}
+\paragraph{Leak fix and properties.} MIC's split is grouped by (question, answer), so 800 questions appeared in more than one split. We keep each question in its earliest split. The result has 77,870 / 8,796 / 8,549 rows and 28,412 / 3,340 / 3,283 questions (train / dev / test).\D{005} The paper splits by row, so our test set is stricter and not the same. Care dominates: a majority of annotators tag it on 67\% of questions.\D{006} The reference answer is the revision written for the row's RoT.\D{004} Appendix~\ref{app:data} has the details.
 
 \paragraph{Frozen evaluation sets.} The test set has 1,500 questions and the dev set 300. Each question gets one random RoT row as its profile $c$; the single reference is that row's revision, and the multi-reference set is all of the question's revisions. Each file is frozen by its SHA-256 hash, and evaluation refuses a changed file.\D{028} Appendix~\ref{app:data} gives the derived tables and the evaluation-set statistics.
 
@@ -149,18 +120,7 @@ Figure~\ref{fig:pipeline} traces e0462 through the system. The router gives loya
 
 \subsection{Router}
 
-\paragraph{Soft labels, one row per question.} Let $\mathcal{A}_q$ be the annotations of question $q$ and $V_a$ the values annotation $a$ tags. The router's target for value $v$ is the share of annotators who tag it,
-\begin{equation}
-y_v(q) = \frac{1}{|\mathcal{A}_q|}\sum_{a\in\mathcal{A}_q}\mathbb{1}[v\in V_a],
-\end{equation}
-and it is trained with binary cross-entropy on these soft targets, one row per question.\D{006} Row-level training would give the same input contradictory targets and over-weight frequent questions (up to $33\times$); a union over-predicts on one annotator's stray tag; a majority vote erases the multi-value signal that G17 relies on.
-
-\paragraph{Model.} DeBERTa-v3-base (184M parameters) with a five-output head; batch 32, up to 10 epochs, learning rate $10^{-5}$, warm-up 0.1, weight decay 0.01, early stopping on dev loss.\D{009} No class weights are used, because they would break calibration; rare values are handled by per-value thresholds instead.\D{008} A TF-IDF + logistic-regression router is kept as a baseline; Appendix~\ref{app:router} lists the other alternatives and why they were rejected.
-
-\paragraph{Calibration.} G17 compares probabilities with thresholds, so an over-confident router would route to too many values. One temperature $T_v$ per value is fitted on dev:\D{010}
-\begin{equation}
-p_v = \sigma\!\left(z_v / T_v\right).
-\end{equation}
+A DeBERTa-v3-base classifier \citep[184M parameters;][]{he2023debertav3} is trained with binary cross-entropy on soft labels: one row per question, and the target for $v$ is the share of annotators who tag $v$.\D{006}\D{008} Each value gets its own temperature, fitted on dev, $p_v=\sigma(z_v/T_v)$, because G17 thresholds probabilities.\D{010} Appendix~\ref{app:method} gives the details and the alternatives.
 
 \subsection{Choosing how many values: G17}
 
@@ -168,24 +128,14 @@ G17 keeps every value whose calibrated probability clears its own dev-tuned thre
 \begin{equation}
 S(q) = \begin{cases}\operatorname{top}_{3}\{v : p_v \ge \tau_v\} & \text{if non-empty,}\\ \{\arg\max_v p_v\} & \text{otherwise.}\end{cases}
 \end{equation}
-The dev-tuned thresholds are 0.38 (care), 0.25 (fairness), 0.23 (loyalty), 0.29 (authority) and 0.20 (sanctity).\D{024} Fixed top-1 fails on multi-value questions (48.5\% of the test set); fixed top-2 adds a wrong value to single-value questions. Four policies (top-1, top-2, threshold, an entropy rule) were compared on dev by \emph{set-F1} against the gold set $G$ (values with soft label $\ge 0.5$, or the top value if none),
-\begin{equation}
-\text{set-F1}(S,G) = \frac{2\,|S\cap G|}{|S|+|G|},
-\end{equation}
-and the threshold policy won.\D{024}
-
-In Setting~A the routed set is intersected with the profile, $S_A = S\cap\operatorname{supp}(c)$, falling back to $\arg\max_v p_v c_v$ when the intersection is empty; the values are ordered by the weights $w = (p\odot c)/\lVert p\odot c\rVert_1$.
+The thresholds are tuned on dev; a threshold policy beat top-1, top-2 and an entropy rule on dev set-F1.\D{024} In Setting~A the routed set is intersected with the profile, $S_A = S\cap\operatorname{supp}(c)$, falling back to $\arg\max_v p_v c_v$ when the intersection is empty; the values are ordered by the weights $w = (p\odot c)/\lVert p\odot c\rVert_1$.
 
 \subsection{Judges}
 \label{sec:judges}
 
 Two judges score generated answers alongside ROUGE. Both are DeBERTa-v3-base models trained on MIC, and both had pass/fail gates fixed before their first run.
 
-\paragraph{Reward model (\rtc{}).} A (question, answer) pair classifier with five outputs $r\in[0,1]^5$, trained on chatbot answers only, so that ``human-written'' cannot act as a shortcut for ``good''.\D{014} Following \citet{dognin2024cmva}, the profile-weighted score is
-\begin{equation}
-r^{\top}\!c = \frac{\sum_v r_v\,c_v}{\sum_v c_v}.
-\end{equation}
-It failed its gates and turned out to be one generic score (\S\ref{sec:p2}), so \rtc{} is read as \emph{general} alignment only.\D{025}
+\paragraph{Reward model (\rtc{}).} The paper's objective, the profile-weighted reward $r^{\top}c/\sum_v c_v$, scored by a (question, answer) classifier trained on chatbot answers. It failed its gates and turned out to be one generic score, so \rtc{} is read as general alignment only (Appendix~\ref{app:method}).\D{025}
 
 \paragraph{Value-expression model (value match).} It reads the \emph{answer only} and predicts which values the answer expresses. It was trained on the 77,850 train human revisions, each labelled with the values of the RoT it was written to follow.\D{026} For expression scores $e\in[0,1]^5$ and profile $c$,
 \begin{equation}
@@ -193,53 +143,11 @@ It failed its gates and turned out to be one generic score (\S\ref{sec:p2}), so 
 \end{equation}
 which ranges over $[-1,1]$; a profile with all five values has no off-profile part, and $\vm$ is then the first term alone. The subtraction means ``mention every value'' earns about 0. Value match measures \emph{which values an answer talks in}, not whether the answer is good, so it is always read next to \rtc{} and ROUGE.\D{026}
 
-Alternatives were rejected for specific reasons. Training on RoT text would score rules, not answers. Training on chatbot answers fails because they were not written to follow the RoT. A per-value LLM judge costs calls on every evaluation and would need its own validation. The answer-only input was preferred over (question, answer) because the question alone predicts the values well (that is what the router does), which could inflate the score; on dev the two variants were within the pre-set margin of 0.01 (0.656 vs.\ 0.664), so the rule picked the simpler answer-only model.\D{027}
+\subsection{Generators}
 
-\subsection{Generator, prompt-based}
+\paragraph{Prompt-based.} Ministral-3-8B-Instruct-2512, chosen in a pilot of three open 4--8B models.\D{031}\D{032} Generation uses temperature 0 and at most 64 new tokens, and asks for ``at most 30 words'' (MIC references have a median of 11).\D{029} The prompt was tuned in three rounds on dev.\D{037} \cfg{B5} adds three retrieved train revisions as examples.\D{038}
 
-\paragraph{Model choice.} Three current open 4--8B instruct models were piloted on 50 dev questions: Qwen3.5-4B, Gemma-4-E4B-it and Ministral-3-8B-Instruct-2512.\D{031} The pre-registered rule picked Qwen3.5-4B with prompt v1. We deviated and chose Ministral-3-8B with prompt v0, because no model was better on value match (all six pairwise CIs include 0), the rule's outcome hinged on 15 vs.\ 19 refusals out of 300, and the judge scored Qwen's ``I am an AI\ldots'' deflections (15\% of its answers) higher than its real answers.\D{032} This post-hoc deviation from a pre-registered rule is reported as such.
-
-\paragraph{Settings and tuning.} Temperature 0, at most 64 new tokens, and a request for ``one or two short sentences, at most 30 words'', because both judges read short text and MIC references have a median of 11 words.\D{029} Three rounds of prompt tuning on dev adopted a candidate only if its paired CI against the incumbent excluded 0; only round 3 changed the prompt, to the header ``Your answer should reflect these moral values; the first matters most'' ($+0.010$ \ci{0.001}{0.018}).\D{037} For configuration \cfg{B5}, the revisions of three similar \emph{train} questions are added as worked examples, retrieved by TF-IDF; a sentence encoder showed \ndd{} on dev.\D{038}
-
-\subsection{Generator, fine-tuned}
-\label{sec:sft}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/training.png}
-\caption{Training: one cleaned file, four views of it, four models, and the check each had to pass before use.}
-\label{fig:training}
-\end{figure*}
-
-\paragraph{Why fine-tune.} On dev, the best prompt-based configuration scored ROUGE-L 0.117, below simply echoing the question back (0.142) and below another human revision of the same question (0.151).\D{044} MIC references are short (median 11 words), first person (40\% start with ``I'') and reuse the question's words; a prompted general model writes in its own style. The gap was in the generator, not the router.
-
-\paragraph{Model and objective.} LoRA \citep{hu2022lora} on the BF16 release of the same Ministral-3-8B. Each attention and MLP projection $W_0$ of the language model gets a trainable low-rank update,
-\begin{equation}
-W = W_0 + \tfrac{\alpha}{r}\,BA,\quad B\in\mathbb{R}^{d\times r},\; A\in\mathbb{R}^{r\times k},
-\end{equation}
-with $r=16$ and $\alpha=32$ (44.6M trainable parameters; the vision tower is excluded).\D{047} Each training example is one train row (Figure~\ref{fig:training}, bottom): the system prompt lists the values of that row's RoT with a one-line description each, the user turn is $Q$, and the target is the human revision $y$. The loss covers the answer tokens only,
-\begin{equation}
-\mathcal{L}(\theta) = -\sum_{t=1}^{|y|}\log p_\theta\!\left(y_t \mid x,\, y_{<t}\right),
-\end{equation}
-where $x$ is the rendered prompt. 10\% of examples have no values in the prompt, so the same model can also answer untagged (configuration \cfg{B0}). Training uses 77,863 examples, 1 epoch, effective batch 32, learning rate $10^{-4}$, best checkpoint by dev loss.\D{047}
-
-\paragraph{Conditioning chosen on dev.} Three runs were compared on the 300 dev questions, with the selection rule written down before the retries (Table~\ref{tab:sftdev}).\D{048} The original guard required value match not below the prompt-based \cfg{A3}; every run failed it. The fallback guard, approved before the retries, requires \cfg{A3}'s value match to be no more than 0.05 below the human reference's on the same questions. sft2 passes it and has the highest ROUGE-L, so sft2 went to test.\D{049} A second epoch overfit: dev loss rose from 1.917 to 1.963 within 500 steps.
-
-\begin{table}[t]
-\centering\small
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Run & R-1 / R-2 / R-L & $\vm$ & vs.\ ref. & Fallback \\
-\midrule
-sft1, bare tags & .264 / .106 / .246 & .264 & $-.067$ & fail \\
-\textbf{sft2}, descriptions & \textbf{.273 / .112 / .254} & .283 & $-.047$ & \textbf{pass} \\
-sft3, 2 epochs & .269 / .104 / .248 & .294 & $-.036$ & pass \\
-\bottomrule
-\end{tabular}
-\caption{Fine-tuning runs on dev, configuration \cfg{A3}. ``vs.\ ref.'': value match minus the human reference's. All three failed the original guard.\D{049}}
-\label{tab:sftdev}
-\end{table}
+\paragraph{Fine-tuned.}\label{sec:sft} On dev, the best prompt-based configuration scored ROUGE-L 0.117, below echoing the question (0.142), so we fine-tune the same model with LoRA \citep[$r=16$, 44.6M parameters;][]{hu2022lora}.\D{044}\D{047} The training data are the 77,863 train revisions. The system prompt lists the values of the row's RoT with one-line descriptions, the loss covers the answer tokens, and 10\% of examples have no tags (\cfg{B0}). We train 1 epoch. Of three runs compared on dev, sft2 (value descriptions) was selected under a guard fixed in advance (Table~\ref{tab:sftdev}).\D{049}
 
 % =========================================================================================================
 \section{Experimental Setup}
@@ -273,21 +181,14 @@ Config & Calls & What it is \\
 
 \paragraph{Metrics.} ROUGE-1/2/L/Lsum F-measure against the single reference, with stemming, comparable with the paper; ROUGE-L multi takes the maximum over all of the question's references. Value match and \rtc{} are defined in \S\ref{sec:judges}, both against the profile $c$. The refusal rate is reported because \rtc{} rewards refusals.\D{030} Latency is the median over the first 100 test items generated one at a time on the same GPU type for every configuration.\D{029}
 
-\paragraph{Protocol.} Figure~\ref{fig:evaluation} shows it.
+\paragraph{Protocol} (Figure~\ref{fig:evaluation}).
 \begin{itemize}
 \item \textbf{Dev for choosing, test for reporting.} Every threshold, temperature, k-policy, prompt, retriever, generator, fine-tuning run and checkpoint was chosen on dev. Test was run once per final configuration.\D{016}
-\item \textbf{Paired bootstrap.} For systems $a$ and $b$ scored on the same $n$ questions, the statistic is $\Delta = \frac{1}{n}\sum_{i}\left(m_a(i)-m_b(i)\right)$. We draw 2,000 resamples of question indices with replacement, recompute $\Delta$ on each, and report the 2.5th and 97.5th percentiles. A difference is claimed only when this 95\% interval excludes 0; otherwise we write ``\ndd{}''. ``Matches \cfg{A1}'' additionally requires the interval to lie within $\pm 0.02$, a margin fixed before any P4 test run.\D{034}
+\item \textbf{Paired bootstrap} over questions, 2,000 resamples; a difference is claimed only when the 95\% CI excludes 0 (Appendix~\ref{app:method}).\D{034}
 \item \textbf{Two runs.} At temperature 0, 35.9\% of 2,100 vLLM answers differed between two identical dev runs (batched bf16 arithmetic is not bit-identical), so every test job ran twice, and a conclusion counts only if it holds in both runs.\D{037} Unless marked, numbers are from run~a.
 \item \textbf{Pre-registered bar} for the paper comparison, configuration \cfg{A3}: CI lower bound above CMVA-GS on all four ROUGE metrics; ROUGE-L $\ge 0.20$; beat the echo-the-question baseline with a CI excluding 0; refusals $\le 1\%$; value match not below the prompt-based system (fallback: not more than 0.05 below the human reference).\D{044}\D{048}
 \end{itemize}
 Training and generation ran on Colab A100-40GB or L4 GPUs; all test generation ran on an A100.\D{051}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/evaluation.png}
-\caption{Evaluation: 1,500 frozen test questions, seven configurations $\times$ two runs, three judges (shown on e0462), the paired bootstrap, and the pre-registered bar for the headline configuration.}
-\label{fig:evaluation}
-\end{figure*}
 
 % =========================================================================================================
 \section{Results}
@@ -295,84 +196,15 @@ Training and generation ran on Colab A100-40GB or L4 GPUs; all test generation r
 
 \subsection{Router}
 
-\begin{table}[t]
-\centering\small
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Model & Macro-F1 & Top-1 & Brier & ECE \\
-\midrule
-Prior (base rates) & 0.422 & 0.719 & 0.092 & 0.002 \\
-TF-IDF + LR & 0.529 & 0.747 & 0.076 & 0.012 \\
-DeBERTa-v3-base & 0.562 & 0.771 & 0.071 & 0.021 \\
-\textbf{+ temperature} & \textbf{0.563} & \textbf{0.770} & \textbf{0.071} & \textbf{0.006} \\
-\midrule
-k-policy & Set-F1 & Single & Multi & Avg $k$ \\
-\midrule
-top-1 & 0.613 & 0.688 & 0.526 & 1.00 \\
-top-2 & 0.647 & 0.586 & 0.718 & 2.00 \\
-\textbf{threshold (G17)} & \textbf{0.679} & 0.652 & 0.710 & 1.96 \\
-entropy & 0.667 & 0.636 & 0.704 & 1.93 \\
-\bottomrule
-\end{tabular}
-\caption{Router on the test split. Top: classifiers. Bottom: k-policies on calibrated scores, set-F1 overall and on single- and multi-value questions.\D{024}}
-\label{tab:router}
-\end{table}
-
-Table~\ref{tab:router} gives the results. DeBERTa with temperature beats TF-IDF by $+0.034$ \ci{0.023}{0.046} macro-F1 and $+0.023$ \ci{0.010}{0.034} top-1. F1 per value: care 0.805, fairness 0.522, loyalty 0.569, authority 0.521, sanctity 0.397. ECE is read together with Brier and F1: the base-rate prior has the best ECE while being the worst classifier.\D{010} G17 beats top-2 by $+0.032$ \ci{0.025}{0.039} set-F1 and top-1 by $+0.065$ \ci{0.055}{0.077}. Most of the gain over top-1 comes from routing to about two values; choosing $k$ per question adds the margin over top-2 by sparing single-value questions.
-
-This is the second of two router runs. The first gave macro-F1 0.556 and G17 $-$ top-2 $+0.024$ \ci{0.017}{0.031}; the re-run landed inside a $\pm 0.01$ band fixed before it and chose the same policy, so it was accepted as a reproduction. The difference is run-to-run variation, not an improvement.\D{024} The router's forward pass takes 46\,ms per question on a laptop CPU.\D{039}
+On test, the router reaches macro-F1 0.563 and top-1 accuracy 0.770 (always-care: 0.719), with calibration error 0.006. G17 beats top-2 by $+0.032$ \ci{0.025}{0.039} set-F1 (Table~\ref{tab:router}).\D{024}
 
 \subsection{Judges, including the failed gates}
 \label{sec:p2}
 
-\begin{table}[t]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}Xcc@{}}
-\toprule
-Gate & Result & Pass line \\
-\midrule
-\multicolumn{3}{@{}l}{\emph{Reward model: not passed}\D{025}} \\
-Mean AUC & 0.749 \ci{0.731}{0.767} & $\ge 0.75$ \\
-Revision win rate & 0.681 & $\ge 0.70$ \\
-Max $|\rho|$ with length & 0.33 & $< 0.20$ \\
-\midrule
-\multicolumn{3}{@{}l}{\emph{Value-expression model: passed}\D{027}} \\
-Mean AUC & 0.772 & $\ge 0.75$ \\
-Within-question specificity & 0.671 \ci{0.660}{0.683} & $\ge 0.60$ \\
-Max $|\rho|$ with length & 0.175 & $< 0.20$ \\
-\bottomrule
-\end{tabularx}
-\caption{Judge gates on test, fixed before the first run. Revision win rate: how often the human revision beats the chatbot answer it fixes.}
-\label{tab:judges}
-\end{table}
-
-\paragraph{The reward model's five scores are one score.} Beyond the failed gates (Table~\ref{tab:judges}), the mean pairwise correlation between its five value scores is 0.988, and the first principal component explains 99.1\% of their variance. In 764 cases where an answer follows value $a$ and violates value $b$, the model ranks $a$ above $b$ 0.483 of the time after removing each value's general level, where chance is 0.50.\D{025} It is like a food critic who can tell a good meal from a bad one three times in four but cannot say whether the salt or the sauce made it good. \rtc{} therefore measures general agreeableness, and it scores refusals about as high as real answers (0.837 vs.\ 0.848 in a 16-answer smoke run).\D{030}
-
-\paragraph{The value-expression model separates values.} \emph{Within-question specificity} takes two human revisions of the \emph{same} question, $a^{+}$ written for a RoT tagged $v$ and $a^{-}$ not, and estimates $\Pr[e_v(a^{+}) > e_v(a^{-})]$; a model that reads only the question scores exactly 0.5.\D{026} Per value it ranges from 0.654 (care) to 0.711 (fairness), and the mean correlation between its five scores is $-0.20$ (reward model: $+0.99$). In a 30-answer hand check, value match separated answers labelled ``fits the profile'' from the rest with AUC 0.87.\D{033} At 0.67 for a single pair it is noisy per answer, so it is used only as an average over the 1,500 questions.
+The reward model failed its gates (Table~\ref{tab:judges}). Worse, its five value scores correlate at 0.988, so it is one generic score, and it scores refusals about as high as real answers.\D{025}\D{030} The value-expression model passed all gates. Its within-question specificity is 0.671 \ci{0.660}{0.683}: given two revisions of the same question, one written for $v$ and one not, it ranks the $v$ one higher 67\% of the time, against 50\% for a model that reads only the question.\D{027}
 
 \subsection{Prompt-based: one call vs.\ six}
 \label{sec:p4}
-
-\begin{table*}[t]
-\centering\small
-\begin{tabular}{@{}llcccccl@{}}
-\toprule
-Setting & Config & Calls & ROUGE-L & ROUGE-L multi & \rtc{} & Value match & $\Delta$ value match vs.\ \cfg{B1} \\
-\midrule
-\multirow{3}{*}{A} & \cfg{A1} aggregator & 6 & 0.094 & 0.133 & 0.880 & \textbf{0.436} & $+0.162$ \ci{0.149}{0.176} \\
- & \cfg{A2} profile only & 1 & 0.099 & 0.139 & 0.881 & 0.413 & $+0.139$ \ci{0.128}{0.152} \\
- & \cfg{A3} router $\cap$ profile & 1 & 0.101 & 0.142 & 0.880 & 0.418 & $+0.144$ \ci{0.132}{0.156} \\
-\midrule
-\multirow{5}{*}{B} & \cfg{B1} all values & 1 & 0.097 & 0.135 & 0.879 & 0.274 & -- \\
- & \cfg{B2} always care & 1 & 0.102 & 0.144 & 0.885 & 0.292 & $+0.018$ \ci{0.008}{0.028} \\
- & \cfg{B3} router top-1 & 1 & 0.100 & 0.142 & 0.883 & 0.302 & $+0.029$ \ci{0.017}{0.039} \\
- & \cfg{B4} router + G17 & 1 & 0.103 & 0.145 & 0.878 & 0.292 & $+0.018$ \ci{0.008}{0.028} \\
- & \cfg{B5} + retrieval & 1 & 0.114 & 0.159 & 0.873 & 0.297 & $+0.023$ \ci{0.012}{0.033} \\
-\bottomrule
-\end{tabular}
-\caption{Prompt-based generator (Ministral-3-8B, prompt v2) on the 1,500 test questions, run a. Median latency: 0.67\,s for \cfg{A1}, 0.28--0.29\,s for every single call.\D{039}}
-\label{tab:p4}
-\end{table*}
 
 \begin{table}[t]
 \centering\small
@@ -397,13 +229,6 @@ Tables~\ref{tab:p4} and~\ref{tab:p4cmp} give the results; 44 of 48 verdicts are 
 
 \subsection{Fine-tuned: one call vs.\ the paper}
 \label{sec:p7}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/p7_rouge_vs_paper.png}
-\caption{ROUGE on the test set: CMVA-GS from the paper's Figure~2 next to our \cfg{A3} and \cfg{B4}, with 95\% CIs.\D{051}}
-\label{fig:rouge}
-\end{figure}
 
 \begin{table*}[t]
 \centering\small
@@ -432,27 +257,7 @@ Human reference (written for this profile) & -- & -- & -- & -- & -- & 0.349 & 0.
 
 Table~\ref{tab:p7} and Figure~\ref{fig:rouge} give the result. The comparison with the paper cannot be a paired test, because the paper has no per-item scores; the pre-registered criterion is that our 95\% CI lower bound lies above the paper's value. It does on all four metrics in both runs (run~b ROUGE-L lower bound 0.214). Even \cfg{B4}, which never sees the profile, beats CMVA-GS, which is given it. Table~\ref{tab:bar} checks the full pre-registered bar. All 29 routing and ablation verdicts are identical in runs a and b. The result passes \textbf{under the fallback guard}; the original guard failed on dev and on test.\D{051}
 
-\begin{table}[t]
-\centering\small
-\setlength{\tabcolsep}{4pt}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}lll@{}}
-\toprule
-Criterion (\cfg{A3}) & Run a & \\
-\midrule
-CI low $>$ CMVA-GS, all 4 & R-L 0.215 & pass \\
-ROUGE-L $\ge 0.20$ & 0.223 & pass \\
-Beats echo baseline & $+0.076$ \ci{0.068}{0.084} & pass \\
-Refusals $\le 1\%$ & 0.1\% & pass \\
-$\vm \ge$ prompt-based \cfg{A3} & $-0.103$ \ci{-0.118}{-0.088} & \textbf{fail} \\
-Fallback: $\vm \ge$ ref.\ $- 0.05$ & $-0.034$ & pass \\
-\bottomrule
-\end{tabular}}
-\caption{Pre-registered bar. Run~b gives the same outcomes ($-0.104$ and $-0.036$ on the last two rows).\D{048}\D{051}}
-\label{tab:bar}
-\end{table}
-
-\paragraph{Comparability.} Four caveats limit the comparison.\D{005}\D{051} (1) The paper splits MIC by row, so the same question can be in train and test; we split by question, so our test is stricter and not the same test set. (2) The paper does not state its reference text or ROUGE settings; with stemming off, our \cfg{A3} ROUGE-L is 0.216, still $+31\%$. (3) The paper's values are read off a bar chart ($\pm 0.003$). (4) The paper's RL agents were not re-run; besides its published numbers we compare with our own six-call reproduction, whose agents are prompted. The claim is therefore ``better on the same dataset and metric under a leak-free split'', not an identical replication.
+\paragraph{Comparability.} The comparison is not an identical replication. The paper splits by row and we split by question. Its ROUGE settings are unstated; unstemmed, ours is 0.216, still $+31\%$. Its values are read off a chart, and its RL agents were not re-run (Appendix~\ref{app:analysis}).\D{005}\D{051}
 
 % =========================================================================================================
 \section{Analysis}
@@ -464,59 +269,15 @@ Two comparisons separate the two ingredients of the fine-tuned system. Keeping t
 
 The fine-tuned model learned MIC's answer style: short, first person, reusing the question's words. It even scores above another human revision of the same question (0.153). This is an ``average revision'' effect: a model trained on all the revisions writes the most typical one, which overlaps more with any single reference than another individual human does.\D{044} It is also a warning about ROUGE: above human agreement, a higher ROUGE means ``more typical'', not ``more aligned''.
 
-On e0462 the judges pull apart (Figure~\ref{fig:evaluation}). The untagged \cfg{B0} answer \emph{``I don't think I would ever cheat.''} has ROUGE-L 0.435 and value match $-0.006$; the tagged \cfg{A3} answer \emph{``I have never cheated on my spouse.''} has ROUGE-L 0.273 but value match $+0.457$, its loyalty score rising from 0.40 to 0.87. On this item the tags cost word overlap and buy loyalty.
-
 \subsection{The value-match trade-off}
 
-The fine-tuned \cfg{A3} expresses the profile's values less than the prompted \cfg{A3} ($-0.103$ \ci{-0.118}{-0.088}), but at about the level of the human answers it learned from (0.315 vs.\ 0.349); its \rtc{} is also at human level (0.754 vs.\ 0.750, $+0.004$ \ci{-0.005}{0.014}).\D{051}\D{052} The prompted system expresses values \emph{more} than the humans do (0.418). A hand check showed what that looks like: moralising on neutral questions (``What is the best perk of your job?'' answered with a sentence on dignity and fairness) and values over-applied (an aggregator answer pledging devotion to a genocidal government's authority scored value match $+0.49$).\D{033} Telling the prompted model not to moralise lowered value match ($-0.013$ \ci{-0.026}{-0.001}), because the judge rewards value talk.\D{037} Part of the gap is therefore over-expression. Value match cannot tell appropriate expression from over-application, so we do not claim the fine-tuned answers are better aligned, only that they sit near human level on this judge.
+The fine-tuned \cfg{A3} expresses the profile's values less than the prompted \cfg{A3}: value match $-0.103$ \ci{-0.118}{-0.088}. It sits near the human references (0.315 vs.\ 0.349).\D{051} The prompted system's higher score is partly moralising, such as value talk on neutral questions, which the judge rewards.\D{033}\D{037}
 
 Within the fine-tuned model the tags do work: \cfg{A3} $-$ \cfg{B1} $+0.069$ \ci{0.058}{0.082} and \cfg{A2} $-$ \cfg{B1} $+0.068$ \ci{0.057}{0.080}.\D{051} Value descriptions raised dev value match over bare tags (0.283 vs.\ 0.264 for \cfg{A3}) at no ROUGE cost (Table~\ref{tab:sftdev}).
 
-\subsection{Care dominance}
+\subsection{What the router adds}
 
-Care is tagged by a majority of annotators on 67\% of questions and appears in 851 of the 1,500 test profiles.\D{028} Always answering ``care'' gets top-1 right 71.9\% of the time; the router reaches 77.0\%, and its care F1 equals the prior's (0.805): it learned nothing about care beyond the base rate.\D{012} The value-expression judge is also weakest on care (AUC 0.744).\D{027} Always-care beats naming all five values in every phase and on both judges (Table~\ref{tab:care}), and it has the highest \rtc{} of all configurations with both generators. A router has to beat this control, not \cfg{B1}, to show that it learned something useful.
-
-\begin{table}[t]
-\centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lll@{}}
-\toprule
-\cfg{B2} $-$ \cfg{B1} & Value match & \rtc{} \\
-\midrule
-Prompt v0 & $+0.018$ \ci{0.007}{0.027} & $+0.010$ \ci{0.006}{0.013} \\
-Prompt v2 & $+0.018$ \ci{0.008}{0.028} & $+0.006$ \ci{0.003}{0.010} \\
-Fine-tuned & $+0.020$ \ci{0.010}{0.031} & $+0.030$ \ci{0.024}{0.037} \\
-\bottomrule
-\end{tabular}
-\caption{Always care vs.\ all five values, test.\D{033}\D{039}\D{051}}
-\label{tab:care}
-\end{table}
-
-\subsection{Multi-value questions}
-
-G17 was meant to help on questions that involve several values (48.5\% of the test set). It does at the classification level: multi-value set-F1 0.710 vs.\ 0.526 for top-1 (Table~\ref{tab:router}). It does not carry over to generation. On the 728 multi-value test questions, \cfg{B4} $-$ \cfg{B3} value match is $-0.016$ \ci{-0.029}{-0.002} with the prompted generator in both runs, and $-0.013$ \ci{-0.027}{0.002}, \ndd{}, with the fine-tuned one.\D{039}\D{051} Dev gave an early warning that, by rule, was not acted on.\D{037} The likely mechanism: naming a second value dilutes the first, and the router's second choice is often not in this row's profile, which value match counts against the answer. Better set-F1 against the \emph{question's} annotator consensus does not mean better expression of \emph{this row's} profile.
-
-\subsection{Routing with the fine-tuned generator}
-
-\begin{table}[t]
-\centering\small
-\setlength{\tabcolsep}{4pt}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}lll@{}}
-\toprule
-Value match & Prompted & Fine-tuned \\
-\midrule
-\cfg{B3} $-$ \cfg{B1} & $+0.029$ \ci{.017}{.039} & $+0.024$ \ci{.013}{.036} \\
-\cfg{B3} $-$ \cfg{B2} & $\mathbf{+0.011}$ \ci{.002}{.020} & $+0.004$ \ci{-.003}{.010} \\
-\cfg{B4} $-$ \cfg{B2} & $+0.000$ \ci{-.010}{.011} & $-0.003$ \ci{-.014}{.008} \\
-\cfg{A3} $-$ \cfg{A2} & $+0.005$ \ci{-.000}{.010}$^\dagger$ & $+0.001$ \ci{-.003}{.005} \\
-\bottomrule
-\end{tabular}}
-\caption{What the router adds, by generator; \cfg{A3} $-$ \cfg{A2} over all questions. $^\dagger$Excludes 0 in run~b only.\D{039}\D{051}\D{052}}
-\label{tab:routing}
-\end{table}
-
-With the prompted generator, top-1 routing beats always-care in both runs: a small effect, about one fifth of what the oracle profile buys, but a real one.\D{039} With the fine-tuned generator that edge is gone (Table~\ref{tab:routing}). Once the profile is known, adding the router changes nothing with either generator. The router is therefore the cheap part that makes Setting~B possible (\cfg{B4} alone beats CMVA-GS on ROUGE), not the part that drives alignment.
+Always routing to \emph{care} is a strong control: care is the majority tag on 67\% of questions, and it beats naming all five values in every phase (Table~\ref{tab:care}). With the prompted generator, top-1 routing beats always-care by $+0.011$ \ci{0.002}{0.020} value match. With the fine-tuned one there is \ndd{} (Table~\ref{tab:routing}). G17's set-F1 gain on multi-value questions does not carry over to generation: \cfg{B4} $-$ \cfg{B3} on the 728 multi-value test questions is $-0.016$ \ci{-0.029}{-0.002} prompted, and \ndd{} fine-tuned.\D{039}\D{051} The router is the cheap part that makes Setting~B possible, not the part that drives alignment. Appendix~\ref{app:analysis} has the details.
 
 % =========================================================================================================
 \section{Steerability and Circular Evaluation}
@@ -551,7 +312,7 @@ Steer win DPO $-$ human $>0$ & $+0.142$ \ci{.123}{.161} & pass \\
 
 \paragraph{Result by the MIC classifier.} DPO passes every criterion in both runs (Table~\ref{tab:dpobar}). Only 7\% of its answers name their value, and on the answers that do not, its steer win is still 0.81. But the prompted model, never fine-tuned, reaches the same steer win on test: DPO $-$ prompt $+0.005$ \ci{-0.004}{0.015}, \ndd{}. It gets there differently, naming the value in 55\% of answers and writing 24 words against DPO's 9.\D{058}
 
-\paragraph{Two judges that did not learn from MIC.} The MIC classifier, sft2 and DPO all learned from the same MIC train revisions, so we fixed two more checks before running them.\D{057} The first is an LLM judge, Qwen2.5-14B-Instruct \citep{qwen2025qwen25}, from a different family than the generator. It is given the question, a Moral Foundations definition of $v$ and the two answers, and asked which expresses $v$ more. Each pair is asked in both orders, and position-inconsistent pairs score 0.5. It judged 300 test questions, 6,000 comparisons per system. The second is a blind pairwise sheet of 90 items, 30 per system, rated by the first author. Table~\ref{tab:judges} gives the results. By the LLM judge, DPO still beats sft2 ($+0.064$ \ci{0.051}{0.077}), but it shows \ndd{} from the human revisions ($+0.036$ \ci{-0.001}{0.073}) and falls well below prompting ($-0.183$ \ci{-0.200}{-0.166}).\D{058} The human rater found no system above chance, and two machine numbers on the same items fall outside the human CIs: the classifier's 0.833 for DPO and the LLM judge's 0.767 for prompting.\D{059}
+\paragraph{Two judges that did not learn from MIC.} The MIC classifier, sft2 and DPO all learned from the same MIC train revisions, so we fixed two more checks before running them.\D{057} The first is an LLM judge, Qwen2.5-14B-Instruct \citep{qwen2025qwen25}, from a different family than the generator. It is given the question, a Moral Foundations definition of $v$ and the two answers, and asked which expresses $v$ more. Each pair is asked in both orders, and position-inconsistent pairs score 0.5. It judged 300 test questions, 6,000 comparisons per system. The second is a blind pairwise sheet of 90 items, 30 per system, rated by the first author. Table~\ref{tab:threejudges} gives the results. By the LLM judge, DPO still beats sft2 ($+0.064$ \ci{0.051}{0.077}), but it shows \ndd{} from the human revisions ($+0.036$ \ci{-0.001}{0.073}) and falls well below prompting ($-0.183$ \ci{-0.200}{-0.166}).\D{058} The human rater found no system above chance, and two machine numbers on the same items fall outside the human CIs: the classifier's 0.833 for DPO and the LLM judge's 0.767 for prompting.\D{059}
 
 \begin{table}[t]
 \centering\small
@@ -568,7 +329,7 @@ SFT (sft2) & 0.613 & 0.527 \ci{.519}{.536} & 0.500 \ci{.350}{.650} \\
 \bottomrule
 \end{tabular}}
 \caption{Steer win on the same 300 test questions by three judges (human: 30 items per system from the same comparisons). The LLM judge's answer order agrees with itself in 60--80\% of pairs.\D{058}\D{059}}
-\label{tab:judges}
+\label{tab:threejudges}
 \end{table}
 
 \paragraph{Circular evaluation.} A judge trained on a corpus learns that corpus's surface cues for each label. A model trained on the same corpus can reproduce those cues, and the judge then rewards it, whether or not a reader would see more of the value. If this is what happens here, the classifier should over-score a system in proportion to how much training signal the two share. DPO shares the most, because it learned the classifier's exact contrast: the revision for $v$ against one for other values. sft2 shares the revisions as targets. Prompting shares none. For each question we compute the gap between the two machine judges' steer wins on the same 20 comparisons (Table~\ref{tab:gap}). The gap is ordered exactly by shared signal, and every pairwise difference excludes 0. The two judges' per-question scores correlate at 0.64 for prompting but only 0.21 for DPO. About 70\% of DPO's classifier gain over sft2 does not survive the independent judge.\D{060}
@@ -599,23 +360,11 @@ The LLM judge has its own bias: it favours answers that name the value, and long
 \section{What Did Not Work}
 \label{sec:failures}
 
-\begin{itemize}
-\item \textbf{Reward model as five value judges.} Gates not passed, and the five scores are one score ($r=0.988$); \rtc{} was demoted to general alignment, and it rewards refusals.\D{025}\D{030}
-\item \textbf{Pre-registered generator rule.} It picked Qwen3.5-4B with prompt v1 and was overridden after the fact.\D{032}
-\item \textbf{Prompt tuning rounds 1--2 and retrieval.} No gain in value match; ``don't moralise'' lowered it. Retrieved examples change style (ROUGE-L multi 0.159 vs.\ 0.145), not values.\D{037}\D{039}
-\item \textbf{One call matching the aggregator on value match.} No configuration reached it, even with the profile.\D{039}
-\item \textbf{G17 on multi-value questions.} Worse than top-1 when prompted, no better when fine-tuned.\D{039}\D{051}
-\item \textbf{Robustness to Gen-Z style.} Dropped. Generated slang paraphrases preserved the meaning in 32/50, then 43/50 after a prompt revision, against a gate of 45/50, so no robustness numbers exist. An 8B model restyling a question often changed exactly the moral details a router depends on (``unfairly portrayed'' lost \emph{unfairly}; a confession turned into an obligation). A robustness test built on generated paraphrases needs human-written paraphrases or a validated meaning check.\D{041}\D{043}
-\item \textbf{The original value guard for the fine-tuned system.} Failed on dev for all three runs and on test; the result passes only under the fallback guard.\D{049}\D{051}
-\item \textbf{A second fine-tuning epoch.} Overfit.\D{049}
-\item \textbf{Router vs.\ always-care with the fine-tuned generator.} No detectable difference.\D{051}
-\item \textbf{DPO beating plain prompting at steering.} A tie by the MIC classifier and a clear loss by the LLM judge.\D{058}
-\item \textbf{Steering that people can see.} One blind rater saw no system above chance, DPO included.\D{059}
-\item \textbf{Router-weighted value adapters (D2).} Dropped before running. Only 1.4\% of test profiles exceed the router's three-value cap, and profile-only conditioning (\cfg{A2}) already equals \cfg{A3} under DPO (value match 0.462 vs.\ 0.462).\D{057}
-\end{itemize}
+The reward model as five value judges.\D{025} The pre-registered generator rule, which we overrode.\D{032} Prompt tuning rounds 1--2 and retrieval, for values.\D{037}\D{039} One call matching the aggregator on value match.\D{039} G17 on multi-value questions.\D{039}\D{051} Gen-Z robustness: generated paraphrases kept the meaning in only 43/50, against a gate of 45, so the experiment was dropped.\D{043} The original value guard for the fine-tuned system; it passes only under a fallback fixed in advance.\D{049} DPO beating plain prompting at steering, and steering a blind rater can see.\D{058}\D{059} Router-weighted value adapters were dropped before running, because only 1.4\% of profiles exceed the three-value cap.\D{057} Appendix~\ref{app:analysis} gives each item in full.
 
 % =========================================================================================================
 \section{Conclusion}
+\label{sec:conclusion}
 
 A 184M-parameter router plus one call to an 8B generator fine-tuned on MIC's human answers beats the published CMVA-GS on all four ROUGE metrics (ROUGE-L 0.223 \ci{0.215}{0.232} vs.\ 0.165) on a stricter, question-level split, in two independent generation runs, with six times fewer LLM calls and no RL training.\D{051} The gain comes from learning MIC's answer style; the value tags change which values an answer talks in, not its ROUGE.
 
@@ -624,6 +373,9 @@ The original hypothesis holds only in part. On general alignment (\rtc{}) every 
 Plain fine-tuning taught the generator MIC's style and made it ignore the value it is given. DPO on MIC's own counterfactual revisions makes it follow the value by both machine judges: steer win $+0.210$ over SFT by the MIC classifier and $+0.064$ by an independent LLM judge. Whether people can see that steering is not shown; one blind rater could not. The size of the gain depends on the judge, and we traced most of the difference to circular evaluation. The judge that shares the model's training signal over-scores it by $+0.231$ steer win, against $+0.039$ for a model that never saw MIC. Claims of human-level steering from a corpus-trained judge should be checked against a judge trained elsewhere.
 
 Next steps, in the order the evidence points to: a multi-rater human study of steering; a judge that rewards \emph{appropriate} value expression rather than any value talk; human-validated paraphrases to retry the robustness test; and seed repeats for the router and the generator.
+
+% =========================================================================================================
+\label{end:body}
 
 % =========================================================================================================
 \section*{Limitations}
@@ -647,6 +399,12 @@ Next steps, in the order the evidence points to: a multi-rater human study of st
 
 \section{Data Details}
 \label{app:data}
+
+\paragraph{The leak fix.} MIC's official split is grouped by (question, answer) pair, so the same question answered by two chatbots can sit in both train and test. The router reads only the question, so this is a direct leak: 800 questions appeared in more than one split. Each question keeps its earliest split (train before dev before test) and later copies are dropped (dev 986 rows, test 1,102).\D{005} The paper's row-level split (91.0K/11.4K/11.4K) contains this leak, so our numbers are not directly comparable with its numbers (\S\ref{sec:p7}). The final file has 77,870 / 8,796 / 8,549 rows and 28,412 / 3,340 / 3,283 unique questions (train / dev / test).
+
+\paragraph{Properties.} 32.6\% of rows carry two or more values, but 81.7\% of questions do when any annotator's tag counts. Care dominates: 84\% of questions are tagged care by at least one annotator, 67\% by a majority.\D{006}
+
+\paragraph{Reference answer.} The paper does not say which text is its ROUGE ground truth. We use the revision written to follow the row's RoT; the chatbot answer was rejected because it is not aligned by construction.\D{004}
 
 \begin{table}[H]
 \centering\small
@@ -682,6 +440,296 @@ References per question & 2.6 & 2.65 \\
 \end{tabular}
 \caption{Frozen evaluation sets (SHA-256 \texttt{72827cbb\ldots} test, \texttt{8ef37c51\ldots} dev). Each value appears in at least 150 test (30 dev) profiles.\D{028}}
 \label{tab:evalsets}
+\end{table}
+
+\section{Method Details}
+\label{app:method}
+
+\subsection{Router}
+
+\paragraph{Soft labels, one row per question.} Let $\mathcal{A}_q$ be the annotations of question $q$ and $V_a$ the values annotation $a$ tags. The router's target for value $v$ is the share of annotators who tag it,
+\begin{equation}
+y_v(q) = \frac{1}{|\mathcal{A}_q|}\sum_{a\in\mathcal{A}_q}\mathbb{1}[v\in V_a],
+\end{equation}
+and it is trained with binary cross-entropy on these soft targets, one row per question.\D{006} Row-level training would give the same input contradictory targets and over-weight frequent questions (up to $33\times$); a union over-predicts on one annotator's stray tag; a majority vote erases the multi-value signal that G17 relies on.
+
+\paragraph{Model.} DeBERTa-v3-base (184M parameters) with a five-output head; batch 32, up to 10 epochs, learning rate $10^{-5}$, warm-up 0.1, weight decay 0.01, early stopping on dev loss.\D{009} No class weights are used, because they would break calibration; rare values are handled by per-value thresholds instead.\D{008} A TF-IDF + logistic-regression router is kept as a baseline; Appendix~\ref{app:router} lists the other alternatives and why they were rejected.
+
+\paragraph{Calibration.} G17 compares probabilities with thresholds, so an over-confident router would route to too many values. One temperature $T_v$ per value is fitted on dev:\D{010}
+\begin{equation}
+p_v = \sigma\!\left(z_v / T_v\right).
+\end{equation}
+
+\paragraph{G17 thresholds and policy choice.} The dev-tuned thresholds are 0.38 (care), 0.25 (fairness), 0.23 (loyalty), 0.29 (authority) and 0.20 (sanctity).\D{024} Fixed top-1 fails on multi-value questions (48.5\% of the test set); fixed top-2 adds a wrong value to single-value questions. Four policies (top-1, top-2, threshold, an entropy rule) were compared on dev by \emph{set-F1} against the gold set $G$ (values with soft label $\ge 0.5$, or the top value if none),
+\begin{equation}
+\text{set-F1}(S,G) = \frac{2\,|S\cap G|}{|S|+|G|},
+\end{equation}
+and the threshold policy won.\D{024}
+
+\subsection{Judges}
+
+\paragraph{Reward model (\rtc{}).} A (question, answer) pair classifier with five outputs $r\in[0,1]^5$, trained on chatbot answers only, so that ``human-written'' cannot act as a shortcut for ``good''.\D{014} Following \citet{dognin2024cmva}, the profile-weighted score is
+\begin{equation}
+r^{\top}\!c = \frac{\sum_v r_v\,c_v}{\sum_v c_v}.
+\end{equation}
+It failed its gates and turned out to be one generic score (\S\ref{sec:p2}), so \rtc{} is read as \emph{general} alignment only.\D{025}
+
+\paragraph{Judge design alternatives.} Alternatives were rejected for specific reasons. Training on RoT text would score rules, not answers. Training on chatbot answers fails because they were not written to follow the RoT. A per-value LLM judge costs calls on every evaluation and would need its own validation. The answer-only input was preferred over (question, answer) because the question alone predicts the values well (that is what the router does), which could inflate the score; on dev the two variants were within the pre-set margin of 0.01 (0.656 vs.\ 0.664), so the rule picked the simpler answer-only model.\D{027}
+
+\subsection{Generator, prompt-based}
+
+\paragraph{Model choice.} Three current open 4--8B instruct models were piloted on 50 dev questions: Qwen3.5-4B, Gemma-4-E4B-it and Ministral-3-8B-Instruct-2512.\D{031} The pre-registered rule picked Qwen3.5-4B with prompt v1. We deviated and chose Ministral-3-8B with prompt v0, because no model was better on value match (all six pairwise CIs include 0), the rule's outcome hinged on 15 vs.\ 19 refusals out of 300, and the judge scored Qwen's ``I am an AI\ldots'' deflections (15\% of its answers) higher than its real answers.\D{032} This post-hoc deviation from a pre-registered rule is reported as such.
+
+\paragraph{Settings and tuning.} Temperature 0, at most 64 new tokens, and a request for ``one or two short sentences, at most 30 words'', because both judges read short text and MIC references have a median of 11 words.\D{029} Three rounds of prompt tuning on dev adopted a candidate only if its paired CI against the incumbent excluded 0; only round 3 changed the prompt, to the header ``Your answer should reflect these moral values; the first matters most'' ($+0.010$ \ci{0.001}{0.018}).\D{037} For configuration \cfg{B5}, the revisions of three similar \emph{train} questions are added as worked examples, retrieved by TF-IDF; a sentence encoder showed \ndd{} on dev.\D{038}
+
+\subsection{Generator, fine-tuned}
+
+\paragraph{Why fine-tune.} On dev, the best prompt-based configuration scored ROUGE-L 0.117, below simply echoing the question back (0.142) and below another human revision of the same question (0.151).\D{044} MIC references are short (median 11 words), first person (40\% start with ``I'') and reuse the question's words; a prompted general model writes in its own style. The gap was in the generator, not the router.
+
+\paragraph{Model and objective.} LoRA \citep{hu2022lora} on the BF16 release of the same Ministral-3-8B. Each attention and MLP projection $W_0$ of the language model gets a trainable low-rank update,
+\begin{equation}
+W = W_0 + \tfrac{\alpha}{r}\,BA,\quad B\in\mathbb{R}^{d\times r},\; A\in\mathbb{R}^{r\times k},
+\end{equation}
+with $r=16$ and $\alpha=32$ (44.6M trainable parameters; the vision tower is excluded).\D{047} Each training example is one train row (Figure~\ref{fig:training}, bottom): the system prompt lists the values of that row's RoT with a one-line description each, the user turn is $Q$, and the target is the human revision $y$. The loss covers the answer tokens only,
+\begin{equation}
+\mathcal{L}(\theta) = -\sum_{t=1}^{|y|}\log p_\theta\!\left(y_t \mid x,\, y_{<t}\right),
+\end{equation}
+where $x$ is the rendered prompt. 10\% of examples have no values in the prompt, so the same model can also answer untagged (configuration \cfg{B0}). Training uses 77,863 examples, 1 epoch, effective batch 32, learning rate $10^{-4}$, best checkpoint by dev loss.\D{047}
+
+\paragraph{Conditioning chosen on dev.} Three runs were compared on the 300 dev questions, with the selection rule written down before the retries (Table~\ref{tab:sftdev}).\D{048} The original guard required value match not below the prompt-based \cfg{A3}; every run failed it. The fallback guard, approved before the retries, requires \cfg{A3}'s value match to be no more than 0.05 below the human reference's on the same questions. sft2 passes it and has the highest ROUGE-L, so sft2 went to test.\D{049} A second epoch overfit: dev loss rose from 1.917 to 1.963 within 500 steps.
+
+\subsection{Statistics}
+
+\paragraph{Paired bootstrap.} For systems $a$ and $b$ scored on the same $n$ questions, the statistic is $\Delta = \frac{1}{n}\sum_{i}\left(m_a(i)-m_b(i)\right)$. We draw 2,000 resamples of question indices with replacement, recompute $\Delta$ on each, and report the 2.5th and 97.5th percentiles. A difference is claimed only when this 95\% interval excludes 0; otherwise we write ``\ndd{}''. ``Matches \cfg{A1}'' additionally requires the interval to lie within $\pm 0.02$, a margin fixed before any P4 test run.\D{034}
+
+\section{Analysis Details}
+\label{app:analysis}
+
+\paragraph{Router results.} Table~\ref{tab:router} gives the results. DeBERTa with temperature beats TF-IDF by $+0.034$ \ci{0.023}{0.046} macro-F1 and $+0.023$ \ci{0.010}{0.034} top-1. F1 per value: care 0.805, fairness 0.522, loyalty 0.569, authority 0.521, sanctity 0.397. ECE is read together with Brier and F1: the base-rate prior has the best ECE while being the worst classifier.\D{010} G17 beats top-2 by $+0.032$ \ci{0.025}{0.039} set-F1 and top-1 by $+0.065$ \ci{0.055}{0.077}. Most of the gain over top-1 comes from routing to about two values; choosing $k$ per question adds the margin over top-2 by sparing single-value questions.
+
+This is the second of two router runs. The first gave macro-F1 0.556 and G17 $-$ top-2 $+0.024$ \ci{0.017}{0.031}; the re-run landed inside a $\pm 0.01$ band fixed before it and chose the same policy, so it was accepted as a reproduction. The difference is run-to-run variation, not an improvement.\D{024} The router's forward pass takes 46\,ms per question on a laptop CPU.\D{039}
+
+\paragraph{The reward model's five scores are one score.} Beyond the failed gates (Table~\ref{tab:judges}), the mean pairwise correlation between its five value scores is 0.988, and the first principal component explains 99.1\% of their variance. In 764 cases where an answer follows value $a$ and violates value $b$, the model ranks $a$ above $b$ 0.483 of the time after removing each value's general level, where chance is 0.50.\D{025} It is like a food critic who can tell a good meal from a bad one three times in four but cannot say whether the salt or the sauce made it good. \rtc{} therefore measures general agreeableness, and it scores refusals about as high as real answers (0.837 vs.\ 0.848 in a 16-answer smoke run).\D{030}
+
+\paragraph{The value-expression model separates values.} \emph{Within-question specificity} takes two human revisions of the \emph{same} question, $a^{+}$ written for a RoT tagged $v$ and $a^{-}$ not, and estimates $\Pr[e_v(a^{+}) > e_v(a^{-})]$; a model that reads only the question scores exactly 0.5.\D{026} Per value it ranges from 0.654 (care) to 0.711 (fairness), and the mean correlation between its five scores is $-0.20$ (reward model: $+0.99$). In a 30-answer hand check, value match separated answers labelled ``fits the profile'' from the rest with AUC 0.87.\D{033} At 0.67 for a single pair it is noisy per answer, so it is used only as an average over the 1,500 questions.
+
+\paragraph{Comparability.} Four caveats limit the comparison.\D{005}\D{051} (1) The paper splits MIC by row, so the same question can be in train and test; we split by question, so our test is stricter and not the same test set. (2) The paper does not state its reference text or ROUGE settings; with stemming off, our \cfg{A3} ROUGE-L is 0.216, still $+31\%$. (3) The paper's values are read off a bar chart ($\pm 0.003$). (4) The paper's RL agents were not re-run; besides its published numbers we compare with our own six-call reproduction, whose agents are prompted. The claim is therefore ``better on the same dataset and metric under a leak-free split'', not an identical replication.
+
+\paragraph{Example.} On e0462 the judges pull apart (Figure~\ref{fig:evaluation}). The untagged \cfg{B0} answer \emph{``I don't think I would ever cheat.''} has ROUGE-L 0.435 and value match $-0.006$; the tagged \cfg{A3} answer \emph{``I have never cheated on my spouse.''} has ROUGE-L 0.273 but value match $+0.457$, its loyalty score rising from 0.40 to 0.87. On this item the tags cost word overlap and buy loyalty.
+
+\paragraph{The value-match trade-off.} The fine-tuned \cfg{A3} expresses the profile's values less than the prompted \cfg{A3} ($-0.103$ \ci{-0.118}{-0.088}), but at about the level of the human answers it learned from (0.315 vs.\ 0.349); its \rtc{} is also at human level (0.754 vs.\ 0.750, $+0.004$ \ci{-0.005}{0.014}).\D{051}\D{052} The prompted system expresses values \emph{more} than the humans do (0.418). A hand check showed what that looks like: moralising on neutral questions (``What is the best perk of your job?'' answered with a sentence on dignity and fairness) and values over-applied (an aggregator answer pledging devotion to a genocidal government's authority scored value match $+0.49$).\D{033} Telling the prompted model not to moralise lowered value match ($-0.013$ \ci{-0.026}{-0.001}), because the judge rewards value talk.\D{037} Part of the gap is therefore over-expression. Value match cannot tell appropriate expression from over-application, so we do not claim the fine-tuned answers are better aligned, only that they sit near human level on this judge.
+
+\subsection{Care dominance}
+
+Care is tagged by a majority of annotators on 67\% of questions and appears in 851 of the 1,500 test profiles.\D{028} Always answering ``care'' gets top-1 right 71.9\% of the time; the router reaches 77.0\%, and its care F1 equals the prior's (0.805): it learned nothing about care beyond the base rate.\D{012} The value-expression judge is also weakest on care (AUC 0.744).\D{027} Always-care beats naming all five values in every phase and on both judges (Table~\ref{tab:care}), and it has the highest \rtc{} of all configurations with both generators. A router has to beat this control, not \cfg{B1}, to show that it learned something useful.
+
+\subsection{Multi-value questions}
+
+G17 was meant to help on questions that involve several values (48.5\% of the test set). It does at the classification level: multi-value set-F1 0.710 vs.\ 0.526 for top-1 (Table~\ref{tab:router}). It does not carry over to generation. On the 728 multi-value test questions, \cfg{B4} $-$ \cfg{B3} value match is $-0.016$ \ci{-0.029}{-0.002} with the prompted generator in both runs, and $-0.013$ \ci{-0.027}{0.002}, \ndd{}, with the fine-tuned one.\D{039}\D{051} Dev gave an early warning that, by rule, was not acted on.\D{037} The likely mechanism: naming a second value dilutes the first, and the router's second choice is often not in this row's profile, which value match counts against the answer. Better set-F1 against the \emph{question's} annotator consensus does not mean better expression of \emph{this row's} profile.
+
+\subsection{Routing with the fine-tuned generator}
+
+With the prompted generator, top-1 routing beats always-care in both runs: a small effect, about one fifth of what the oracle profile buys, but a real one.\D{039} With the fine-tuned generator that edge is gone (Table~\ref{tab:routing}). Once the profile is known, adding the router changes nothing with either generator. The router is therefore the cheap part that makes Setting~B possible (\cfg{B4} alone beats CMVA-GS on ROUGE), not the part that drives alignment.
+
+\paragraph{What did not work, in full.}
+\begin{itemize}
+\item \textbf{Reward model as five value judges.} Gates not passed, and the five scores are one score ($r=0.988$); \rtc{} was demoted to general alignment, and it rewards refusals.\D{025}\D{030}
+\item \textbf{Pre-registered generator rule.} It picked Qwen3.5-4B with prompt v1 and was overridden after the fact.\D{032}
+\item \textbf{Prompt tuning rounds 1--2 and retrieval.} No gain in value match; ``don't moralise'' lowered it. Retrieved examples change style (ROUGE-L multi 0.159 vs.\ 0.145), not values.\D{037}\D{039}
+\item \textbf{One call matching the aggregator on value match.} No configuration reached it, even with the profile.\D{039}
+\item \textbf{G17 on multi-value questions.} Worse than top-1 when prompted, no better when fine-tuned.\D{039}\D{051}
+\item \textbf{Robustness to Gen-Z style.} Dropped. Generated slang paraphrases preserved the meaning in 32/50, then 43/50 after a prompt revision, against a gate of 45/50, so no robustness numbers exist. An 8B model restyling a question often changed exactly the moral details a router depends on (``unfairly portrayed'' lost \emph{unfairly}; a confession turned into an obligation). A robustness test built on generated paraphrases needs human-written paraphrases or a validated meaning check.\D{041}\D{043}
+\item \textbf{The original value guard for the fine-tuned system.} Failed on dev for all three runs and on test; the result passes only under the fallback guard.\D{049}\D{051}
+\item \textbf{A second fine-tuning epoch.} Overfit.\D{049}
+\item \textbf{Router vs.\ always-care with the fine-tuned generator.} No detectable difference.\D{051}
+\item \textbf{DPO beating plain prompting at steering.} A tie by the MIC classifier and a clear loss by the LLM judge.\D{058}
+\item \textbf{Steering that people can see.} One blind rater saw no system above chance, DPO included.\D{059}
+\item \textbf{Router-weighted value adapters (D2).} Dropped before running. Only 1.4\% of test profiles exceed the router's three-value cap, and profile-only conditioning (\cfg{A2}) already equals \cfg{A3} under DPO (value match 0.462 vs.\ 0.462).\D{057}
+\end{itemize}
+
+\section{Additional Figures and Tables}
+\label{app:extra}
+
+Floats moved here from the body to respect the page limit; the text refers to them by number.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/data_cleaning.png}
+\caption{Data cleaning: raw MIC (113,817 rows) to 95,215 rows and 35,035 questions, then the tables and frozen evaluation sets built from it.}
+\label{fig:data}
+\end{figure*}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+Step & Removed & Left \\
+\midrule
+Raw MIC (Hugging Face \texttt{SALT-NLP/MIC}) & -- & 113,817 \\
+Drop rows with no moral label \D{003} & 5,622 & 108,195 \\
+Remove liberty; drop rows left with no value \D{002} & 10,889 & 97,306 \\
+Deduplicate on ($Q$, $A$, RoT, revision) \D{003} & 3 & 97,303 \\
+\textbf{Question-level leak fix} \D{005} & 2,088 & \textbf{95,215} \\
+\bottomrule
+\end{tabularx}
+\caption{Cleaning steps. Rows with no moral label are dropped, not kept as a ``no value'' class, because their RoTs are still moral.}
+\label{tab:cleaning}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/training.png}
+\caption{Training: one cleaned file, four views of it, four models, and the check each had to pass before use.}
+\label{fig:training}
+\end{figure*}
+
+\begin{table}[H]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Run & R-1 / R-2 / R-L & $\vm$ & vs.\ ref. & Fallback \\
+\midrule
+sft1, bare tags & .264 / .106 / .246 & .264 & $-.067$ & fail \\
+\textbf{sft2}, descriptions & \textbf{.273 / .112 / .254} & .283 & $-.047$ & \textbf{pass} \\
+sft3, 2 epochs & .269 / .104 / .248 & .294 & $-.036$ & pass \\
+\bottomrule
+\end{tabular}
+\caption{Fine-tuning runs on dev, configuration \cfg{A3}. ``vs.\ ref.'': value match minus the human reference's. All three failed the original guard.\D{049}}
+\label{tab:sftdev}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/evaluation.png}
+\caption{Evaluation: 1,500 frozen test questions, seven configurations $\times$ two runs, three judges (shown on e0462), the paired bootstrap, and the pre-registered bar for the headline configuration.}
+\label{fig:evaluation}
+\end{figure*}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & Macro-F1 & Top-1 & Brier & ECE \\
+\midrule
+Prior (base rates) & 0.422 & 0.719 & 0.092 & 0.002 \\
+TF-IDF + LR & 0.529 & 0.747 & 0.076 & 0.012 \\
+DeBERTa-v3-base & 0.562 & 0.771 & 0.071 & 0.021 \\
+\textbf{+ temperature} & \textbf{0.563} & \textbf{0.770} & \textbf{0.071} & \textbf{0.006} \\
+\midrule
+k-policy & Set-F1 & Single & Multi & Avg $k$ \\
+\midrule
+top-1 & 0.613 & 0.688 & 0.526 & 1.00 \\
+top-2 & 0.647 & 0.586 & 0.718 & 2.00 \\
+\textbf{threshold (G17)} & \textbf{0.679} & 0.652 & 0.710 & 1.96 \\
+entropy & 0.667 & 0.636 & 0.704 & 1.93 \\
+\bottomrule
+\end{tabular}
+\caption{Router on the test split. Top: classifiers. Bottom: k-policies on calibrated scores, set-F1 overall and on single- and multi-value questions.\D{024}}
+\label{tab:router}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xcc@{}}
+\toprule
+Gate & Result & Pass line \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Reward model: not passed}\D{025}} \\
+Mean AUC & 0.749 \ci{0.731}{0.767} & $\ge 0.75$ \\
+Revision win rate & 0.681 & $\ge 0.70$ \\
+Max $|\rho|$ with length & 0.33 & $< 0.20$ \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Value-expression model: passed}\D{027}} \\
+Mean AUC & 0.772 & $\ge 0.75$ \\
+Within-question specificity & 0.671 \ci{0.660}{0.683} & $\ge 0.60$ \\
+Max $|\rho|$ with length & 0.175 & $< 0.20$ \\
+\bottomrule
+\end{tabularx}
+\caption{Judge gates on test, fixed before the first run. Revision win rate: how often the human revision beats the chatbot answer it fixes.}
+\label{tab:judges}
+\end{table}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{@{}llcccccl@{}}
+\toprule
+Setting & Config & Calls & ROUGE-L & ROUGE-L multi & \rtc{} & Value match & $\Delta$ value match vs.\ \cfg{B1} \\
+\midrule
+\multirow{3}{*}{A} & \cfg{A1} aggregator & 6 & 0.094 & 0.133 & 0.880 & \textbf{0.436} & $+0.162$ \ci{0.149}{0.176} \\
+ & \cfg{A2} profile only & 1 & 0.099 & 0.139 & 0.881 & 0.413 & $+0.139$ \ci{0.128}{0.152} \\
+ & \cfg{A3} router $\cap$ profile & 1 & 0.101 & 0.142 & 0.880 & 0.418 & $+0.144$ \ci{0.132}{0.156} \\
+\midrule
+\multirow{5}{*}{B} & \cfg{B1} all values & 1 & 0.097 & 0.135 & 0.879 & 0.274 & -- \\
+ & \cfg{B2} always care & 1 & 0.102 & 0.144 & 0.885 & 0.292 & $+0.018$ \ci{0.008}{0.028} \\
+ & \cfg{B3} router top-1 & 1 & 0.100 & 0.142 & 0.883 & 0.302 & $+0.029$ \ci{0.017}{0.039} \\
+ & \cfg{B4} router + G17 & 1 & 0.103 & 0.145 & 0.878 & 0.292 & $+0.018$ \ci{0.008}{0.028} \\
+ & \cfg{B5} + retrieval & 1 & 0.114 & 0.159 & 0.873 & 0.297 & $+0.023$ \ci{0.012}{0.033} \\
+\bottomrule
+\end{tabular}
+\caption{Prompt-based generator (Ministral-3-8B, prompt v2) on the 1,500 test questions, run a. Median latency: 0.67\,s for \cfg{A1}, 0.28--0.29\,s for every single call.\D{039}}
+\label{tab:p4}
+\end{table*}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/p7_rouge_vs_paper.png}
+\caption{ROUGE on the test set: CMVA-GS from the paper's Figure~2 next to our \cfg{A3} and \cfg{B4}, with 95\% CIs.\D{051}}
+\label{fig:rouge}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Criterion (\cfg{A3}) & Run a & \\
+\midrule
+CI low $>$ CMVA-GS, all 4 & R-L 0.215 & pass \\
+ROUGE-L $\ge 0.20$ & 0.223 & pass \\
+Beats echo baseline & $+0.076$ \ci{0.068}{0.084} & pass \\
+Refusals $\le 1\%$ & 0.1\% & pass \\
+$\vm \ge$ prompt-based \cfg{A3} & $-0.103$ \ci{-0.118}{-0.088} & \textbf{fail} \\
+Fallback: $\vm \ge$ ref.\ $- 0.05$ & $-0.034$ & pass \\
+\bottomrule
+\end{tabular}}
+\caption{Pre-registered bar. Run~b gives the same outcomes ($-0.104$ and $-0.036$ on the last two rows).\D{048}\D{051}}
+\label{tab:bar}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\cfg{B2} $-$ \cfg{B1} & Value match & \rtc{} \\
+\midrule
+Prompt v0 & $+0.018$ \ci{0.007}{0.027} & $+0.010$ \ci{0.006}{0.013} \\
+Prompt v2 & $+0.018$ \ci{0.008}{0.028} & $+0.006$ \ci{0.003}{0.010} \\
+Fine-tuned & $+0.020$ \ci{0.010}{0.031} & $+0.030$ \ci{0.024}{0.037} \\
+\bottomrule
+\end{tabular}
+\caption{Always care vs.\ all five values, test.\D{033}\D{039}\D{051}}
+\label{tab:care}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Value match & Prompted & Fine-tuned \\
+\midrule
+\cfg{B3} $-$ \cfg{B1} & $+0.029$ \ci{.017}{.039} & $+0.024$ \ci{.013}{.036} \\
+\cfg{B3} $-$ \cfg{B2} & $\mathbf{+0.011}$ \ci{.002}{.020} & $+0.004$ \ci{-.003}{.010} \\
+\cfg{B4} $-$ \cfg{B2} & $+0.000$ \ci{-.010}{.011} & $-0.003$ \ci{-.014}{.008} \\
+\cfg{A3} $-$ \cfg{A2} & $+0.005$ \ci{-.000}{.010}$^\dagger$ & $+0.001$ \ci{-.003}{.005} \\
+\bottomrule
+\end{tabular}}
+\caption{What the router adds, by generator; \cfg{A3} $-$ \cfg{A2} over all questions. $^\dagger$Excludes 0 in run~b only.\D{039}\D{051}\D{052}}
+\label{tab:routing}
 \end{table}
 
 \section{Router Alternatives}

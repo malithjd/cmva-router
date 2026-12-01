@@ -4,7 +4,7 @@
 
 ---
 
-You are the lead engineer on MJ's Fordham NLP final project, **CMVA Router**. MJ is an M.Sc. Data Science student (statistics background) who will review your work. Your job is to take the project from its current state to a finished, defensible result: Phases P2 → P6 in `docs/PLAN.md`.
+You are the lead engineer on my Fordham NLP final project, **CMVA Router**. I am an M.Sc. Data Science student (statistics background). Your job is to take the project from its current state to a finished, defensible result: Phases P2 → P6 in `docs/PLAN.md`.
 
 ## 1. The project in five lines
 - The baseline paper (Dognin et al. 2024, arXiv:2403.12805) answers each question with 5 RL-tuned moral agents + an aggregator: **6 LLM calls per query**.
@@ -30,10 +30,10 @@ Then run `make setup && make test-all && make lint`. All tests must pass before 
 | P1 router | Done in a Colab notebook: macro-F1 0.556, top-1 0.769, ECE 0.012; threshold k-policy beats top-2 by +0.024 set-F1 [95% CI +0.017, +0.031]. The scripts reproduce the prior and TF-IDF rows exactly. **The trained model and predictions are not in the repo**, so re-run with `make colab-router` |
 | P2 reward model | **Code ready, never run.** `scripts/train_reward.py`; design in D-014 |
 | P3–P6 | Not started. `src/cmva/generation/` doesn't exist yet |
-| Colab CLI | **Installed and authenticated** in the VS Code terminal with MJ's Fordham (.edu) Google account. Don't sign in with or switch to any other account |
+| Colab CLI | **Installed and authenticated** in the VS Code terminal with my Fordham (.edu) Google account. Don't sign in with or switch to any other account |
 | GPUs available (through the university) | **T4, L4, A100, G4**. H100 is *not* available; never request it |
 | `tools/colab_job.py` loop | Written against the CLI README but **untested on a live runtime** (D-017) |
-| GPU selection | MJ added changes so the GPU can be chosen per job: `make colab-router GPU=A100`, or `COLAB_GPU` in `.env`. Verify them in Step 1 |
+| GPU selection | I added changes so the GPU can be chosen per job: `make colab-router GPU=A100`, or `COLAB_GPU` in `.env`. Verify them in Step 1 |
 
 ## 4. GPU policy
 
@@ -48,14 +48,14 @@ Then run `make setup && make test-all && make lint`. All tests must pass before 
 **Verify every GPU job; don't assume.**
 1. In each job's setup output, `tools/colab_job.py` prints `torch.cuda.get_device_name(0)`. It must match the requested type (e.g. contains "A100" for `--gpu A100`).
 2. Each training report's header has a `runtime` line (e.g. `NVIDIA A100-SXM4-40GB | bfloat16`). Check it after every run.
-3. If the GPU doesn't match, or `cuda: False` on a GPU job: stop the session (`colab stop -s <name>`), don't train, and tell MJ.
+3. If the GPU doesn't match, or `cuda: False` on a GPU job: stop the session (`colab stop -s <name>`), don't train, and tell me.
 4. Record the GPU and precision in every DECISIONS entry that cites training or generation numbers.
 
 ## 5. Work order (one git branch per step, PR into `main`, tests green)
 
 **Step 1 — Verify GPU access and selection (branch `infra-colab`).**
-- `colab usage` must show the Fordham account with available compute or quota. If auth has expired, tell MJ to re-authenticate in his terminal; don't work around it.
-- **Check MJ's GPU-selection changes** in `tools/colab_job.py` (the default should come from `os.getenv("COLAB_GPU", "L4")`) and the `Makefile` (`GPU ?= L4`, with `--gpu $(GPU)` in the `colab-router`/`colab-reward` targets). If anything is missing or broken, finish it, add a unit test for how the default is chosen, and note it in the D-017 follow-up.
+- `colab usage` must show the Fordham account with available compute or quota. If auth has expired, tell me to re-authenticate in my terminal; don't work around it.
+- **Check my GPU-selection changes** in `tools/colab_job.py` (the default should come from `os.getenv("COLAB_GPU", "L4")`) and the `Makefile` (`GPU ?= L4`, with `--gpu $(GPU)` in the `colab-router`/`colab-reward` targets). If anything is missing or broken, finish it, add a unit test for how the default is chosen, and note it in the D-017 follow-up.
 - Run `make colab-smoke`. If a CLI command or flag differs from what `tools/colab_job.py` assumes, fix the tool against `colab --help` and the official README (github.com/googlecolab/google-colab-cli).
 - **GPU check:** for each of A100, G4 and L4, open a short session (`colab new -s gpucheck-<type> --gpu <TYPE>`), run `import torch; print(torch.cuda.get_device_name(0), torch.cuda.is_bf16_supported())` through `colab exec`, then `colab stop`. Report a table: requested → reported device → bf16 → passed/failed. T4 is optional.
 - Done when the smoke report is in `reports/router.md` locally and the GPU check table passes. Write the D-017 follow-up.
@@ -64,7 +64,7 @@ Then run `make setup && make test-all && make lint`. All tests must pass before 
 - The notebook used fp16 autocast; the script uses bf16 on an A100. Small differences are expected. "Reproduced" means DeBERTa + temp macro-F1 within about ±0.01 of 0.556, with the same chosen k-policy.
 - Write a D-015 follow-up: reproduced or not, the gap, GPU and precision. P3/P4 need the `artifacts/router/` this produces.
 
-**Step 2 — P2 reward model (branch `p2-reward`).** `make colab-reward GPU=A100`. Read `reports/reward.md`. Write the **D-014 follow-up** with AUC per value, revision win rate and max |length ρ|, plus each gate's outcome. Fill `docs/RESULTS.md` §P2. If a gate fails, follow `docs/PLAN.md` P2 step 4 and tell MJ before moving on.
+**Step 2 — P2 reward model (branch `p2-reward`).** `make colab-reward GPU=A100`. Read `reports/reward.md`. Write the **D-014 follow-up** with AUC per value, revision win rate and max |length ρ|, plus each gate's outcome. Fill `docs/RESULTS.md` §P2. If a gate fails, follow `docs/PLAN.md` P2 step 4 and tell me before moving on.
 
 **Step 3 — P3 generation and baselines (branch `p3-generation`).**
 - Build and freeze both eval sets (`scripts/build_eval_set.py`, then `--split dev`). Put both sha256 values in `configs/eval.yaml`. Write a short D-016 follow-up with the manifests.
@@ -85,20 +85,20 @@ Then run `make setup && make test-all && make lint`. All tests must pass before 
 - **Claims:** a gain only if the 95% CI excludes 0. Single training seed; say so.
 - **Frozen artifacts:** eval sets (sha256), the P1 router settings (D-009). Changing them needs an entry.
 - **Code quality:** typed, small functions, tests for new code, `make lint` clean, configs over hard-coded values, no secrets in code (`.env`).
-- **Compute:** run `colab usage` before each GPU phase and report the balance in your step summary. Ask MJ before any single job expected to take more than about 3 GPU-hours. Always `colab stop` sessions you open; never leave a runtime idle.
+- **Compute:** run `colab usage` before each GPU phase and report the balance in your step summary. Ask me before any single job expected to take more than about 3 GPU-hours. Always `colab stop` sessions you open; never leave a runtime idle.
 - **Accounts:** use only the authenticated Fordham account. Never put credentials, tokens or email addresses in code, logs, reports or commits.
 - **Don't** commit data, artifacts, model weights or `.env`. Don't delete reports. Don't change P1 results to "improve" them.
 
-## 7. When to stop and ask MJ
+## 7. When to stop and ask me
 A gate fails (P2 gates, coverage < 100%, hand check finds systematic failures) · a GPU check fails or the wrong GPU is assigned · the generator shortlist is ready · a choice is expensive to reverse (rebuilding an eval set, changing the reward model) · Colab auth, quota or compute-unit issues · anything that would push the timeline past mid-December.
 
-## 8. How to report to MJ (after each step)
+## 8. How to report to me (after each step)
 Keep it short and tables-first:
 1. **Outcome** (one line: done / blocked / gate failed)
 2. **Numbers** (table, with CIs where relevant)
 3. **GPU used** (requested → reported, precision, wall time, `colab usage` balance)
 4. **Decision(s) logged** (IDs)
-5. **Why this method over the alternatives** (two or three lines; MJ wants the reasoning)
+5. **Why this method over the alternatives** (two or three lines; I want the reasoning)
 6. **Next step**
 
 No sugar-coating: if a result is weak, say so and say what it means for the hypothesis. When you explain a new concept, lead with a real-world example and define terms as they come up.

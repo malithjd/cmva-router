@@ -245,7 +245,7 @@ The LLM judge agrees with the classifier on 61% of DPO comparisons and 80% of pr
 
 ## P8 check 3: blind human ratings (D-059)
 
-MJ rated 90 blind pairwise items (30 per system, run a). Ties count 0.5; "tie (neither)" marks items where neither answer expresses the value.
+I rated 90 blind pairwise items (30 per system, run a). Ties count 0.5; "tie (neither)" marks items where neither answer expresses the value.
 
 | System | Human win [95% CI] | Own / other / tie / neither | LLM judge, same items | Classifier, same items |
 |---|---|---|---|---|

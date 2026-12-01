@@ -1,6 +1,6 @@
 # CLAUDE.md — rules for any Claude session in this repo
 
-Project: contextual moral value alignment with a **value router** instead of the paper's 5-agent aggregation (Fordham NLP, owner MJ). Read `docs/PLAN.md` (what and when), `docs/DECISIONS.md` (why), and `docs/EVAL.md` (how we measure) before changing anything.
+Project: contextual moral value alignment with a **value router** instead of the paper's 5-agent aggregation (Fordham NLP, my project). Read `docs/PLAN.md` (what and when), `docs/DECISIONS.md` (why), and `docs/EVAL.md` (how we measure) before changing anything.
 
 ## Commands
 ```bash
@@ -21,7 +21,7 @@ Overrides: `--set key=value` (e.g. `--set router.epochs=4 seed=13`). Paths and s
 4. Eval sets are frozen by sha256 (`configs/eval.yaml`). Rebuilding one needs a DECISIONS entry.
 5. Never commit `data/`, `artifacts/`, `.env`, or model weights. Reports in `reports/` are committed.
 6. Tests must pass before merge; add tests for new code (mock the LLM backend).
-7. GPU work runs on Colab via `tools/colab_job.py` (see `docs/COLAB.md`). Ask MJ before any single job expected to exceed ~3 GPU-hours.
+7. GPU work runs on Colab via `tools/colab_job.py` (see `docs/COLAB.md`). Ask me before any single job expected to exceed ~3 GPU-hours.
 
-## Style for talking to MJ
+## Style for talking to me
 Concise, tables first, explain *why* a method was chosen over alternatives, no sugar-coating, lead with a real-world example when explaining a concept, define terms as they come up. Don't ask for confirmation on obvious next steps; do ask when a gate fails or a decision is costly to reverse.

@@ -1,7 +1,7 @@
 # CMVA Router
 
 **Contextual moral value alignment with one value router + one fine-tuned LLM call that follows the values it is given, instead of five moral agents + an aggregator.**
-Fordham NLP final project (MJ). Baseline: Dognin et al. 2024, *Contextual Moral Value Alignment Through Context-Based Aggregation* (arXiv:2403.12805), "CMVA-GS". Data: Moral Integrity Corpus (MIC, Ziems et al. 2022).
+Fordham NLP final project. Author: Malith Jayasinghe, mpj2@fordham.edu. Baseline: Dognin et al. 2024, *Contextual Moral Value Alignment Through Context-Based Aggregation* (arXiv:2403.12805), "CMVA-GS". Data: Moral Integrity Corpus (MIC, Ziems et al. 2022).
 
 ## Result
 

@@ -1,4 +1,4 @@
-# Phase 3+ — generator: Ministral-3-8B-Instruct-2512 with prompts v0, chosen by MJ after the pilot (D-032).
+# Phase 3+ — generator: Ministral-3-8B-Instruct-2512 with prompts v0, chosen after the pilot (D-032).
 # OpenAI-compatible backend reads .env: GENERATOR_BASE_URL, GENERATOR_API_KEY, GENERATOR_MODEL.
 generator:
   backend: vllm             # vllm (offline batch on the GPU VM, D-018) | openai | mock

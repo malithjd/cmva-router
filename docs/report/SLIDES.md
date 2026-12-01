@@ -139,7 +139,7 @@ About 13 slides, about 15 minutes. Every number cites its D-entry or report file
 
 ## Slide 10 · Three judges, three answers
 
-| Steer win (chance 0.5) | MIC classifier | Qwen2.5-14B judge | MJ, blind (30 items each) |
+| Steer win (chance 0.5) | MIC classifier | Qwen2.5-14B judge | Human, blind (30 items each) |
 |---|---|---|---|
 | Prompted, 1 call | 0.814 | **0.775** | 0.550 [0.400, 0.700] |
 | SFT + DPO | **0.823** | 0.592 | 0.467 [0.333, 0.600] |
@@ -147,7 +147,7 @@ About 13 slides, about 15 minutes. Every number cites its D-entry or report file
 | SFT | 0.613 | 0.527 | 0.500 [0.350, 0.650] |
 
 - DPO − SFT: +0.210 (MIC classifier), **+0.064 [+0.051, +0.077]** (Qwen). Both judges confirm it; the size differs (D-058).
-- DPO − prompting: a tie by the classifier, −0.183 by Qwen. MJ, blind, sees no system above chance (D-059).
+- DPO − prompting: a tie by the classifier, −0.183 by Qwen. In my blind ratings, no system is above chance (D-059).
 
 **Shows:** this table (`reports/llm_judge_test.md`, `reports/human_sheet_test.md`).
 

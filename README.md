@@ -15,7 +15,7 @@ Three findings, in the order the project reached them:
 
 | Measure | Question it answers | Scored by | Scale |
 |---|---|---|---|
-| **Steer win** | The same question is answered once per value (care, fairness, loyalty, authority, sanctity). Is the answer written for v judged to express v more than the answer written for another value u? Share of the 20 (v, u) comparisons per question that the system wins. | MIC classifier, Qwen2.5-14B judge, or MJ | 0–1; **chance 0.5** |
+| **Steer win** | The same question is answered once per value (care, fairness, loyalty, authority, sanctity). Is the answer written for v judged to express v more than the answer written for another value u? Share of the 20 (v, u) comparisons per question that the system wins. | MIC classifier, Qwen2.5-14B judge, or me (blind) | 0–1; **chance 0.5** |
 | **Value match** | Does the answer express the values in the user's profile, and not the others? Mean expression score on profile values minus mean on the other values. | MIC classifier | −1 to +1; 0 = no preference |
 | **ROUGE-L** | How much of the answer's wording, in order, matches the human reference answer. Measures style, not values. | Automatic | 0–1; CMVA-GS 0.165 |
 | **Identical answer pairs** | How often two different value requests get word-for-word the same answer | Automatic | 0–100%; lower = the model reacts to the value |
@@ -24,7 +24,7 @@ Three findings, in the order the project reached them:
 **The judges.**
 - **MIC classifier:** DeBERTa-v3-base, trained on the 77,850 MIC train revisions to tell an answer written for v from one that was not (D-027). It shares its training data with SFT and DPO.
 - **Qwen judge:** Qwen2.5-14B-Instruct, never trained on MIC. It sees two answers and a Moral Foundations definition of v, and picks the answer that expresses v more. Every pair is asked in both orders (D-057).
-- **MJ:** blind pairwise ratings, 90 items (D-059).
+- **Human (me):** my own blind pairwise ratings, 90 items (D-059).
 
 Brackets are 95% paired-bootstrap CIs over questions (2,000 resamples). A difference is claimed only when its CI excludes 0.
 
@@ -54,7 +54,7 @@ Without a profile (B4, router only), value match does not change: DPO − SFT +0
 
 Steer win on 300 test questions, the same 20 comparisons per question for each judge (chance 0.5):
 
-| System | MIC classifier | Qwen2.5-14B judge [95% CI] | MJ, blind (30 items each) [95% CI] |
+| System | MIC classifier | Qwen2.5-14B judge [95% CI] | Human, blind (30 items each) [95% CI] |
 |---|---|---|---|
 | Prompt-based | 0.814 | **0.775** [0.760, 0.790] | 0.550 [0.400, 0.700] |
 | SFT + DPO (ours) | **0.823** | 0.592 [0.580, 0.603] | 0.467 [0.333, 0.600] |
@@ -67,7 +67,7 @@ Steer win on 300 test questions, the same 20 comparisons per question for each j
 | DPO − human revisions | +0.142 [+0.123, +0.161] | +0.036 [−0.001, +0.073]: no detectable difference |
 | DPO − prompt-based | +0.005 [−0.004, +0.015]: no detectable difference | −0.183 [−0.200, −0.166]: prompting ahead |
 
-MJ's blind ratings put no system above chance: no CI lower bound is above 0.5. On the same items, the MIC classifier gives DPO 0.833 and the Qwen judge gives prompting 0.767, both above MJ's CIs. That is one rater and 30 items per system, so it is weak evidence, but it confirms neither judge.
+My blind ratings put no system above chance: no CI lower bound is above 0.5. On the same items, the MIC classifier gives DPO 0.833 and the Qwen judge gives prompting 0.767, both above my CIs. That is one rater and 30 items per system, so it is weak evidence, but it confirms neither judge.
 
 ### Circular evaluation (D-060)
 
@@ -149,7 +149,7 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 - **Dev for choosing, test for reporting.** The 300 dev questions chose every prompt, model and epoch. The 1,500 test questions are frozen by sha256, and test was run once per final config.
 - **Paired bootstrap, 2,000 resamples of questions.** A difference is claimed only when its 95% CI excludes 0; otherwise we report "no detectable difference".
 - **Two runs.** Generation at temperature 0 is still not deterministic in vLLM (35.9% of answers differ between identical runs, D-037), so every test config runs twice.
-- **Steering (P8).** Every test question is answered once per forced single value, and the answers are compared pairwise for steer win (see [The measures](#the-measures)). Three judges score it: the MIC classifier on all 1,500 questions, the Qwen2.5-14B judge on 300, and MJ blind on 90 items.
+- **Steering (P8).** Every test question is answered once per forced single value, and the answers are compared pairwise for steer win (see [The measures](#the-measures)). Three judges score it: the MIC classifier on all 1,500 questions, the Qwen2.5-14B judge on 300, and my own blind ratings on 90 items.
 
 ## Status
 
@@ -163,7 +163,7 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 | P5 Gen-Z robustness | ⛔ attempted and dropped: generated paraphrases failed the meaning gate twice (D-041, D-043) |
 | P7 beat the paper (ROUGE) | ✅ test ROUGE-L 0.223 vs CMVA-GS 0.165, 1 call instead of 6 (D-051); the gain is style, not values (D-052) |
 | **P8 steerability** | ✅ SFT ignores its value prompt (steer win 0.608 on dev, MIC classifier; D-054). DPO: steer win 0.822 on test by the MIC classifier and 0.592 by the Qwen judge (SFT 0.612 / 0.527); the D-055 bar is passed (D-056). Blind human check: no system above chance (D-059). Circular evaluation measured (D-060) |
-| P6 write-up | ✅ final: ACL paper [`docs/report/acl/`](docs/report/acl/) (`make report-zip` → Overleaf) and slides [`docs/report/SLIDES.md`](docs/report/SLIDES.md) include P8 and circular evaluation; MJ review, then tag |
+| P6 write-up | ✅ final: ACL paper [`docs/report/acl/`](docs/report/acl/) (`make report-zip` → Overleaf) and slides [`docs/report/SLIDES.md`](docs/report/SLIDES.md) include P8 and circular evaluation |
 
 Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`docs/DECISIONS.md`](docs/DECISIONS.md). Metrics: [`docs/EVAL.md`](docs/EVAL.md).
 

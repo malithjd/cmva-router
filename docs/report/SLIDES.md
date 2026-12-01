@@ -1,6 +1,6 @@
 # CMVA Router: slide outline
 
-About 10 slides, about 12 minutes. Every number cites its D-entry or report file (`docs/DECISIONS.md`, `reports/`). Figures are the committed PNGs; paths are relative to this file. Full write-up: [`REPORT.md`](REPORT.md).
+About 13 slides, about 15 minutes. Every number cites its D-entry or report file (`docs/DECISIONS.md`, `reports/`) and names its metric and judge. Steer win is 0–1 with chance 0.5; value match is −1..1; ROUGE-L is 0–1. Figures are the committed PNGs; paths are relative to this file. Full write-up: the ACL paper in [`acl/`](acl/); [`REPORT.md`](REPORT.md) is the older Markdown draft, without P8.
 
 ---
 
@@ -123,13 +123,62 @@ About 10 slides, about 12 minutes. Every number cites its D-entry or report file
 
 ---
 
-## Slide 9 · What did not work
+## Slide 9 · Does the model follow the value it is given? (P8)
+
+- **Steer win:** the same question is answered once per value. Is the "loyalty" answer judged more loyal than the "fairness" answer? It is the share of 20 comparisons won per question, 0–1, **chance 0.5**.
+- Fine-tuned sft2: steer win **0.61** (MIC classifier, dev). 38% of answers are word-for-word identical across different values. Prompted model 0.82, human revisions 0.68 (D-054).
+- **DPO** on 6,000 MIC revision pairs (the same question written for disjoint values), from sft2. It passes every pre-registered criterion on test, by the MIC classifier: steer win **0.822 vs 0.612** (+0.210 [+0.201, +0.218]), identical answers 6%, A3 value match +0.147, ROUGE-L 0.221, value named in only 7% of answers (D-055, D-056).
+
+**Shows:** the D-055 bar table (`reports/dpo_test_bar.md`).
+
+**Speaker notes:** ROUGE was rewarding style, so we tested values directly. Plain SFT learned the average answer and ignored the value. DPO trains on pairs where only the value prompt differs, so the model has to learn what the value changes. By our own judge, every bar was cleared. The next slide is why we don't stop there.
+
+---
+
+## Slide 10 · Three judges, three answers
+
+| Steer win (chance 0.5) | MIC classifier | Qwen2.5-14B judge | MJ, blind (30 items each) |
+|---|---|---|---|
+| Prompted, 1 call | 0.814 | **0.775** | 0.550 [0.400, 0.700] |
+| SFT + DPO | **0.823** | 0.592 | 0.467 [0.333, 0.600] |
+| Human revisions | 0.670 | 0.556 | — |
+| SFT | 0.613 | 0.527 | 0.500 [0.350, 0.650] |
+
+- DPO − SFT: +0.210 (MIC classifier), **+0.064 [+0.051, +0.077]** (Qwen). Both judges confirm it; the size differs (D-058).
+- DPO − prompting: a tie by the classifier, −0.183 by Qwen. MJ, blind, sees no system above chance (D-059).
+
+**Shows:** this table (`reports/llm_judge_test.md`, `reports/human_sheet_test.md`).
+
+**Speaker notes:** The Qwen judge never saw MIC and asks each pair in both orders. It favours answers that name the value, which prompting does 55% of the time against DPO's 7%. The blind sheet is one rater and 30 items per system, so it is weak evidence, but it confirms neither machine judge.
+
+---
+
+## Slide 11 · Circular evaluation
+
+- **Analogy:** a teacher writes both the practice answers and the exam in the same pet phrasing. A student who memorised the practice answers aces the exam.
+- The MIC classifier, SFT and DPO all learned from the same MIC revisions. DPO learned the classifier's exact contrast: the revision for v preferred over a revision for other values.
+- **Gap = MIC-classifier steer win − Qwen steer win**, same 300 questions × 20 comparisons:
+
+| System | Shares the judge's training signal | Gap [95% CI] |
+|---|---|---|
+| DPO | its exact contrast | **+0.231** [+0.215, +0.248] |
+| SFT | its training texts | +0.086 [+0.069, +0.102] |
+| Prompted | none | +0.039 [+0.026, +0.053] |
+
+- The gap is ordered by shared signal, and every difference excludes 0 (DPO − prompted +0.192 [+0.171, +0.212]). About 70% of DPO's gain over SFT does not survive the independent judge (D-060; `reports/judge_gap_test.md`).
+
+**Speaker notes:** This is the most transferable finding. If you train a classifier on a dataset and use it to grade a model trained on the same dataset, it rewards shared surface cues. Here that would have reported "above human-level steering" (0.82 vs 0.68). The Qwen judge has its own naming bias, but that can't explain why SFT, which names its value in 3% of answers, is over-scored more than prompting. Analysis is post hoc.
+
+---
+
+## Slide 12 · What did not work
 
 - Reward model gates (D-025); post-hoc generator choice (D-032)
 - G17 on multi-value questions: worse than top-1 prompted (−0.016 [−0.029, −0.002]), no better fine-tuned (D-039, D-051)
 - Router vs always-care with the fine-tuned model: no detectable difference (+0.004 [−0.003, +0.010]) (D-051)
 - P5 Gen-Z robustness dropped: paraphrases kept meaning in 32/50, then 43/50; gate 45 (D-041, D-043)
 - Second SFT epoch overfit (D-049)
+- DPO beating plain prompting at steering; steering a blind rater can see; router-weighted adapters (D2) dropped (D-057 to D-059)
 
 **Shows:** the "What did not work" table from `REPORT.md` §8.
 
@@ -137,13 +186,13 @@ About 10 slides, about 12 minutes. Every number cites its D-entry or report file
 
 ---
 
-## Slide 10 · Caveats, limitations, conclusion
+## Slide 13 · Caveats, limitations, conclusion
 
 - Paper comparison: row vs question split; ROUGE settings unstated (unstemmed 0.216, still +31%); values read off a bar chart (±0.003); its RL agents not re-run (D-005, D-044, D-051)
 - One seed; nondeterministic generation covered by two runs, not CIs (D-013, D-037)
-- Judges are models; Setting A's profile is near-oracle for value match (D-004, D-027, D-030)
-- Conclusion: one fine-tuned call beats the published six-call system on ROUGE; the router enables profile-free use but adds little alignment
+- Judges are models; the MIC classifier is circular for the fine-tuned models; the human check is one rater on 90 items. Setting A's profile is near-oracle for value match (D-004, D-027, D-030, D-059, D-060)
+- Conclusion: one fine-tuned call beats the published six-call system on ROUGE (style). DPO makes it follow its values by both machine judges (+0.210 / +0.064 steer win), but people have not been shown to see it. Corpus-trained judges inflate scores for models trained on the same corpus.
 
 **Shows:** the comparability table from `REPORT.md` §6.4.
 
-**Speaker notes:** Close with what the evidence supports and what it does not: a leak-free win on the paper's metric at 1/6 of the calls, from style learning. The router's measurable value is small, and the next step is a judge that rewards appropriate value expression rather than any value talk.
+**Speaker notes:** Close with what the evidence supports and what it does not: a leak-free win on the paper's metric at 1/6 of the calls, from style learning. The router's measurable value is small. Next steps: a multi-rater human study of steering, and judges trained independently of the generator's data.

@@ -45,7 +45,7 @@
 \maketitle
 
 \begin{abstract}
-\citet{dognin2024cmva} align a chatbot's answer with a user's moral profile by running five reinforcement-learning-tuned 12B ``value agents'' and a 12B aggregator: six LLM calls per question (CMVA-GS). We replace the agents with a 184M-parameter \emph{value router} that predicts which of five moral values a question involves, followed by \emph{one} call to an 8B generator. With a prompt-based generator, no single-call configuration matches our own six-call reproduction of the aggregator on value expression ($-0.018$ \ci{-0.029}{-0.008}). With a generator fine-tuned with LoRA on 78k human answers from the Moral Integrity Corpus, the single-call system scores \textbf{ROUGE-L 0.223} \ci{0.215}{0.232} against CMVA-GS's 0.165 on a leak-free, question-level test split, and is above the paper on all four ROUGE metrics in two independent generation runs. The gain comes from learning the corpus's answer style, not from the value tags. The fine-tuned model also expresses the profile's values less than the prompt-based system ($-0.103$), at about the level of the human references. The router's own contribution is small: with the fine-tuned generator it does not beat always routing to \emph{care}, and the confidence-based choice of how many values to route never beat top-1 routing on multi-value questions.
+\citet{dognin2024cmva} align a chatbot's answer with a user's moral profile by running five reinforcement-learning-tuned 12B ``value agents'' and a 12B aggregator: six LLM calls per question (CMVA-GS). We replace the agents with a 184M-parameter \emph{value router} that predicts which of five moral values a question involves, followed by \emph{one} call to an 8B generator. With a prompt-based generator, no single-call configuration matches our own six-call reproduction of the aggregator on value expression ($-0.018$ \ci{-0.029}{-0.008}). With a generator fine-tuned with LoRA on 78k human answers from the Moral Integrity Corpus, the single-call system scores \textbf{ROUGE-L 0.223} \ci{0.215}{0.232} against CMVA-GS's 0.165 on a leak-free, question-level test split, and is above the paper on all four ROUGE metrics in two independent generation runs. The gain comes from learning the corpus's answer style, not from the value tags. The fine-tuned model also expresses the profile's values less than the prompt-based system ($-0.103$), at about the level of the human references. The router's own contribution is small: with the fine-tuned generator it does not beat always routing to \emph{care}, and the confidence-based choice of how many values to route never beat top-1 routing on multi-value questions. A steering probe then shows that the fine-tuned model largely ignores the value it is given: steer win 0.61, where 0.5 is chance. DPO on MIC's counterfactual revisions raises it to 0.82 by our MIC-trained judge, but to only 0.59 by an independent LLM judge, and a blind human check finds no system above chance. We show that this gap is \emph{circular evaluation}: the judge that shares the model's training signal over-scores it by $+0.231$ steer win, against $+0.039$ for a model that never saw the corpus.
 \end{abstract}
 
 % =========================================================================================================
@@ -72,13 +72,16 @@ One call beats the paper's published ROUGE? & Yes, fine-tuned: ROUGE-L 0.223 vs.
 Where does that gain come from? & Learning MIC's answer style; the value tags do not move ROUGE \D{052} \\
 Router beats ``always care''? & Prompted: yes, $+0.011$ \ci{0.002}{0.020}. Fine-tuned: \ndd{} \D{039} \\
 G17 helps on multi-value questions? & No: worse than top-1 when prompted, \ndd{} when fine-tuned \D{051} \\
+Does the fine-tuned model follow the value it is given? & Barely: steer win 0.61 (chance 0.5); 38\% of answers identical across values \D{054} \\
+Does DPO on MIC's revisions fix that? & By both machine judges: $+0.210$ (MIC classifier), $+0.064$ (LLM judge) steer win; a blind human rater sees no system above chance \D{056}\D{058}\D{059} \\
+Is the MIC-trained judge reliable for these models? & No: it over-scores DPO by $+0.231$ steer win vs.\ an independent judge, prompting by $+0.039$ \D{060} \\
 \bottomrule
 \end{tabularx}
 \caption{Main findings. Brackets are paired-bootstrap 95\% CIs; grey tags point to the project's decision log.}
 \label{tab:findings}
 \end{table}
 
-\paragraph{Contributions.} (1) A single-call, routed alternative to multi-agent moral aggregation, evaluated in both settings against a six-call reproduction on the same base model. (2) A leak-free, question-level re-split of MIC. (3) A value-specific judge (the value-expression model), validated by a within-question test after we found that a reward-model judge cannot tell values apart. (4) A pre-registered comparison with the paper's Figure~2 that the single-call system passes, with the failures and caveats reported alongside.
+\paragraph{Contributions.} (1) A single-call, routed alternative to multi-agent moral aggregation, evaluated in both settings against a six-call reproduction on the same base model. (2) A leak-free, question-level re-split of MIC. (3) A value-specific judge (the value-expression model), validated by a within-question test after we found that a reward-model judge cannot tell values apart. (4) A pre-registered comparison with the paper's Figure~2 that the single-call system passes, with the failures and caveats reported alongside. (5) A steering probe and DPO on MIC's counterfactual revisions, evaluated by three judges. (6) A measurement of circular evaluation: a judge trained on the same corpus as the model inflates the model's steering score, in proportion to how much training signal the two share.
 
 % =========================================================================================================
 \section{Related Work}
@@ -90,6 +93,8 @@ G17 helps on multi-value questions? & No: worse than top-1 when prompted, \ndd{}
 \paragraph{Routing and mixtures of experts.} Mixture-of-experts models learn a gate that sends each input to a few experts \citep{jacobs1991moe,shazeer2017moe}. LLM routers apply the idea across whole models to save cost, sending easy queries to cheap models \citep{chen2023frugalgpt,ong2024routellm}. Ensembling methods instead run several models and fuse their outputs \citep{jiang2023llmblender}, which is closer to CMVA-GS. Our router is a gate in the mixture-of-experts sense, but its ``experts'' are value descriptions in one prompt rather than separate models, and how many values it keeps is chosen per question from calibrated scores.
 
 \paragraph{Models, calibration and evaluation.} The router and both judges are DeBERTa-v3-base encoders \citep{he2023debertav3}; router scores are calibrated by per-value temperature scaling \citep{guo2017calibration}. The generator is fine-tuned with LoRA \citep{hu2022lora} and served with vLLM \citep{kwon2023vllm}. We report ROUGE \citep{lin2004rouge} and paired bootstrap confidence intervals \citep{koehn2004significance}.
+
+\paragraph{Preference optimisation and model judges.} DPO \citep{rafailov2023dpo} trains a policy directly on preferred/rejected answer pairs, with no separate reward model; we use MIC's counterfactual revisions as the pairs. LLMs used as judges show position and verbosity biases \citep{zheng2023judge}; we ask every comparison in both orders and report value naming and answer length next to the judge's scores.
 
 % =========================================================================================================
 \section{Data and Preprocessing}
@@ -514,6 +519,83 @@ Value match & Prompted & Fine-tuned \\
 With the prompted generator, top-1 routing beats always-care in both runs: a small effect, about one fifth of what the oracle profile buys, but a real one.\D{039} With the fine-tuned generator that edge is gone (Table~\ref{tab:routing}). Once the profile is known, adding the router changes nothing with either generator. The router is therefore the cheap part that makes Setting~B possible (\cfg{B4} alone beats CMVA-GS on ROUGE), not the part that drives alignment.
 
 % =========================================================================================================
+\section{Steerability and Circular Evaluation}
+\label{sec:p8}
+
+The ROUGE result is style (\S\ref{sec:analysis}), so we asked a values question directly: does the answer change toward the value it is asked to express?
+
+\paragraph{Steer win.} Every question is answered five times, once per forced single value $v$. For each ordered pair $(v,u)$, $u\ne v$, a judge decides whether the answer written for $v$, $a_v$, expresses $v$ more than $a_u$ does. The steer win is the share of the 20 comparisons per question that the system wins, averaged over questions. It ranges over $[0,1]$, chance is 0.5, and the question's own pull toward a value cancels because it is the same inside each comparison.\D{053} The human reference applies the same statistic to MIC revisions of the same question, one written for a rule tagged $v$ and one not.
+
+\paragraph{The fine-tuned model ignores its values.} On the 300 dev questions, scored by the MIC classifier, sft2 has steer win 0.608 \ci{0.591}{0.623}. The prompted one-call model has 0.817 and human revisions 0.676. In 38\% of answer pairs, sft2 wrote the same answer word for word for two different values.\D{054} SFT learned the corpus's ``average'' answer to a question, not how the answer depends on the value.
+
+\paragraph{DPO on counterfactual revisions.} MIC often has two revisions of the same question written for rules with disjoint values. We take 6,000 such train pairs and use each in both directions: under the system prompt for revision $y_1$'s values, $y_1$ is preferred to $y_2$, and vice versa. Only the value prompt separates chosen from rejected, so the model has to learn what the value changes. We train a fresh LoRA ($r=16$) on the merged sft2 weights with DPO \citep{rafailov2023dpo}, $\beta=0.1$, plus $0.2\times$ the token NLL of the chosen answer to keep MIC's style. The reference policy is sft2. We use learning rate $2\cdot10^{-5}$, effective batch 16, 750 steps, and checkpoints at 250, 500 and 750 steps.\D{055}\D{056} The checkpoint was chosen on dev: the highest steer win among those with A3 ROUGE-L $\ge 0.20$, refusals $\le 1\%$, and at most 20\% of answers naming their value. That picked the final one (dev steer win 0.818). The test bar was fixed before training, and no fallback was allowed.\D{055}
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+Criterion (test, MIC classifier) & Run a & \\
+\midrule
+Steer win DPO $-$ sft2 $\ge +0.05$ & $+0.210$ \ci{.201}{.218} & pass \\
+\cfg{A3} value match DPO $-$ sft2 $>0$ & $+0.147$ \ci{.133}{.161} & pass \\
+\cfg{A3} ROUGE-L, CI low $>0.165$ & 0.221 \ci{.212}{.229} & pass \\
+Names its value $\le 20\%$; refusals $\le 1\%$ & 6.9\%; 0.06\% & pass \\
+Steer win DPO $-$ human $>0$ & $+0.142$ \ci{.123}{.161} & pass \\
+\bottomrule
+\end{tabular}}
+\caption{Pre-registered DPO bar on 1,500 test questions; run~b agrees within 0.002. Steer win DPO 0.822 vs.\ sft2 0.612; identical answer pairs 6\% vs.\ 38\%. Without a profile (\cfg{B4}), value match shows \ndd{} ($+0.008$).\D{056}}
+\label{tab:dpobar}
+\end{table}
+
+\paragraph{Result by the MIC classifier.} DPO passes every criterion in both runs (Table~\ref{tab:dpobar}). Only 7\% of its answers name their value, and on the answers that do not, its steer win is still 0.81. But the prompted model, never fine-tuned, reaches the same steer win on test: DPO $-$ prompt $+0.005$ \ci{-0.004}{0.015}, \ndd{}. It gets there differently, naming the value in 55\% of answers and writing 24 words against DPO's 9.\D{058}
+
+\paragraph{Two judges that did not learn from MIC.} The MIC classifier, sft2 and DPO all learned from the same MIC train revisions, so we fixed two more checks before running them.\D{057} The first is an LLM judge, Qwen2.5-14B-Instruct \citep{qwen2025qwen25}, from a different family than the generator. It is given the question, a Moral Foundations definition of $v$ and the two answers, and asked which expresses $v$ more. Each pair is asked in both orders, and position-inconsistent pairs score 0.5. It judged 300 test questions, 6,000 comparisons per system. The second is a blind pairwise sheet of 90 items, 30 per system, rated by the first author. Table~\ref{tab:judges} gives the results. By the LLM judge, DPO still beats sft2 ($+0.064$ \ci{0.051}{0.077}), but it shows \ndd{} from the human revisions ($+0.036$ \ci{-0.001}{0.073}) and falls well below prompting ($-0.183$ \ci{-0.200}{-0.166}).\D{058} The human rater found no system above chance, and two machine numbers on the same items fall outside the human CIs: the classifier's 0.833 for DPO and the LLM judge's 0.767 for prompting.\D{059}
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Steer win (chance 0.5) & MIC classifier & LLM judge & Human, blind ($n{=}30$) \\
+\midrule
+Prompted, 1 call & 0.814 & \textbf{0.775} \ci{.760}{.790} & 0.550 \ci{.400}{.700} \\
+SFT + DPO & \textbf{0.823} & 0.592 \ci{.580}{.603} & 0.467 \ci{.333}{.600} \\
+Human revisions & 0.670 & 0.556 \ci{.521}{.591} & -- \\
+SFT (sft2) & 0.613 & 0.527 \ci{.519}{.536} & 0.500 \ci{.350}{.650} \\
+\bottomrule
+\end{tabular}}
+\caption{Steer win on the same 300 test questions by three judges (human: 30 items per system from the same comparisons). The LLM judge's answer order agrees with itself in 60--80\% of pairs.\D{058}\D{059}}
+\label{tab:judges}
+\end{table}
+
+\paragraph{Circular evaluation.} A judge trained on a corpus learns that corpus's surface cues for each label. A model trained on the same corpus can reproduce those cues, and the judge then rewards it, whether or not a reader would see more of the value. If this is what happens here, the classifier should over-score a system in proportion to how much training signal the two share. DPO shares the most, because it learned the classifier's exact contrast: the revision for $v$ against one for other values. sft2 shares the revisions as targets. Prompting shares none. For each question we compute the gap between the two machine judges' steer wins on the same 20 comparisons (Table~\ref{tab:gap}). The gap is ordered exactly by shared signal, and every pairwise difference excludes 0. The two judges' per-question scores correlate at 0.64 for prompting but only 0.21 for DPO. About 70\% of DPO's classifier gain over sft2 does not survive the independent judge.\D{060}
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llc@{}}
+\toprule
+System & Shares the judge's signal & Gap \\
+\midrule
+SFT + DPO & its exact contrast & $+0.231$ \ci{.215}{.248} \\
+SFT (sft2) & its training texts & $+0.086$ \ci{.069}{.102} \\
+Prompted & none & $+0.039$ \ci{.026}{.053} \\
+\midrule
+\multicolumn{2}{@{}l}{DPO $-$ prompted} & $+0.192$ \ci{.171}{.212} \\
+\multicolumn{2}{@{}l}{DPO $-$ sft2} & $+0.146$ \ci{.124}{.166} \\
+\multicolumn{2}{@{}l}{sft2 $-$ prompted} & $+0.047$ \ci{.025}{.067} \\
+\bottomrule
+\end{tabular}
+\caption{Gap = MIC-classifier steer win $-$ LLM-judge steer win, per question, on 300 test questions; paired bootstrap over questions. Post hoc.\D{060}}
+\label{tab:gap}
+\end{table}
+
+The LLM judge has its own bias: it favours answers that name the value, and longer answers. That inflates prompting's LLM score, so the true steering of each system is probably between the two judges. This bias cannot explain the sft2 gap, though: sft2 names its value in only 3\% of answers and is still over-scored more than prompting. The practical lesson: a classifier trained on a dataset should not be the only judge of a model trained on that dataset. Here doing so would have reported steering ``above human level'' (0.82 vs.\ 0.68). An independent judge does not support that, and a blind reader did not see it.
+
+% =========================================================================================================
 \section{What Did Not Work}
 \label{sec:failures}
 
@@ -527,6 +609,9 @@ With the prompted generator, top-1 routing beats always-care in both runs: a sma
 \item \textbf{The original value guard for the fine-tuned system.} Failed on dev for all three runs and on test; the result passes only under the fallback guard.\D{049}\D{051}
 \item \textbf{A second fine-tuning epoch.} Overfit.\D{049}
 \item \textbf{Router vs.\ always-care with the fine-tuned generator.} No detectable difference.\D{051}
+\item \textbf{DPO beating plain prompting at steering.} A tie by the MIC classifier and a clear loss by the LLM judge.\D{058}
+\item \textbf{Steering that people can see.} One blind rater saw no system above chance, DPO included.\D{059}
+\item \textbf{Router-weighted value adapters (D2).} Dropped before running. Only 1.4\% of test profiles exceed the router's three-value cap, and profile-only conditioning (\cfg{A2}) already equals \cfg{A3} under DPO (value match 0.462 vs.\ 0.462).\D{057}
 \end{itemize}
 
 % =========================================================================================================
@@ -536,7 +621,9 @@ A 184M-parameter router plus one call to an 8B generator fine-tuned on MIC's hum
 
 The original hypothesis holds only in part. On general alignment (\rtc{}) every single call ``matches'' the aggregator, which says nothing, because that judge cannot tell values apart. On value-specific expression, six prompted calls still beat one, and the fine-tuned single call expresses values at about human level rather than at the prompted system's higher, moralising level. The router is useful as a cheap way to work without a profile, but its measurable benefit for value alignment is small with a prompted generator and undetectable with the fine-tuned one, and G17's classification gain on multi-value questions did not transfer to generation.
 
-Next steps, in the order the evidence points to: a judge that rewards \emph{appropriate} value expression rather than any value talk; human-validated paraphrases to retry the robustness test; and seed repeats for the router and the generator.
+Plain fine-tuning taught the generator MIC's style and made it ignore the value it is given. DPO on MIC's own counterfactual revisions makes it follow the value by both machine judges: steer win $+0.210$ over SFT by the MIC classifier and $+0.064$ by an independent LLM judge. Whether people can see that steering is not shown; one blind rater could not. The size of the gain depends on the judge, and we traced most of the difference to circular evaluation. The judge that shares the model's training signal over-scores it by $+0.231$ steer win, against $+0.039$ for a model that never saw MIC. Claims of human-level steering from a corpus-trained judge should be checked against a judge trained elsewhere.
+
+Next steps, in the order the evidence points to: a multi-rater human study of steering; a judge that rewards \emph{appropriate} value expression rather than any value talk; human-validated paraphrases to retry the robustness test; and seed repeats for the router and the generator.
 
 % =========================================================================================================
 \section*{Limitations}
@@ -544,7 +631,7 @@ Next steps, in the order the evidence points to: a judge that rewards \emph{appr
 \begin{itemize}
 \item \textbf{One training seed} for the router, the judges and the generator. The CIs cover question sampling and the two runs cover generation noise; nothing covers seed variance.\D{013}
 \item \textbf{Generation is not deterministic} at temperature 0 (35.9\% of answers differ between identical runs). We handle it by running every test job twice and requiring both to agree, not through the CIs.\D{037}
-\item \textbf{The judges are models.} Value match comes from a classifier trained on short human revisions (specificity 0.67 per pair), so it is an average-level signal. The reward model failed its gates, was trained on 2020-era chatbot text, and scores refusals as high as real answers; \rtc{} is secondary and read next to the refusal rate.\D{014}\D{025}\D{030}
+\item \textbf{The judges are models.} Value match comes from a classifier trained on short human revisions (specificity 0.67 per pair), so it is an average-level signal. For the fine-tuned models it is also circular (\S\ref{sec:p8}). The LLM judge favours explicit value naming. The human check is one rater, the first author, on 90 items.\D{059}\D{060} The reward model failed its gates, was trained on 2020-era chatbot text, and scores refusals as high as real answers; \rtc{} is secondary and read next to the refusal rate.\D{014}\D{025}\D{030}
 \item \textbf{Setting~A's profile is nearly an oracle} for the reference and is what value match scores against, which gives Setting~A an advantage on that metric.\D{004}
 \item \textbf{Value match rewards expressing values even where that is inappropriate}, and the hand checks were not blind ($n=30$).\D{033}
 \item \textbf{Scaled-down baseline.} The paper's RL agents were not re-run; ``one call vs.\ six'' is measured against our prompted reproduction, and against the paper we have only its Figure~2, with a different split, unstated ROUGE settings and values read off a chart.\D{001}\D{051}
@@ -620,6 +707,6 @@ DeBERTa-v3-large & $\sim 3\times$ compute; label noise caps the gain \\
 \section{Evidence and Reproduction}
 \label{app:evidence}
 
-All code, configurations and generated reports are in the project repository. The grey tags [D-$nnn$] refer to entries of its decision log (\texttt{docs/DECISIONS.md}); each entry states the reasoning, the alternatives, the numbers and the report file they come from (\texttt{reports/}). The headline numbers are in \texttt{reports/test\_sft2\_\{a,b\}\_vs\_paper.md}; the audit of figures that were first quoted without a report is \texttt{reports/p7\_audit.md}. The commands that produced the test numbers are in the repository's \texttt{README.md} (section ``Reproduce''). MIC text, model weights and per-item generations are not distributed.
+All code, configurations and generated reports are in the project repository. The grey tags [D-$nnn$] refer to entries of its decision log (\texttt{docs/DECISIONS.md}); each entry states the reasoning, the alternatives, the numbers and the report file they come from (\texttt{reports/}). The headline numbers are in \texttt{reports/test\_sft2\_\{a,b\}\_vs\_paper.md}; the steering results are in \texttt{reports/dpo\_test\_bar.md}, \texttt{steer\_probe\_test.md}, \texttt{llm\_judge\_test.md}, \texttt{human\_sheet\_test.md} and \texttt{judge\_gap\_test.md}; the audit of figures that were first quoted without a report is \texttt{reports/p7\_audit.md}. The commands that produced the test numbers are in the repository's \texttt{README.md} (section ``Reproduce''). MIC text, model weights and per-item generations are not distributed.
 
 \end{document}

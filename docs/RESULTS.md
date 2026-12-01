@@ -218,7 +218,7 @@ Paired differences (run a; run b is the same within 0.002):
 | A3 value match, DPO − sft2 | +0.147 [+0.133, +0.161] |
 | B4 value match (router only, no profile), DPO − sft2 | +0.008 [−0.006, +0.021] (no detectable difference) |
 
-All five D-055 criteria hold in both runs, which makes **human-level steering** a claim the pre-registered test allows. Profile-aligned value expression improves; the router-only setting does not.
+All five D-055 criteria hold in both runs by the MIC classifier. Profile-aligned value expression improves; the router-only setting does not. **Superseded reading:** the independent judge (D-058), the blind human check (D-059) and the circular-evaluation analysis (D-060) show that "human-level steering" holds only for the MIC classifier, which shares DPO's training data, so it is not claimed.
 
 ## P8 checks: prompt-based steering on test, and an independent judge (D-057, D-058)
 
@@ -254,3 +254,16 @@ MJ rated 90 blind pairwise items (30 per system, run a). Ties count 0.5; "tie (n
 | DPO | 0.467 [0.333, 0.600] | 8 / 10 / 7 / 5 | 0.533 | 0.833 |
 
 No system is above chance (pre-registered rule: CI lower bound > 0.5). The classifier's DPO score and the LLM judge's prompt score on these items both lie above the human CIs. One rater, 30 items per system. Report: `reports/human_sheet_test.md`.
+
+## P8 analysis: circular evaluation (post hoc; D-060)
+
+The MIC classifier, sft2 and DPO all learned from the same MIC train revisions; DPO learned the classifier's own contrast (revision for v preferred over one for other values). Gap = classifier steer win − Qwen2.5-14B steer win on the same 300 test questions × 20 comparisons (steer win: 0–1, chance 0.5).
+
+| System | Steer win, MIC classifier | Steer win, Qwen judge | Gap [95% CI] |
+|---|---|---|---|
+| DPO | 0.823 | 0.592 | +0.231 [+0.215, +0.248] |
+| sft2 | 0.613 | 0.527 | +0.086 [+0.069, +0.102] |
+| Prompt (never saw MIC) | 0.814 | 0.775 | +0.039 [+0.026, +0.053] |
+
+Gap DPO − prompt +0.192 [+0.171, +0.212]; DPO − sft2 +0.146 [+0.124, +0.166]; sft2 − prompt +0.047 [+0.025, +0.067]. The judge inflates most for the system trained on its own signal. Report: `reports/judge_gap_test.md`.
+

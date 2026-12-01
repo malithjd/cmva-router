@@ -1187,3 +1187,37 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Limits:** one rater, who is also the project owner; 30 items per system; one generation run (a). This is weak evidence against perceptible steering, not proof that there is none.
 - **Claims after D-059:** DPO > SFT by both machine judges (D-056, D-058). The steering is not confirmed by a blind human rater, and the README says so. No further human-rating round is planned without MJ's decision; a larger multi-rater sheet would be the next step if the steering claim is to be made to people.
 
+
+## D-060 · Circular evaluation: the MIC-trained judge inflates the steer win most for the system trained on its own signal (post hoc; follow-up to D-058, D-059)
+- **Date:** 2026-11-30 · **Phase:** P8 / write-up · **Status:** Accepted. Post hoc (not fixed before the runs); reported as an analysis, not a pre-registered claim. Uses only existing judge outputs, no new generation.
+- **The concern (circular evaluation):** the judge and the systems it grades learned from the same data.
+  - The value-expression classifier (D-027) was trained on the 77,850 MIC train revisions, to tell a revision written for value v from one that was not.
+  - sft2 (D-049) was trained on the same revisions as answers.
+  - DPO (D-055) was trained on pairs of those revisions with exactly the classifier's contrast: the revision written for v preferred over one written for other values.
+  - Prompting (base Ministral-3-8B) never saw MIC.
+
+  If the classifier partly rewards MIC-specific surface cues, its steer win should exceed an independent judge's by most for DPO, less for sft2 and least for prompting.
+- **Test:** for each of the 300 D-058 test questions and each system, gap = classifier steer win − LLM-judge steer win, on the same 20 pairwise comparisons. Steer win: share of (v, u) comparisons where the answer written for v is judged to express v more than the answer written for u; 0–1, chance 0.5. Paired bootstrap over questions, 2,000 resamples, seed 42. `scripts/judge_gap.py` → `reports/judge_gap_test.md`.
+- **Evidence (test, run a):**
+
+  | System | Trained on MIC revisions? | Steer win, MIC classifier | Steer win, Qwen2.5-14B judge | Gap [95% CI] | Per-question correlation of the two judges |
+  |---|---|---|---|---|---|
+  | DPO | yes, on the classifier's own contrast | 0.823 | 0.592 | **+0.231 [+0.215, +0.248]** | 0.21 |
+  | sft2 | yes, as answers | 0.613 | 0.527 | +0.086 [+0.069, +0.102] | 0.25 |
+  | Prompt | no | 0.814 | 0.775 | +0.039 [+0.026, +0.053] | 0.64 |
+
+  | Paired difference of gaps | Δ [95% CI] |
+  |---|---|
+  | DPO − prompt | **+0.192 [+0.171, +0.212]** |
+  | DPO − sft2 | +0.146 [+0.124, +0.166] |
+  | sft2 − prompt | +0.047 [+0.025, +0.067] |
+
+  Blind human check on the same items (D-059, 30 per system): the classifier gives DPO 0.833 where MJ's human win is 0.467 [0.333, 0.600]. The classifier's number lies outside the human CI.
+- **What it means:**
+  1. **The inflation is ordered by how much each system shares the classifier's training signal**: DPO > sft2 > prompt, every difference with a CI excluding 0. This is the pattern circular evaluation predicts.
+  2. **About 70% of DPO's classifier steer-win gain over sft2 disappears under the independent judge**: +0.210 by the classifier (D-056) against +0.064 by the LLM judge (D-058).
+  3. **The classifier's "DPO steers above human revisions" (+0.142, D-056) is the claim most exposed.** It holds by the circular judge only.
+  4. **Alternative explanation, not excluded:** the LLM judge favours answers that name the value and longer answers, which prompting writes (55% naming, 24 words vs DPO's 7% and 9). That would raise prompting's LLM-judge win, but it does not explain why sft2's gap is larger than prompting's, since sft2 names its value in only 3% of answers.
+- **Write-up consequence:** README, RESULTS, the ACL paper and the slides report the D-056 bar as passed by the classifier, and present circular evaluation as a finding. Machine-judged steering gains are reported with the judge named. "Human-level steering" is not claimed.
+- **Also changed:** `scripts/llm_judge.py score-sheet` now reports each judge's win on the same sheet items. `reports/human_sheet_test.md` was regenerated; the D-059 numbers are unchanged.
+- **Code:** `scripts/judge_gap.py`, `tests/test_llm_judge.py::test_judge_gap_per_question`.

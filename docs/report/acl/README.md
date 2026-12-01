@@ -23,4 +23,4 @@ This is the final report as an ACL-style LaTeX project; it replaces `../REPORT.m
 | `figures/` | copies of `docs/diagrams/*.png` and `reports/p7_rouge_vs_paper.png`; re-copy them if a diagram changes |
 
 ## Length
-13 pages: about 10.5 pages of body, then the Limitations section, references and appendix. ACL long papers allow 8 pages of body, with Limitations, references and appendices excluded. If the course enforces that limit, the easiest cuts are §7.3–7.5 and Tables 8 and 11.
+15 pages: about 13 pages of body (§8, steerability and circular evaluation, is pages 11–12), then the Limitations section, references and appendix. ACL long papers allow 8 pages of body, with Limitations, references and appendices excluded. If the course enforces that limit, the easiest cuts are §7.3–7.5 and Tables 8 and 11.

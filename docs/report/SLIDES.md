@@ -1,6 +1,8 @@
 # CMVA Router: slide outline
 
-About 13 slides, about 15 minutes. Every number cites its D-entry or report file (`docs/DECISIONS.md`, `reports/`) and names its metric and judge. Steer win is 0–1 with chance 0.5; value match is −1..1; ROUGE-L is 0–1. Figures are the committed PNGs; paths are relative to this file. Full write-up: the ACL paper in [`acl/`](acl/); [`REPORT.md`](REPORT.md) is the older Markdown draft, without P8.
+Malith Jayasinghe · Fordham University · mpj2@fordham.edu
+
+About 13 slides, about 15 minutes. Every number cites its D-entry or report file (`docs/DECISIONS.md`, `reports/`) and names its metric and judge. Steer win is 0–1 with chance 0.5; value match is −1..1; ROUGE-L is 0–1. Figures are the committed PNGs; paths are relative to this file. Full write-up: the ACL paper in [`acl/`](acl/).
 
 ---
 
@@ -180,7 +182,7 @@ About 13 slides, about 15 minutes. Every number cites its D-entry or report file
 - Second SFT epoch overfit (D-049)
 - DPO beating plain prompting at steering; steering a blind rater can see; router-weighted adapters (D2) dropped (D-057 to D-059)
 
-**Shows:** the "What did not work" table from `REPORT.md` §8.
+**Shows:** the "What did not work" table from the ACL paper
 
 **Speaker notes:** G17's set-F1 gain in P1 did not transfer to generation: a second routed value dilutes the first and is often not in the profile. P5 failed at the data stage, so there are no robustness numbers; the finding is that LLM-generated slang paraphrases change moral content in 14–36% of cases.
 
@@ -193,6 +195,6 @@ About 13 slides, about 15 minutes. Every number cites its D-entry or report file
 - Judges are models; the MIC classifier is circular for the fine-tuned models; the human check is one rater on 90 items. Setting A's profile is near-oracle for value match (D-004, D-027, D-030, D-059, D-060)
 - Conclusion: one fine-tuned call beats the published six-call system on ROUGE (style). DPO makes it follow its values by both machine judges (+0.210 / +0.064 steer win), but people have not been shown to see it. Corpus-trained judges inflate scores for models trained on the same corpus.
 
-**Shows:** the comparability table from `REPORT.md` §6.4.
+**Shows:** the comparability table from the ACL paper
 
 **Speaker notes:** Close with what the evidence supports and what it does not: a leak-free win on the paper's metric at 1/6 of the calls, from style learning. The router's measurable value is small. Next steps: a multi-rater human study of steering, and judges trained independently of the generator's data.

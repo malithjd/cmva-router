@@ -1235,3 +1235,15 @@ Every main decision and every change to the pipeline or approach is recorded her
 - **Author e-mail:** mpj2@fordham.edu, in the paper, README and slides.
 - **Removed as superseded:** `docs/report/REPORT.md` (Markdown draft, replaced by the ACL paper), `docs/WRITEUP_PROMPT.md` (hand-off prompt for that draft), `docs/original_project_plan.docx` (replaced by `docs/PLAN.md`) and `notebooks/homework_src/` (earlier homework code, unused). All are in git history. Older entries that cite `REPORT.md` are left as written; this entry supersedes them.
 - **Kept:** `notebooks/01_router_mps_attempt.ipynb`, because it is the evidence for D-019.
+
+## D-062 · Paper capped at 11 pages in total; only the main figures kept (follow-up to D-061)
+- **Date:** 2026-12-01 · **Phase:** P6 · **Status:** Accepted (mine)
+- **Rule:** at most 11 rendered pages in total, with the 8-page body limit (D-061) unchanged.
+- **Kept:**
+  - Body: the architecture figure (pipeline) and every body table.
+  - Appendix: the evaluation and training figures, the router results table, the judge-gate table and the pre-registered P7 bar.
+- **Removed from the paper:**
+  - The data-cleaning figure, the ROUGE bar chart (its numbers are in the P7 table) and the remaining appendix tables.
+  - The "Method Details" and "Analysis Details" appendices. Their content is in this log, `docs/RESULTS.md` and `docs/EVAL.md`.
+  - No number or claim in the body changed.
+- **Result:** `main.pdf` is 11 pages. The body ends on page 8, and every body float is on page 7 or earlier.

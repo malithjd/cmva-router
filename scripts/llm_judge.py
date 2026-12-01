@@ -183,6 +183,8 @@ def score_sheet(args, cfg, log):
         row["own share of decisive picks"] = float(decisive.mean()) if len(decisive) else float("nan")
         if llm is not None:
             j = llm.loc[g["cid"]]
+            row["LLM judge win, same items"] = float(j["score"].mean())
+            row["classifier win, same items"] = float(j["clf_score"].mean())
             row["agree with LLM judge"] = float((np.sign(x - 0.5) == np.sign(j["score"].to_numpy() - 0.5)).mean())
             row["agree with classifier"] = float((np.sign(x - 0.5) == np.sign(j["clf_score"].to_numpy() - 0.5)).mean())
         rows.append(row)

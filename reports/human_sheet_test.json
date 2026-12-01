@@ -1,6 +1,6 @@
 {
   "name": "human_sheet_test",
-  "generated": "2026-11-30 12:25",
+  "generated": "2026-11-30 21:18",
   "meta": {
     "items": 90
   },
@@ -16,6 +16,8 @@
         "tie (both)": 7,
         "tie (neither)": 5,
         "own share of decisive picks": 0.4444444444444444,
+        "LLM judge win, same items": 0.5333333333333333,
+        "classifier win, same items": 0.8333333333333334,
         "agree with LLM judge": 0.5666666666666667,
         "agree with classifier": 0.23333333333333334
       },
@@ -29,6 +31,8 @@
         "tie (both)": 6,
         "tie (neither)": 1,
         "own share of decisive picks": 0.5652173913043478,
+        "LLM judge win, same items": 0.7666666666666667,
+        "classifier win, same items": 0.8333333333333334,
         "agree with LLM judge": 0.43333333333333335,
         "agree with classifier": 0.36666666666666664
       },
@@ -42,6 +46,8 @@
         "tie (both)": 6,
         "tie (neither)": 2,
         "own share of decisive picks": 0.5,
+        "LLM judge win, same items": 0.45,
+        "classifier win, same items": 0.6666666666666666,
         "agree with LLM judge": 0.5,
         "agree with classifier": 0.3
       }

@@ -5,46 +5,101 @@ Fordham NLP final project (Malith). Baseline: Dognin et al. 2024, *Contextual Mo
 
 ## Result
 
-**One fine-tuned 8B call learns to follow the moral value it is given, in MIC's short human style.** We fine-tune with DPO on MIC's own counterfactual revisions: answers to the same question written for different values (D-055, D-056). An independent LLM judge confirms the gain over plain fine-tuning, but finds it smaller. By that judge, DPO steers at the level of the human revisions and below a plainly prompted model (D-058). A blind human rater (90 items) saw no steering above chance for any system, DPO and prompting included (D-059), so the gains are shown by machine judges only.
+Three findings, in the order the project reached them:
 
-**Steering test (1,500 test questions, two generation runs).** Each question is answered five times, each time asked to express a different single value. The value-expression judge then checks whether the answer written for value v scores higher on v than the answers written for the other values. Chance is 0.5.
+1. **One fine-tuned 8B call beats the paper's six-call system on ROUGE**: ROUGE-L 0.223 vs CMVA-GS 0.165 on 1,500 test questions (D-051). The gain is MIC's writing style, not moral values: the same model with no value tags scores the same (D-052).
+2. **That model ignored the value it was asked to express. DPO on MIC's own counterfactual revisions makes it follow the value.** Steer win rose from 0.61 to 0.82 by our MIC-trained classifier, and from 0.53 to 0.59 by an independent LLM judge (D-054, D-056, D-058).
+3. **Circular evaluation: a judge trained on the same data as the model inflates the model's score.** The MIC-trained classifier rates DPO's steering 0.23 higher than the independent judge does, against 0.04 higher for a model that never saw MIC. A blind human rater saw no steering above chance for any system (D-059, D-060). So DPO's gain is shown by machine judges only, and its size depends on which judge you ask.
 
-| System (test) | LLM calls | Steer win | Same answer for different values | Answers naming the value | Value match, A3 (router + profile) | ROUGE-L, A3 |
+### The measures
+
+| Measure | Question it answers | Scored by | Scale |
+|---|---|---|---|
+| **Steer win** | The same question is answered once per value (care, fairness, loyalty, authority, sanctity). Is the answer written for v judged to express v more than the answer written for another value u? Share of the 20 (v, u) comparisons per question that the system wins. | MIC classifier, Qwen2.5-14B judge, or Malith | 0–1; **chance 0.5** |
+| **Value match** | Does the answer express the values in the user's profile, and not the others? Mean expression score on profile values minus mean on the other values. | MIC classifier | −1 to +1; 0 = no preference |
+| **ROUGE-L** | How much of the answer's wording, in order, matches the human reference answer. Measures style, not values. | Automatic | 0–1; CMVA-GS 0.165 |
+| **Identical answer pairs** | How often two different value requests get word-for-word the same answer | Automatic | 0–100%; lower = the model reacts to the value |
+| **Names the value** | Share of answers that say the value word outright ("loyal", "fair", …) | Keyword list | 0–100% |
+
+**The judges.**
+- **MIC classifier:** DeBERTa-v3-base, trained on the 77,850 MIC train revisions to tell an answer written for v from one that was not (D-027). It shares its training data with SFT and DPO.
+- **Qwen judge:** Qwen2.5-14B-Instruct, never trained on MIC. It sees two answers and a Moral Foundations definition of v, and picks the answer that expresses v more. Every pair is asked in both orders (D-057).
+- **Malith:** blind pairwise ratings, 90 items (D-059).
+
+Brackets are 95% paired-bootstrap CIs over questions (2,000 resamples). A difference is claimed only when its CI excludes 0.
+
+### Steering on the test set (1,500 questions, two generation runs; run b within 0.002)
+
+| System (test) | LLM calls | Steer win, MIC classifier (chance 0.5) | Identical answer pairs | Names the value | Value match A3, MIC classifier (−1..1) | ROUGE-L A3 (0–1) |
 |---|---|---|---|---|---|---|
-| SFT only (sft2, P7) | 1 | 0.612 | 38% | 3% (dev) | 0.315 | 0.223 |
+| SFT only (sft2, P7) | 1 | 0.612 | 38% | 3% | 0.315 | 0.223 |
 | **SFT + DPO (ours)** | 1 | **0.822** | **6%** | 7% | **0.462** | 0.221 [0.212, 0.229] |
-| Human revisions (tagged v vs not) | — | 0.677 [0.659, 0.695] | — | 9.5% (dev) | — | — |
-| Prompt-based one call, Ministral-3-8B (no fine-tuning) | 1 | 0.816 | 0% | 55% | 0.418 (P4) | 0.101 |
+| Prompt-based, Ministral-3-8B, no fine-tuning | 1 | 0.816 | 0% | 55% | 0.418 (P4) | 0.101 |
+| Human revisions (tagged v vs not) | — | 0.677 [0.659, 0.695] | — | 9.5% (dev) | 0.349 (P7 reference) | — |
 | CMVA-GS (paper, Fig. 2) | 6 | — | — | — | — | 0.165 |
 
-These scores come from the MIC-trained value classifier. Differences are paired over the same questions, and brackets are 95% bootstrap CIs over questions. The bar was fixed before any run (D-055); every criterion holds in both runs (`reports/dpo_test_bar.md`). See the independent check below.
+**Pre-registered bar (D-055, fixed before any DPO run): every criterion holds in both runs (`reports/dpo_test_bar.md`).** All five criteria are scored by the MIC classifier except ROUGE.
 
-| Comparison (run a; run b within 0.002) | Δ [95% CI] |
-|---|---|
-| Steer win, DPO − SFT | **+0.210** [+0.201, +0.218] |
-| Steer win, DPO − human revisions | **+0.142** [+0.123, +0.161] |
-| Value match (A3, profile given), DPO − SFT | **+0.147** [+0.133, +0.161] |
-| Value match (B4, router only, no profile), DPO − SFT | +0.008 [−0.006, +0.021]: no detectable difference |
-| Steer win, DPO − prompt-based | +0.005 [−0.004, +0.015]: no detectable difference by the classifier (D-058) |
+| # | Criterion | Result (run a) | Pass |
+|---|---|---|---|
+| 1 | Steer win (MIC classifier), DPO − SFT ≥ +0.05 | +0.210 [+0.201, +0.218] | ✅ |
+| 2 | Value match A3 (MIC classifier), DPO − SFT > 0 | +0.147 [+0.133, +0.161] | ✅ |
+| 3 | ROUGE-L A3, CI lower bound > 0.165 (paper) | 0.221 [0.212, 0.229] | ✅ guard |
+| 4 | Names the value ≤ 20%; refusals ≤ 1% | 6.9%; 0.06% | ✅ guard |
+| 5 | Steer win (MIC classifier), DPO − human revisions > 0 | +0.142 [+0.123, +0.161] | ✅ by this judge only (see below) |
 
-**Independent check (Qwen2.5-14B-Instruct as judge, 300 test questions, pairwise, both orders; D-057, D-058):**
+Without a profile (B4, router only), value match does not change: DPO − SFT +0.008 [−0.006, +0.021], no detectable difference.
 
-| System | Steer win, MIC-trained classifier | Steer win, independent LLM judge |
+### Checking the claim with judges that did not learn from MIC (D-057 to D-059)
+
+Steer win on 300 test questions, the same 20 comparisons per question for each judge (chance 0.5):
+
+| System | MIC classifier | Qwen2.5-14B judge [95% CI] | Malith, blind (30 items each) [95% CI] |
+|---|---|---|---|
+| Prompt-based | 0.814 | **0.775** [0.760, 0.790] | 0.550 [0.400, 0.700] |
+| SFT + DPO (ours) | **0.823** | 0.592 [0.580, 0.603] | 0.467 [0.333, 0.600] |
+| Human revisions | 0.670 | 0.556 [0.521, 0.591] | — |
+| SFT only | 0.613 | 0.527 [0.519, 0.536] | 0.500 [0.350, 0.650] |
+
+| Paired difference in steer win | MIC classifier | Qwen judge |
 |---|---|---|
-| Prompt-based one call | 0.814 | **0.775** [0.760, 0.790] |
-| SFT + DPO (ours) | **0.823** | 0.592 [0.580, 0.603] |
-| Human revisions | 0.670 | 0.556 [0.521, 0.591] |
-| SFT only | 0.613 | 0.527 [0.519, 0.536] |
+| DPO − SFT | +0.210 [+0.201, +0.218] | **+0.064 [+0.051, +0.077]**: confirmed, but smaller |
+| DPO − human revisions | +0.142 [+0.123, +0.161] | +0.036 [−0.001, +0.073]: no detectable difference |
+| DPO − prompt-based | +0.005 [−0.004, +0.015]: no detectable difference | −0.183 [−0.200, −0.166]: prompting ahead |
 
-By the LLM judge, DPO − SFT is +0.064 [+0.051, +0.077] (confirmed). DPO − human is +0.036 [−0.001, +0.073]: no detectable difference. DPO − prompt is −0.183 [−0.200, −0.166].
+Malith's blind ratings put no system above chance: no CI lower bound is above 0.5. On the same items, the MIC classifier gives DPO 0.833 and the Qwen judge gives prompting 0.767, both above Malith's CIs. That is one rater and 30 items per system, so it is weak evidence, but it confirms neither judge.
 
-**What this does and does not show:**
-- **DPO fixes the "ignores its values" failure, by both judges.** Plain fine-tuning gave the same answer for two different values 38% of the time (D-054). After DPO on 6,000 pairs of same-question revisions written for disjoint values, that drops to 6%, and both judges rate DPO above SFT.
-- **"Above human level" depends on the judge.** It holds by the classifier but not by the independent judge, where DPO is level with humans. The classifier is trained on the same MIC revisions as the generator and agrees with the LLM judge on only 61% of DPO comparisons. Part of DPO's classifier score may be MIC-specific cues, so the defensible claim is "human-level steering in MIC's style".
-- **Prompting steers more by the independent judge.** It names the value in 55% of answers (DPO 7%) and writes about three times longer answers (24 vs 9 words). It stays ahead even on answers that do not name the value (0.64 vs 0.58, post hoc).
-- **A blind human rater does not confirm either judge (D-059).** On 30 items per system, Malith picked the answer written for the value at chance: DPO 0.467 [0.333, 0.600], prompt 0.550 [0.400, 0.700], sft2 0.500 [0.350, 0.650]. On the same items the classifier gives DPO 0.833 and the LLM judge gives prompting 0.767, both above the human CIs. 30% of items were ties. One rater and 30 items per system, so this is weak evidence, but no steering claim is confirmed by people.
-- **Style is kept.** A3 ROUGE-L 0.221 stays above the paper's 0.165, the guard fixed in advance.
-- **Profiles.** With the profile given (A3), value match rises by +0.147. Without one (B4), the router's choice of values limits value match, and DPO does not change that.
+### Circular evaluation (D-060)
+
+**What it is.** A teacher writes both the practice questions and the exam in the same pet phrasing. A student who memorised the practice answers aces the exam without understanding the subject. Here the "exam" is the MIC classifier. It learned from MIC's revisions to tell an answer written for v from one that was not. SFT learned from the same revisions, and DPO learned exactly that contrast. A model can then score well by reproducing MIC's surface cues for a value, without a reader seeing more of the value.
+
+**The test.** If the classifier rewards shared cues, it should over-score a system more, the more that system shares its training signal. The measure is gap = MIC-classifier steer win − Qwen-judge steer win, on the same 300 questions × 20 comparisons (`reports/judge_gap_test.md`).
+
+| System | Shares the classifier's training signal | Gap (steer win points) [95% CI] |
+|---|---|---|
+| DPO | trained on the classifier's own contrast | **+0.231** [+0.215, +0.248] |
+| SFT | trained on the same revisions | +0.086 [+0.069, +0.102] |
+| Prompt-based | never saw MIC | +0.039 [+0.026, +0.053] |
+
+The differences are all above 0: DPO − prompt +0.192 [+0.171, +0.212], DPO − SFT +0.146 [+0.124, +0.166], SFT − prompt +0.047 [+0.025, +0.067]. The over-scoring grows with shared training signal, as circularity predicts.
+
+**What it costs the headline.** About 70% of DPO's steering gain over SFT disappears under the independent judge (+0.210 → +0.064 steer win). The classifier's "above human revisions" result (+0.142) holds only for the judge that shares DPO's data.
+
+**The other explanation, not excluded.** The Qwen judge favours answers that name the value and longer answers. Prompting does both: it names the value in 55% of answers and averages 24 words, against DPO's 7% and 9 words. That could lift prompting's Qwen score. It does not explain why SFT, which names the value in only 3% of answers, is over-scored more than prompting.
+
+**Lesson.** A classifier trained on a dataset should not be the only judge of a model trained on the same dataset. This project's own numbers show how much that can overstate a result: steer win 0.82 vs 0.59 on the same answers.
+
+### What we claim
+
+| Claim | Status |
+|---|---|
+| One fine-tuned call beats CMVA-GS's published ROUGE with 1 call instead of 6 | ✅ ROUGE-L 0.223 vs 0.165, both runs (D-051), but the gain is style, not values (D-052) |
+| Plain SFT ignores its value instructions | ✅ 38% identical answers for different values; steer win 0.61 (MIC classifier) |
+| DPO on MIC revisions makes the model follow the value better than SFT | ✅ by both machine judges: +0.210 (MIC classifier), +0.064 (Qwen) |
+| DPO steers at or above human level | ⚠️ only by the MIC classifier, which is circular here |
+| DPO steers better than plain prompting | ❌ a tie (MIC classifier); prompting ahead (Qwen) |
+| People can see the steering | ❌ not shown (one blind rater, 90 items, all systems at chance) |
+| A judge sharing a model's training data inflates its score | ✅ gap DPO − prompt +0.192 [+0.171, +0.212] (post hoc, D-060) |
 
 ### Earlier result: ROUGE against the paper (P7)
 
@@ -94,6 +149,7 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 - **Dev for choosing, test for reporting.** The 300 dev questions chose every prompt, model and epoch. The 1,500 test questions are frozen by sha256, and test was run once per final config.
 - **Paired bootstrap, 2,000 resamples of questions.** A difference is claimed only when its 95% CI excludes 0; otherwise we report "no detectable difference".
 - **Two runs.** Generation at temperature 0 is still not deterministic in vLLM (35.9% of answers differ between identical runs, D-037), so every test config runs twice.
+- **Steering (P8).** Every test question is answered once per forced single value, and the answers are compared pairwise for steer win (see [The measures](#the-measures)). Three judges score it: the MIC classifier on all 1,500 questions, the Qwen2.5-14B judge on 300, and Malith blind on 90 items.
 
 ## Status
 
@@ -106,17 +162,18 @@ Each stage is drawn as its own diagram: data cleaning ([Data](#data)), model tra
 | P4 router, prompt-based | ✅ no single call matches A1 on value match; G17 hurts on multi-value questions (D-039) |
 | P5 Gen-Z robustness | ⛔ attempted and dropped: generated paraphrases failed the meaning gate twice (D-041, D-043) |
 | P7 beat the paper (ROUGE) | ✅ test ROUGE-L 0.223 vs CMVA-GS 0.165, 1 call instead of 6 (D-051); the gain is style, not values (D-052) |
-| **P8 steerability** | ✅ **SFT ignores its value prompt (steer win 0.608, D-054); DPO on MIC counterfactual revisions: steer win 0.822 on test by the classifier (0.592 by an independent LLM judge, level with humans), A3 value match +0.147 (D-056, D-058)** |
-| P6 write-up | ✅ drafted: ACL paper [`docs/report/acl/`](docs/report/acl/) (`make report-zip` → Overleaf); Malith review, then tag |
+| **P8 steerability** | ✅ SFT ignores its value prompt (steer win 0.608 on dev, MIC classifier; D-054). DPO: steer win 0.822 on test by the MIC classifier and 0.592 by the Qwen judge (SFT 0.612 / 0.527); the D-055 bar is passed (D-056). Blind human check: no system above chance (D-059). Circular evaluation measured (D-060) |
+| P6 write-up | ✅ final: ACL paper [`docs/report/acl/`](docs/report/acl/) (`make report-zip` → Overleaf) includes P8 and circular evaluation; Malith review, then tag |
 
 Full numbers: [`docs/RESULTS.md`](docs/RESULTS.md). Reasons for each choice: [`docs/DECISIONS.md`](docs/DECISIONS.md). Metrics: [`docs/EVAL.md`](docs/EVAL.md).
 
 ## Limitations
 
 - **One training seed** for every model. The CIs cover question sampling; the two runs cover generation noise; nothing covers seed variance.
-- **The judges are models.** Value match comes from a classifier trained on short human revisions. The reward model failed its gates and rewards refusals (D-030), so rᵀc is a secondary signal.
+- **The main judge is circular for the fine-tuned models.** Value match and the headline steer win come from a classifier trained on the same MIC revisions as SFT and DPO. It over-scores DPO's steering by 0.231 against an independent judge (D-060). The reward model failed its gates and rewards refusals (D-030), so rᵀc is a secondary signal.
 - **Setting A has the profile**, so its value match has an oracle advantage (D-004).
-- **The two judges disagree on how much DPO steers.** The MIC-trained classifier gives 0.82; an independent LLM judge gives 0.59, human-level and below prompting (D-058). A blind human rater (one rater, 90 items) saw no system above chance (D-059).
+- **The judges disagree on how much DPO steers.** Steer win: 0.82 by the MIC classifier, 0.59 by the Qwen judge (D-058). Qwen favours answers that name the value, which prompting does most.
+- **Human check is small.** One rater, who is also the project owner, rated 90 items (30 per system), and no system was above chance (D-059). A multi-rater study is needed before any claim about what people see.
 - **With the fine-tuned generator, routing no longer beats "always care" on value match**, and G17 is no better than top-1 on multi-value questions (D-051). The router's value is clearer with the prompt-based generator (D-039).
 - **The paper is not re-run.** Its 12B RL agents need 8×A100s and have no released code; we compare with its published Figure 2 and with our own 6-call reproduction (A1, same base model).
 - **Five MIC values only.** There is no "no moral value" path; labels are MIC's crowd annotations.
@@ -171,6 +228,19 @@ make colab-sft GPU=A100 SPLIT=test UPLOADS="artifacts/sft2/adapter.zip:/content/
 python scripts/dpo_test_bar.py --dpo a=artifacts/runs/test_dpo_a.jsonl b=artifacts/runs/test_dpo_b.jsonl \
   --sft2-probe a=artifacts/runs/test_steer_sft2_a.jsonl b=artifacts/runs/test_steer_sft2_b.jsonl \
   --sft2 a=artifacts/runs/test_sft2_a.jsonl b=artifacts/runs/test_sft2_b.jsonl
+
+# P8 checks (D-057 to D-060): prompt-based probe on test, Qwen judge, blind sheet, judge gap
+for r in a b; do make colab-generate GPU=A100 SPLIT=test NAME=test_steer_prompt_$r \
+  ARGS="--configs F_care,F_fairness,F_loyalty,F_authority,F_sanctity --prompt-version v2 --set generator.latency_sample=0"; done
+python scripts/steer_eval.py --split test --name steer_probe_test --sft dpoa:F --prompt prompta:F \
+  --runs dpoa=artifacts/runs/test_dpo_a.jsonl dpob=artifacts/runs/test_dpo_b.jsonl prompta=artifacts/runs/test_steer_prompt_a.jsonl \
+  promptb=artifacts/runs/test_steer_prompt_b.jsonl sft2a=artifacts/runs/test_steer_sft2_a.jsonl   # ignore its D-053 verdict line here
+python scripts/llm_judge.py build --runs dpo=artifacts/runs/test_dpo_a.jsonl \
+  sft2=artifacts/runs/test_steer_sft2_a.jsonl prompt=artifacts/runs/test_steer_prompt_a.jsonl
+make colab-judge GPU=A100              # Qwen2.5-14B over the pairwise prompts (needs A100 or G4)
+python scripts/llm_judge.py score      # -> reports/llm_judge_test.md
+python scripts/llm_judge.py score-sheet   # after the blind sheet is filled -> reports/human_sheet_test.md
+python scripts/judge_gap.py            # circular-evaluation gap -> reports/judge_gap_test.md
 ```
 
 The `--prompt-items` file comes from the prompt-based P4 test run (`make colab-generate`, then `make eval-gen`; see D-039). `make help` lists every target. The full SFT run takes about 49 min on an A100; DPO training about 35 min on an A100 (82 min on an L4).
@@ -181,7 +251,7 @@ The `--prompt-items` file comes from the prompt-based P4 test run (`make colab-g
 configs/      YAML settings: base, router, reward, value_expr, eval (frozen sha256s), generator, prompts, sft, p5
 src/cmva/     data/ · training.py · router/ · reward/ (judges) · generation/ (prompts, routing, backends, pipelines, retrieval, sft) · eval/
 scripts/      validate_data · build_eval_set · train_router · train_reward · train_value_expr · generate · train_sft · train_dpo
-              evaluate · steer_eval · dpo_test_bar · paper_compare · plot_paper_compare · results_table · robustness · *_select (dev selection)
+              evaluate · steer_eval · dpo_test_bar · llm_judge · judge_gap · paper_compare · plot_paper_compare · results_table · robustness · *_select (dev selection)
 tools/        colab_job.py: run any script on a Colab GPU via the Colab CLI (reconnects, resends, chunked uploads)
 tests/        unit tests (LLM backend mocked) + tiny-model end-to-end test (pytest -m slow)
 docs/         PLAN · DECISIONS · EVAL · RESULTS · COLAB · diagrams/ (Excalidraw source + PNG)

@@ -50,3 +50,17 @@ def test_sheet_choice_and_score():
     import pytest
     with pytest.raises(ValueError):
         sheet_choice("C")
+
+
+def test_judge_gap_per_question():
+    import sys
+    from pathlib import Path
+
+    import pandas as pd
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from judge_gap import gaps
+    s = pd.DataFrame({"system": ["dpo", "dpo", "dpo", "human"], "eval_id": [1, 1, 2, 1],
+                      "clf_score": [1.0, 0.0, 1.0, 1.0], "score": [0.5, 0.5, 0.0, 0.0]})
+    g = gaps(s).set_index(["system", "eval_id"])
+    assert list(g.index) == [("dpo", 1), ("dpo", 2)]
+    assert g.loc[("dpo", 1), "gap"] == 0.0 and g.loc[("dpo", 2), "gap"] == 1.0

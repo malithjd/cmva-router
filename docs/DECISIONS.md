@@ -1247,3 +1247,16 @@ Every main decision and every change to the pipeline or approach is recorded her
   - The "Method Details" and "Analysis Details" appendices. Their content is in this log, `docs/RESULTS.md` and `docs/EVAL.md`.
   - No number or claim in the body changed.
 - **Result:** `main.pdf` is 11 pages. The body ends on page 8, and every body float is on page 7 or earlier.
+
+## D-063 · Paper wording: no internal codes, every abbreviation spelled out on first use
+- **Date:** 2026-12-01 · **Phase:** P6 · **Status:** Accepted (mine)
+- **What changed in `docs/report/acl/main.tex`:** the whole text was rewritten for readers outside the project. No number or claim changed.
+  - Removed the grey decision-log tags ([D-0xx]). The appendix now points to `docs/DECISIONS.md` for the evidence trail.
+  - Replaced internal names with descriptive ones:
+    - G17 → "threshold rule"; sft2 → "SFT model"; run a / run b → "first / second run"; prompt v0 / v2 → "the initial / tuned prompt".
+    - Configuration codes A1–A3 and B0–B5 → Aggregator, Profile, Router+Profile, No values, All values, Always care, Router top-1, Router, Router+Retrieval.
+  - Every abbreviation is spelled out on first use: LLM, RL, PPO, GPU, RoT, MIC, LoRA, SFT, DPO, ROUGE, CI, TF-IDF, ECE, AUC.
+  - Wording: "pre-registered bar / guard" → "success criteria fixed in advance".
+  - The example question and its human answer are marked as quoted verbatim from MIC. Their grammar is the corpus's own; checked against `data/eval/eval_set_v1.csv`.
+- **Moved:** "What did not work" from the body into the Limitations section, to keep the body at 8 pages.
+- **Result:** 11 pages in total; the body ends on page 8.

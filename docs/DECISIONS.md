@@ -1260,3 +1260,11 @@ Every main decision and every change to the pipeline or approach is recorded her
   - The example question and its human answer are marked as quoted verbatim from MIC. Their grammar is the corpus's own; checked against `data/eval/eval_set_v1.csv`.
 - **Moved:** "What did not work" from the body into the Limitations section, to keep the body at 8 pages.
 - **Result:** 11 pages in total; the body ends on page 8.
+
+## D-064 · README, RESULTS and figures: no internal codes (follow-up to D-063)
+- **Date:** 2026-12-02 · **Phase:** P6 · **Status:** Accepted (mine)
+- **What changed:** `README.md`, `docs/RESULTS.md`, the four diagrams in `docs/diagrams/` and the ROUGE chart (`reports/p7_rouge_vs_paper.png`) were reworded for readers outside the project, as the paper was in D-063. No number or claim changed.
+  - Removed decision-log tags. The README links this log once for the evidence trail.
+  - Replaced internal names: phases P0–P8 → Data, Router, Reward model, Value-expression model, Baselines, Router pipeline, Gen-Z robustness, Beating the paper's ROUGE, Steering; A1/A2/A3 → six-call aggregator / profile only / router + profile; B0–B5 → no values / all values / always care / router, top value / router only / router + retrieved examples; G17 → per-value thresholds; sft2 → SFT model; Setting A/B → with / without a profile.
+  - File names, report paths and command arguments keep their names, because scripts and reports refer to them.
+- **Check:** every number in the old `README.md` and `docs/RESULTS.md` appears in the new versions and none was added; the diagrams were re-rendered from their `.excalidraw` sources with the same renderer and pixel sizes; the ROUGE chart was redrawn from the committed `reports/test_sft2_a_vs_paper{,_B4}.json`.

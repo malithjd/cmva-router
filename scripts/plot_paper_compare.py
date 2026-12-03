@@ -1,4 +1,4 @@
-"""P7 figure: our ROUGE next to the paper's Figure 2 (CMVA-GS). Numbers come from the committed comparison reports.
+"""ROUGE figure: our ROUGE next to the paper's Figure 2 (CMVA-GS). Numbers come from the committed comparison reports.
 
   python scripts/plot_paper_compare.py   # reports/test_sft2_a_vs_paper{,_B4}.json -> reports/p7_rouge_vs_paper.png
 """
@@ -18,8 +18,8 @@ from cmva.config import load_config, resolve  # noqa: E402
 METRICS = [("rouge1", "ROUGE-1"), ("rouge2", "ROUGE-2"), ("rougeL", "ROUGE-L"), ("rougeLsum", "ROUGE-Lsum")]
 # reference palette (dataviz skill), light mode; validated: all checks pass, aqua needs visible labels (they are printed)
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e8e7e4"
-SERIES = [("CMVA-GS (paper, Fig. 2)", "#2a78d6"), ("Ours: router + profile, 1 call (A3)", "#eb6834"),
-          ("Ours: router only, no profile (B4)", "#1baf7a")]
+SERIES = [("CMVA-GS (paper, Fig. 2)", "#2a78d6"), ("Ours: router + profile, 1 call", "#eb6834"),
+          ("Ours: router only, no profile", "#1baf7a")]
 
 
 def rows(report: Path, system: str) -> dict:
